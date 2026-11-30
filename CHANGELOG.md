@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/kieksme/csp/compare/v0.18.0...v0.19.0) (2026-11-30)
+
+
+### Features
+
+* **apm:** add OpenTelemetry OTLP instrumentation for CSP APIs ([#79](https://github.com/kieksme/csp/issues/79)) ([355479f](https://github.com/kieksme/csp/commit/355479f53c8b85bcb5d5195d6718009e2d766053))
+
 ## [0.18.0](https://github.com/kieksme/csp/compare/v0.17.0...v0.18.0) (2026-11-16)
 
 
