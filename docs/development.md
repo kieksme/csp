@@ -26,6 +26,12 @@ Für neue oder geänderte Konfigurationsoptionen in [Konfiguration](configuratio
 
 `docs/` ist die Quelle für das GitHub-Wiki. Verwaltete Wiki-Seiten nicht direkt bearbeiten; sie werden aus dem Release-Tag veröffentlicht. Im PR die geänderten Dokumentationsdateien nennen und die Dokumentationsprüfung bestätigen. `pnpm test:docs` sowie die Formatierungsprüfung müssen erfolgreich sein. Die Linkprüfung ersetzt nicht den inhaltlichen Abgleich mit dem implementierten Verhalten.
 
+## Software Factory
+
+Issues mit dem Label `factory` baut die Software Factory über Intake → Spec → Build → Gate → Review → Approve zu je einem Pull Request. Der Orchestrator liegt als Skill unter `.claude/skills/factory/SKILL.md`, die Agenten unter `.claude/agents/`, die Skripte und die Konfiguration unter `factory/`. Laufzeitdaten stehen in `factory/jobs/` und sind nicht versioniert.
+
+`factory/checks.sh` führt `pnpm install --frozen-lockfile` und `pnpm check` aus und ist das Gate jedes Jobs; Jobs dürfen `factory/checks.sh`, `factory/config.json` und `.github/workflows/*` nicht ändern. `pnpm factory:dashboard` startet die Übersicht auf http://localhost:8000/dashboard.html. Jeder Job arbeitet in einem eigenen Worktree unter `.worktrees/<job-id>`; Werkzeuge, die `.gitignore` nicht auswerten, müssen dieses Verzeichnis ausnehmen.
+
 ## CI
 
 `.github/workflows/ci.yml` läuft bei Pull Requests und Pushes auf `main`. Der Prüfjob führt `pnpm check`, den Paket-Smoke-Test und Browsertests aus und lädt Browser-Belege als Artefakt hoch. Ein separater Job baut das API-Image und prüft `/health` im Demo-Modus.

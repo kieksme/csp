@@ -16,3 +16,6 @@ packages/cli/template/
 apps/demo/dist-support/
 
 apps/demo/dist-datadog/
+
+/factory/jobs/
+/.worktrees/
