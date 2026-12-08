@@ -4,6 +4,7 @@ import type { ServerPlugin, Source } from '@kieksme/csp-sdk';
 import { createProvider, type Message } from './providers.js';
 import { chatContext, servicePrompt } from './context.js';
 import { setupTranscription } from './transcription.js';
+import { createProviderTransport, proxyUrlSchema } from './transport.js';
 export const configSchema = z
   .object({
     CSP_DEMO: z.string().optional(),
@@ -21,6 +22,7 @@ export const configSchema = z
     CSP_CHAT_AZURE_API_KEY: z.string().optional(),
     CSP_CHAT_AZURE_ENDPOINT: z.string().url().optional(),
     CSP_CHAT_OLLAMA_URL: z.string().url().optional(),
+    CSP_CHAT_PROXY_URL: proxyUrlSchema.optional(),
     CSP_CHAT_RATE_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
     CSP_CHAT_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(2),
     CSP_CHAT_MAX_TOKENS: z.coerce
@@ -152,7 +154,12 @@ export default {
     const c = configSchema.parse(ctx.env);
     const demo =
       c.CSP_CHAT_DEMO === 'true' || (c.CSP_CHAT_DEMO !== 'false' && ctx.demo);
-    setupTranscription(ctx, c, demo);
+    const transport = createProviderTransport(
+      demo ? undefined : c.CSP_CHAT_PROXY_URL,
+      ctx.fetch,
+    );
+    ctx.app.addHook('onClose', transport.close);
+    setupTranscription(ctx, c, demo, transport.fetch);
     const provider = demo
       ? undefined
       : createProvider(
@@ -165,7 +172,7 @@ export default {
               ]),
             ),
           },
-          ctx.fetch,
+          transport.fetch,
         );
     ctx.chat = {
       async *stream(history, signal) {

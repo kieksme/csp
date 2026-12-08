@@ -31,3 +31,5 @@
 - [Datadog: Cases, Health, Bereitschaften und OpenTelemetry APM](datadog.md)
 
 - [Swetrix analytics](analytics.md)
+
+- [Private KI-Provider über Tailscale](tailscale.md)

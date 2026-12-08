@@ -37,6 +37,7 @@ export function setupTranscription(
     CSP_CHAT_TIMEOUT_MS: number;
   },
   demo: boolean,
+  fetcher: typeof fetch = ctx.fetch,
 ) {
   const enabled =
     !demo &&
@@ -52,7 +53,7 @@ export function setupTranscription(
     ? new OpenAI({
         apiKey: config.CSP_CHAT_OPENAI_API_KEY,
         baseURL: config.CSP_CHAT_OPENAI_URL,
-        fetch: ctx.fetch,
+        fetch: fetcher,
         maxRetries: 0,
       })
     : undefined;

@@ -1,0 +1,35 @@
+# Merge fragment for an existing Azure Container App, not a standalone deployment.
+# Keep its existing ingress, registry, identity, secrets and customer configuration.
+# Provision secret tailscale-authkey in the app's runtime secret store first.
+properties:
+  template:
+    containers:
+      - name: api
+        image: CUSTOMER_API_IMAGE_AT_DIGEST
+        env:
+          - { name: CSP_CHAT_PROVIDER, value: ollama }
+          - { name: CSP_CHAT_MODEL, value: llama3.2 }
+          - {
+              name: CSP_CHAT_OLLAMA_URL,
+              value: 'http://ollama.TAILNET.ts.net:11434',
+            }
+          - { name: CSP_CHAT_PROXY_URL, value: 'http://127.0.0.1:1055' }
+        resources: { cpu: 0.5, memory: 1Gi }
+      - name: tailscale
+        image: TAILSCALE_IMAGE_AT_DIGEST
+        env:
+          - { name: TS_USERSPACE, value: 'true' }
+          - { name: TS_AUTHKEY, secretRef: tailscale-authkey }
+          - { name: TS_AUTH_ONCE, value: 'true' }
+          - { name: TS_STATE_DIR, value: /var/lib/tailscale }
+          - { name: TS_HOSTNAME, value: csp-customer }
+          - { name: TS_ACCEPT_DNS, value: 'true' }
+          - { name: TS_OUTBOUND_HTTP_PROXY_LISTEN, value: '127.0.0.1:1055' }
+        volumeMounts:
+          - { volumeName: tailscale-state, mountPath: /var/lib/tailscale }
+        resources: { cpu: 0.25, memory: 0.5Gi }
+    volumes:
+      - { name: tailscale-state, storageType: EmptyDir }
+    scale:
+      minReplicas: 1
+      maxReplicas: 1

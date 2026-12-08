@@ -1,0 +1,58 @@
+# Template: replace image digests, model, customer name and private provider URL.
+# Merge into the customer's GitOps overlay; never apply to a live customer as-is.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: csp-customer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: csp-customer
+  template:
+    metadata:
+      labels:
+        app: csp-customer
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: CUSTOMER_API_IMAGE_AT_DIGEST
+          env:
+            - { name: CSP_CHAT_PROVIDER, value: ollama }
+            - { name: CSP_CHAT_MODEL, value: llama3.2 }
+            - {
+                name: CSP_CHAT_OLLAMA_URL,
+                value: 'http://ollama.TAILNET.ts.net:11434',
+              }
+            - { name: CSP_CHAT_PROXY_URL, value: 'http://127.0.0.1:1055' }
+          ports:
+            - { name: api, containerPort: 3001 }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+        - name: tailscale
+          image: TAILSCALE_IMAGE_AT_DIGEST
+          env:
+            - { name: TS_USERSPACE, value: 'true' }
+            - { name: TS_KUBE_SECRET, value: '' }
+            - { name: TS_AUTH_ONCE, value: 'true' }
+            - { name: TS_STATE_DIR, value: /var/lib/tailscale }
+            - { name: TS_ACCEPT_DNS, value: 'true' }
+            - { name: TS_HOSTNAME, value: csp-customer }
+            - { name: TS_OUTBOUND_HTTP_PROXY_LISTEN, value: '127.0.0.1:1055' }
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: csp-tailscale
+                  key: authkey
+          volumeMounts:
+            - { name: tailscale-state, mountPath: /var/lib/tailscale }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+      volumes:
+        - name: tailscale-state
+          emptyDir: {}

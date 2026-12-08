@@ -11,3 +11,6 @@ CHANGELOG.md
 # Factory runtime state and job worktrees (see AGENTS.md)
 .worktrees
 factory/jobs
+
+# Local editor launch configuration; not part of the product sources.
+.claude
