@@ -45,6 +45,12 @@ In GitHub unter **Settings → Actions → General** das Erstellen von Pull Requ
 
 CI prüft Typen, Unit-/Integrationstests, alle Builds, gepackte Pakete in einer frischen Instanz, Browserfälle und einen Docker-Healthcheck. Echte Kundenzugänge werden getrennt verifiziert: Team, Schichten, Bilder, Alerts, Kuma-Monitore und eine Chat-Antwort für den gewählten Provider. Ohne diese Zugänge sind ausschließlich Mock-/Demo- und Vertragsprüfungen möglich.
 
+### Verifizierter Veröffentlichungsstand vom 8. Dezember 2026
+
+Der ursprüngliche Telegram-Release aus [Issue #41](https://github.com/kieksme/csp/issues/41) ist veröffentlicht: [Release-PR #40](https://github.com/kieksme/csp/pull/40) wurde am 12. Oktober gemergt; der [Release-Lauf für v0.11.0](https://github.com/kieksme/csp/actions/runs/38223860934) veröffentlichte die elf damaligen Produktpakete erfolgreich bei npmjs und GitHub Packages und spiegelte die Dokumentation einschließlich Telegram-Anleitung ins Wiki. Die erneute Prüfung installierte CLI, Core, SDK und Telegram sowie die übrigen Vorlagenabhängigkeiten exakt als 0.11.0 aus npmjs in einer frischen Kundeninstanz. `pnpm validate` und `pnpm build` waren mit Node 22.15.1 und pnpm 12.8.1 erfolgreich. Das synthetische Telegram-Profil bestätigt die Installation und den Build; eine echte Bot-Abnahme bleibt separat.
+
+Der aktuelle Stand weicht zwischen den Registries ab: Alle 13 heutigen Produktpakete sind bei npmjs zuletzt als **0.15.1**, bei GitHub Packages als **0.19.0** vorhanden. Im [Release-Lauf für v0.19.0](https://github.com/kieksme/csp/actions/runs/46434939718) waren GitHub Packages und Wiki erfolgreich; [npmjs-Publishing](https://github.com/kieksme/csp/actions/runs/46434939718/job/141904478090) scheiterte mit `ERR_PNPM_OTP_NON_INTERACTIVE`, nach einem fehlgeschlagenen OIDC-Austausch mit Status 404. Ein erfolgreicher GitHub-Release oder Wiki-Abgleich belegt deshalb keine vollständige npmjs-Veröffentlichung. Vor einer Wiederholung den npm-Zugang für nichtinteraktives Publishing mit den erforderlichen Rechten und 2FA-Bypass beziehungsweise eine passende Trusted-Publisher-Zuordnung herstellen; danach den bestehenden Tag `v0.19.0` über den dokumentierten Publish-Wiederholungsweg verwenden. Keine Ersatzversion oder manuellen Tags erzeugen.
+
 ## Thinkport-Konfiguration
 
 `examples/thinkport.env.example` ist ein Branding-Startpunkt. Es enthält keine realen Teamkontakte, Tickets, Alerts oder API-Schlüssel. Die bestehende Site in `circle-zero/docs` wird von diesem Projekt nicht verändert oder umgeschaltet.
