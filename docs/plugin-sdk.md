@@ -125,7 +125,7 @@ Das Chat-Plugin zeigt im Header das Eingabefeld und den Sitzungsverlauf. Es kenn
 
 ### Chat-Eingabe
 
-Im Chat-Textfeld sendet `⌘ + Enter` auf macOS bzw. `Strg + Enter` auf anderen Systemen die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Enter` allein fügt einen Zeilenumbruch ein. Der dezente Hinweis zeigt das passende Tastenkürzel des Systems und steht unter dem Textfeld und ist als Eingabebeschreibung zugänglich. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
+Im Chat-Textfeld sendet `Enter` die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Shift+Enter` fügt einen Zeilenumbruch ein. Der dezente Hinweis „Enter zum Senden, Shift+Enter für neue Zeile“ steht unter dem Textfeld und ist als Eingabebeschreibung zugänglich. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
 
 Das Eingabefeld beginnt mit einer Textzeile und wächst automatisch bei Zeilenumbrüchen oder umgebrochenem Text. Nach dem Kürzen oder Absenden schrumpft es wieder; Breitenänderungen werden ebenfalls berücksichtigt.
 

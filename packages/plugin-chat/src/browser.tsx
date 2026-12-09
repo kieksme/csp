@@ -297,7 +297,7 @@ function LegacyChat(ctx: BrowserContext) {
                           busy || voiceBusy || resolved || !input.trim(),
                         )
                       }
-                      aria-keyshortcuts="Control+Enter Meta+Enter"
+                      aria-keyshortcuts="Enter"
                       aria-describedby="chat-shortcut"
                       placeholder={ctx.t('chat.placeholder.legacy')}
                       required

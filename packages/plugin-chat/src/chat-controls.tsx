@@ -7,7 +7,7 @@ export function sendShortcut(
 ) {
   if (
     event.key !== 'Enter' ||
-    !(event.ctrlKey || event.metaKey) ||
+    event.shiftKey ||
     event.nativeEvent.isComposing ||
     event.repeat
   )
@@ -16,11 +16,9 @@ export function sendShortcut(
   if (!disabled) event.currentTarget.form?.requestSubmit();
 }
 export function Shortcut({ id, t }: { id: string; t: Translate }) {
-  const [mac, setMac] = useState(false);
-  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   return (
     <span id={id} className="chat-shortcut">
-      {t('chat.shortcut', { key: mac ? '⌘' : t('chat.shortcut.ctrl') })}
+      {t('chat.shortcut')}
     </span>
   );
 }

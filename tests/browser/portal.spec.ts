@@ -342,7 +342,7 @@ test('keeps each streamed reply sender and safe ticket links across a shift chan
     await page
       .locator('#chat-input')
       .fill('Ich kann meine E-Mails nicht lesen');
-    await page.locator('#chat-input').press('Control+Enter');
+    await page.locator('#chat-input').press('Enter');
     const reply = page.locator('.chat-history .assistant').last();
     await expect(reply).toContainText(
       `Digitaler Assistent von ${theme === 'light' ? 'Lena Beispiel' : 'Noah Muster'}`,
