@@ -11,6 +11,7 @@ import react from '@vitejs/plugin-react';
 import { build as bundle } from 'esbuild';
 import { htmlLang, type Env } from '@kieksme/csp-sdk';
 import { generateRegistry } from './index.js';
+import * as ui from './ui.js';
 export async function runtimeEnv(
   directory: string,
   mode?: string,
@@ -31,7 +32,9 @@ export async function runPortal(
   file: string,
   mode = 'production',
   production = false,
+  json = true,
 ) {
+  const started = performance.now();
   file = resolve(file);
   const directory = dirname(file);
   const loaded = loadProfile(
@@ -44,6 +47,15 @@ export async function runPortal(
   );
   if (command === 'validate' || command === 'inspect') {
     await generateRegistry(directory, loaded.profile.plugins);
+    if (command === 'validate' && !json) {
+      console.log(
+        ui.validated(
+          { id: loaded.profile.id, plugins: loaded.profile.plugins },
+          production,
+        ),
+      );
+      return;
+    }
     console.log(
       JSON.stringify(
         command === 'inspect'
@@ -222,5 +234,11 @@ for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>void app.close
     outfile: join(directory, 'dist-api/server.js'),
   });
   await cp(file, join(directory, 'dist-api/portal.config.json'));
+  console.log(
+    ui.success(
+      `Build abgeschlossen in ${ui.duration(performance.now() - started)} ` +
+        ui.colors.dim('→ dist/ (Frontend), dist-api/ (API)'),
+    ),
+  );
 }
 import { readFileSync } from 'node:fs';

@@ -25,6 +25,14 @@ pnpm dlx @kieksme/csp-cli init mein-kundenportal
 
 Die erzeugte Instanz hat `@kieksme/csp-cli` als `devDependency` und verdrahtet die Befehle als Skripte (`pnpm validate`, `pnpm dev`, `pnpm build`, `pnpm start`). Direkt aufrufen geht mit `pnpm exec csp <befehl>`.
 
+## Hilfe und Terminal-Ausgabe
+
+`csp`, `csp help` und `csp --help` zeigen das CSP-Logo als ASCII-Art, alle Befehle, Optionen und Beispiele. `csp --version` (`-v`) gibt die CLI-Version aus.
+
+Die Ausgabe ist farbig (Bibliothek [`picocolors`](https://github.com/alexeyraspopov/picocolors)): Erfolge `✔` grün, Fehler `✖` rot auf stderr, Hinweise und Befehle in Cyan/Gelb. Fehler wegen falscher Bedienung verweisen zusätzlich auf `csp --help`. Farben werden automatisch abgeschaltet, wenn die Ausgabe kein Terminal ist (Pipe, Datei, viele CI-Systeme). Steuerbar über die üblichen Variablen: `NO_COLOR=1` schaltet Farben ab, `FORCE_COLOR=1` erzwingt sie.
+
+**Skriptfreundlich:** Ist stdout kein Terminal, bleibt die Ausgabe maschinenlesbar. `validate` und `inspect` liefern JSON, `plugin list|add|remove` einen Paketnamen pro Zeile. Im Terminal zeigen `validate` eine Zusammenfassung und `plugin` eine formatierte Liste; `validate --json` erzwingt auch dort JSON.
+
 ## Schnellstart
 
 ```sh
@@ -43,7 +51,7 @@ Für Produktion: `pnpm build`, danach `pnpm start`. Das Lockfile nach der ersten
 | Befehl                                      | Zweck                                                                          |
 | ------------------------------------------- | ------------------------------------------------------------------------------ |
 | `csp init <verzeichnis>`                    | Kundeninstanz aus der Vorlage anlegen                                          |
-| `csp validate [--production]`               | Profil und Plugin-Registrierung prüfen                                         |
+| `csp validate [--production] [--json]`      | Profil und Plugin-Registrierung prüfen                                         |
 | `csp inspect`                               | Aufgelöste öffentliche Konfiguration samt Herkunft der Werte als JSON ausgeben |
 | `csp dev`                                   | Vite-Dev-Server (Frontend) und API gemeinsam starten                           |
 | `csp build [--production] [--mode <modus>]` | Frontend nach `dist/` und API nach `dist-api/` bauen                           |
@@ -59,15 +67,18 @@ Für Produktion: `pnpm build`, danach `pnpm start`. Das Lockfile nach der ersten
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--config <datei>` | Pfad zum Profil. Standard: `CSP_CONFIG_PATH`, sonst `portal.config.json` im aktuellen Verzeichnis. Alle Dateipfade im Profil sind relativ dazu |
 | `--mode <modus>`   | Vite-Modus für `.env.[modus]`-Dateien beim Build/Dev. Standard: `production` (bei `dev`: `development`)                                        |
+| `--json`           | Nur `validate`: JSON statt Zusammenfassung ausgeben. Ohne Terminal (Pipe/CI) ist JSON ohnehin Standard                                         |
+| `-h`, `--help`     | Hilfe mit Logo anzeigen                                                                                                                        |
+| `-v`, `--version`  | CLI-Version anzeigen                                                                                                                           |
 | `--production`     | Strengere Prüfung: Beispiel-Hotline und `example.invalid`-Adressen werden abgelehnt, außer die Instanz ist ausdrücklich eine Demo              |
 
 ### `init`
 
-Kopiert die Kunden-Vorlage (`portal.config.json`, `content.json`, `.env.example`, `.env.*.example`, `package.json`, CI-Vorlage) in ein **noch nicht vorhandenes** Verzeichnis. Es werden keine Abhängigkeiten installiert. Die Instanz sollte außerhalb des Produkt-Workspaces liegen, damit Plugin-Mutationen dessen Lockfile nicht verändern. Die Vorlage aktiviert `contact`, `content` und `chat`.
+Zeigt nach dem Anlegen das Logo und die nächsten Schritte. Kopiert die Kunden-Vorlage (`portal.config.json`, `content.json`, `.env.example`, `.env.*.example`, `package.json`, CI-Vorlage) in ein **noch nicht vorhandenes** Verzeichnis. Es werden keine Abhängigkeiten installiert. Die Instanz sollte außerhalb des Produkt-Workspaces liegen, damit Plugin-Mutationen dessen Lockfile nicht verändern. Die Vorlage aktiviert `contact`, `content` und `chat`.
 
 ### `validate` und `inspect`
 
-Beide laden das Profil strikt (Schema-Version 1), lösen Env-Overrides auf und prüfen, dass die Plugins in `dependencies` stehen und `./browser`- sowie `./server`-Exporte liefern. `validate` gibt `{ valid, id, plugins }` aus, `inspect` die öffentliche Konfiguration und die Herkunft jedes Werts. Beides eignet sich als CI-Schritt; `inspect` enthält keine Provider-Schlüssel.
+Beide laden das Profil strikt (Schema-Version 1), lösen Env-Overrides auf und prüfen, dass die Plugins in `dependencies` stehen und `./browser`- sowie `./server`-Exporte liefern. `validate` gibt im Terminal eine farbige Zusammenfassung aus, sonst (oder mit `--json`) `{ valid, id, plugins }` als JSON; `inspect` immer JSON mit der öffentlichen Konfiguration und der Herkunft jedes Werts. Beides eignet sich als CI-Schritt; `inspect` enthält keine Provider-Schlüssel.
 
 ### `dev`
 
@@ -75,7 +86,7 @@ Erzeugt Einstiegsdateien im Arbeitsverzeichnis `.csp/`, startet Vite auf `127.0.
 
 ### `build`
 
-Baut das Frontend nach `dist/` und bündelt die API nach `dist-api/server.js`; das Profil wird nach `dist-api/portal.config.json` kopiert. Die Paketversion der Instanz erscheint im Footer. Frontend und API müssen mit **demselben Profil** gebaut werden: ändert sich die Plugin-Auswahl, lehnt die API den Start ab, bis neu gebaut wurde.
+Baut das Frontend nach `dist/` und bündelt die API nach `dist-api/server.js`; das Profil wird nach `dist-api/portal.config.json` kopiert. Am Ende meldet die CLI Dauer und Ausgabeverzeichnisse. Die Paketversion der Instanz erscheint im Footer. Frontend und API müssen mit **demselben Profil** gebaut werden: ändert sich die Plugin-Auswahl, lehnt die API den Start ab, bis neu gebaut wurde.
 
 ### `start`
 
