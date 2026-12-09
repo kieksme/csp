@@ -27,7 +27,7 @@ async function setup(published: string[]) {
   );
   await writeFile(
     join(bin, 'npm'),
-    `#!/bin/bash\necho "npm $*" >> "${log}"\nif [ "$1" = view ]; then\n  case " ${published.join(' ')} " in *" $2 "*) echo "\${2##*@}"; exit 0;; esac\n  if [ "$2" = "@kieksme/csp-broken@1.0.0" ]; then echo "npm ERR! network"; exit 1; fi\n  echo "npm ERR! code E404"; exit 1\nfi\nexit 0\n`,
+    `#!/bin/bash\necho "npm $*" >> "${log}"\nif [ "$1" = publish ] && [[ "$2" == *csp-otp* ]]; then echo "npm error code EOTP"; exit 1; fi\nif [ "$1" = view ]; then\n  case " ${published.join(' ')} " in *" $2 "*) echo "\${2##*@}"; exit 0;; esac\n  if [ "$2" = "@kieksme/csp-broken@1.0.0" ]; then echo "npm ERR! network"; exit 1; fi\n  echo "npm ERR! code E404"; exit 1\nfi\nexit 0\n`,
   );
   await chmod(join(bin, 'pnpm'), 0o755);
   await chmod(join(bin, 'npm'), 0o755);
@@ -103,4 +103,23 @@ it('fails when a registry check errors instead of treating it as unpublished', a
   // The other packages are still attempted; the broken one is never published.
   expect(calls).toContain('kieksme-csp-a-1.0.0.tgz');
   expect(calls).not.toContain('kieksme-csp-broken-1.0.0.tgz');
+});
+
+it('explains EOTP failures as a missing Trusted Publisher and still fails', async () => {
+  const { bin } = await setup([]);
+  await mkdir(join(temp, 'packages/otp'));
+  await writeFile(
+    join(temp, 'packages/otp/package.json'),
+    JSON.stringify({ name: '@kieksme/csp-otp', version: '1.0.0' }),
+  );
+  let stderr = '';
+  try {
+    runScript(bin);
+  } catch (error) {
+    stderr = String((error as { stderr?: string }).stderr);
+  }
+  expect(stderr).toContain(
+    '::error::npm requires an interactive one-time password',
+  );
+  expect(stderr).toContain('Publishing failed for: @kieksme/csp-otp');
 });

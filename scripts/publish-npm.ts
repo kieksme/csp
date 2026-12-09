@@ -98,7 +98,15 @@ try {
       console.log(await mustRun('npm', args, cwd));
     } catch (error) {
       console.error(`::error::${pkg.name}@${pkg.version} failed`);
-      console.error(error instanceof Error ? error.message : error);
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      // EOTP: npm asked for a one-time password, i.e. it did not authenticate
+      // via OIDC. Typical cause: missing/mismatched Trusted Publisher entry.
+      if (message.includes('EOTP')) {
+        console.error(
+          '::error::npm requires an interactive one-time password, so Trusted Publishing was not used. Configure the Trusted Publisher (repo kieksme/csp, workflow release.yml) for every package on npmjs.com. See Contribute.md.',
+        );
+      }
       failures.push(pkg.name);
     }
   }
