@@ -72,7 +72,7 @@ Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), 
 
 Vor den Antworttexten sendet die API zusätzlich `event: responder` mit `{ "name": "Lena Beispiel", "role": "on-duty" }`. Ohne bestätigte aktive Bereitschaft lautet der Wert `{ "name": null, "role": "service-team" }`. Bestehende `sources`, `delta`, `done` und `error` bleiben erhalten; Clients dürfen unbekannte Ereignisse ignorieren. Die Anfrage bleibt unverändert.
 
-Absender und Quellen gehören jeweils zu einer Antwort, nicht zum gesamten Verlauf. Quellenmarker wie `[ticket:0]` werden im Browser anhand der übermittelten Quellen zu verständlichen Links; unbekannte technische IDs und unsichere Linkziele erzeugen keine Links. Modelltext wird nicht als HTML ausgeführt.
+Absender und Quellen gehören jeweils zu einer Antwort, nicht zum gesamten Verlauf. Quellenmarker wie `[ticket:0]` werden im Browser anhand der übermittelten Quellen zu verständlichen Links; unbekannte technische IDs und unsichere Linkziele erzeugen keine Links. Modelltext wird nicht als HTML ausgeführt. Die Quellen einer Antwort zeigt der Browser zusätzlich als einklappbaren, standardmäßig geschlossenen Block „Referenzquellen (n)“; der Zustand gilt pro Antwort und wird nicht gespeichert.
 
 ## Gespeicherte Support-Gespräche
 

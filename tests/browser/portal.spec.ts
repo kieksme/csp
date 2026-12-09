@@ -368,6 +368,98 @@ test('keeps each streamed reply sender and safe ticket links across a shift chan
   ).toHaveAttribute('href', 'https://tickets.example.invalid/support/0');
 });
 
+test('collapses reference sources per reply and toggles them by click and keyboard', async ({
+  page,
+}) => {
+  let turn = 0;
+  await page.route('**/api/v1/chat', async (route) => {
+    const current = turn++;
+    const events = [
+      ['responder', { name: 'Lena Beispiel', role: 'on-duty' }],
+      [
+        'sources',
+        [
+          {
+            id: 'a',
+            title: `Handbuch ${current}`,
+            href: `https://docs.example.invalid/${current}`,
+          },
+          { id: 'b', title: 'Unsafe', href: 'javascript:alert(1)' },
+          {
+            id: 'c',
+            title: 'Alte Seite',
+            href: 'https://docs.example.invalid/old',
+            stale: true,
+          },
+        ],
+      ],
+      ['delta', { text: 'Antwort.' }],
+      ['done', {}],
+    ];
+    await route.fulfill({
+      contentType: 'text/event-stream',
+      body: events
+        .map(
+          ([type, data]) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`,
+        )
+        .join(''),
+    });
+  });
+  await page.goto('/');
+  for (const question of ['Erste Frage', 'Zweite Frage']) {
+    await page.locator('#chat-input').fill(question);
+    await page.locator('#chat-input').press('Enter');
+    await expect(page.locator('.chat-history details.sources')).toHaveCount(
+      question === 'Erste Frage' ? 1 : 2,
+    );
+  }
+  const [first, second] = await page.locator('.chat-history .assistant').all();
+  const firstSources = first.locator('details.sources');
+  const secondSources = second.locator('details.sources');
+  await expect(firstSources).not.toHaveAttribute('open', '');
+  await expect(first.getByText('Referenzquellen (3)')).toBeVisible();
+  await expect(first.getByRole('link', { name: 'Handbuch 0' })).toBeHidden();
+
+  await first.getByText('Referenzquellen (3)').click();
+  await expect(firstSources).toHaveAttribute('open', '');
+  await expect(first.getByRole('link', { name: 'Handbuch 0' })).toHaveAttribute(
+    'href',
+    'https://docs.example.invalid/0',
+  );
+  await expect(first.getByText('Unsafe')).toBeVisible();
+  await expect(first.locator('a[href^="javascript:"]')).toHaveCount(0);
+  await expect(first.locator('a', { hasText: 'Unsafe' })).toHaveCount(0);
+  await expect(firstSources).toContainText('Alte Seite (veraltet)');
+  await expect(secondSources).not.toHaveAttribute('open', '');
+
+  await first.getByText('Referenzquellen (3)').click();
+  await expect(firstSources).not.toHaveAttribute('open', '');
+
+  const summary = secondSources.locator('summary');
+  await summary.focus();
+  await summary.press('Enter');
+  await expect(secondSources).toHaveAttribute('open', '');
+  await summary.press('Space');
+  await expect(secondSources).not.toHaveAttribute('open', '');
+  await expect(firstSources).not.toHaveAttribute('open', '');
+});
+
+test('shows no source block for replies without sources', async ({ page }) => {
+  await page.route('**/api/v1/chat', async (route) => {
+    await route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'event: delta\ndata: {"text":"Antwort."}\n\nevent: done\ndata: {}\n\n',
+    });
+  });
+  await page.goto('/');
+  await page.locator('#chat-input').fill('Frage');
+  await page.locator('#chat-input').press('Enter');
+  await expect(page.locator('.chat-history .assistant').last()).toContainText(
+    'Antwort.',
+  );
+  await expect(page.locator('details.sources')).toHaveCount(0);
+});
+
 // Stub of the WebMCP entry point that records registered tools on window.
 const webMcpStub = () => {
   const tools = new Map<string, { execute: (a: object) => Promise<unknown> }>();

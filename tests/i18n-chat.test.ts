@@ -30,6 +30,11 @@ describe('chat catalog', () => {
       }
     }
   });
+  it.each(LOCALES)('%s shows the source count in the label', (locale) => {
+    expect(
+      chatTranslator(locale).t('chat.sources.label', { count: 3 }),
+    ).toContain('(3)');
+  });
   it('namespaces every key under chat.', () => {
     expect(keys.every((k) => k.startsWith('chat.'))).toBe(true);
   });
