@@ -71,16 +71,12 @@ jobs:
       - name: Normalize generated release notes
         run: pnpm exec prettier --write CHANGELOG.md --ignore-path /dev/null
       - run: pnpm check && pnpm test:packages
-      - name: Check npm publishing credentials
+      # Trusted Publishing (OIDC) needs npm >= 11.5.1; Node 22 ships npm 10.
+      - name: Install npm with Trusted Publishing support
         if: matrix.target == 'npmjs'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
         run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo '::error::Set NPM_AUTH_TOKEN with write access to the npm organization @kieksme (including creation of new packages).'
-            exit 1
-          fi
-          npm whoami --registry=https://registry.npmjs.org
+          npm install -g 'npm@^11.5.1'
+          npm --version
       # publishConfig.registry takes precedence over CLI registry options.
       # Set it only after validation so both jobs publish to their own registry.
       - name: Select publishing registry
@@ -100,11 +96,14 @@ jobs:
             await writeFile(path, JSON.stringify(pkg, null, 2) + '\n');
           }
           NODE
+      # No npm token: npm exchanges the job's OIDC token (id-token: write) via the
+      # Trusted Publisher configured per package on npmjs.com (repo kieksme/csp,
+      # workflow release.yml). Provenance is attached automatically.
       - name: Publish to npmjs
         if: matrix.target == 'npmjs'
-        run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
+        run: pnpm exec tsx scripts/publish-npm.ts
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+          PUBLISH_REGISTRY: ${{ matrix.registry }}
       - name: Publish to GitHub Packages
         if: matrix.target == 'GitHub Packages'
         run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks

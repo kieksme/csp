@@ -35,14 +35,19 @@ it('publishes independently with credentials for each registry', () => {
     (step: { name?: string }) => step.name === 'Publish to GitHub Packages',
   );
   expect(npm.if).toBe("matrix.target == 'npmjs'");
-  expect(npm.env.NODE_AUTH_TOKEN).toBe('${{ secrets.NPM_AUTH_TOKEN }}');
+  // npmjs uses Trusted Publishing: no long-lived token, only the OIDC permission.
+  expect(publish.permissions['id-token']).toBe('write');
+  expect(npm.env?.NODE_AUTH_TOKEN).toBeUndefined();
+  expect(JSON.stringify(workflow)).not.toContain('NPM_AUTH_TOKEN');
+  expect(npm.run).toBe('pnpm exec tsx scripts/publish-npm.ts');
   expect(github.if).toBe("matrix.target == 'GitHub Packages'");
   expect(github.env.NODE_AUTH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
-  const credentialCheck = publish.steps.find(
+  const npmCli = publish.steps.find(
     (step: { name?: string }) =>
-      step.name === 'Check npm publishing credentials',
+      step.name === 'Install npm with Trusted Publishing support',
   );
-  expect(credentialCheck.if).toBe(npm.if);
+  expect(npmCli.if).toBe(npm.if);
+  expect(npmCli.run).toContain('npm@^11.5.1');
 });
 
 it.each(['https://registry.npmjs.org', 'https://npm.pkg.github.com'])(
