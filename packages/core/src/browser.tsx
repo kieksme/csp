@@ -2,6 +2,7 @@ import { resolveThemeTokens, themeTokenKeys, tokenVariable } from './theme.js';
 import { staticDemoRequest } from './demo.js';
 import { useWebMcp } from './webmcp.js';
 import { AccountMenu } from './account-menu.js';
+import { useAccount } from '@kieksme/csp-sdk/browser';
 import { useMemo, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -38,6 +39,7 @@ export function Portal({
   const Hero = plugins.find((p) => p.hero)?.hero;
   const heroSections = sections.filter((s) => s.placement === 'hero');
   const bodySections = sections.filter((s) => s.placement !== 'hero');
+  const account = useAccount();
   const [dark, setDark] = useState(() => {
     try {
       const stored = localStorage.getItem('csp-theme');
@@ -156,16 +158,24 @@ export function Portal({
               </a>
             ))}
         </nav>
-        <button
-          className="theme-button [background:none] border border-line rounded-full w-[36px] h-[36px] text-ink text-[1.25rem] compact:ml-auto"
-          onClick={() => setDark(!dark)}
-          aria-label={
-            dark ? t('core.shell.themeLight') : t('core.shell.themeDark')
-          }
-        >
-          {dark ? '☀' : '◐'}
-        </button>
-        <AccountMenu t={t} locale={config.locale} />
+        {/* Signed in: the theme switch lives in the account menu instead. */}
+        {!account && (
+          <button
+            className="theme-button [background:none] border border-line rounded-full w-[36px] h-[36px] text-ink text-[1.25rem] compact:ml-auto"
+            onClick={() => setDark(!dark)}
+            aria-label={
+              dark ? t('core.shell.themeLight') : t('core.shell.themeDark')
+            }
+          >
+            {dark ? '☀' : '◐'}
+          </button>
+        )}
+        <AccountMenu
+          t={t}
+          locale={config.locale}
+          dark={dark}
+          onToggleTheme={() => setDark(!dark)}
+        />
       </header>
       {config.demo && (
         <div className="demo-bar py-2.25 px-6 text-center bg-soft text-[0.6875rem] tracking-[0.4px]">

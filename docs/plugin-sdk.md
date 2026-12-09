@@ -173,7 +173,7 @@ KI- und Support-Chat verwenden denselben Tastatur- und Scrollvertrag. Das Eingab
 
 ## Angemeldetes Konto im Portal-Header
 
-Ein Plugin, das Benutzer anmeldet, veröffentlicht das Konto mit `publishAccount({ name, photoUrl?, logout? })` aus `@kieksme/csp-sdk/browser` (`null` entfernt es). Der Portal-Header zeigt daraufhin ein kreisrundes Avatar (Foto oder Initialen) mit Menü; „Abmelden“ erscheint nur, wenn `logout` gesetzt ist. `useAccount()` liest das aktuelle Konto. `photoUrl` sollte eine Blob- oder same-origin-URL sein; ein Ladefehler fällt auf Initialen zurück. Das Chat-Plugin nutzt dies für `auth: "msal"` und `"session"` ([Details](teams-support.md#konto-avatar-und-abmelden-im-header)).
+Ein Plugin, das Benutzer anmeldet, veröffentlicht das Konto mit `publishAccount({ name, photoUrl?, logout? })` aus `@kieksme/csp-sdk/browser` (`null` entfernt es). Der Portal-Header zeigt daraufhin ein kreisrundes Avatar (Foto oder Initialen) mit Menü. Es enthält den Hell/Dunkel-Schalter (der Header-Schalter entfällt dann) und, nur wenn `logout` gesetzt ist, „Abmelden“ als Icon-Button daneben. `useAccount()` liest das aktuelle Konto. `photoUrl` sollte eine Blob- oder same-origin-URL sein; ein Ladefehler fällt auf Initialen zurück. Das Chat-Plugin nutzt dies für `auth: "msal"` und `"session"` ([Details](teams-support.md#konto-avatar-und-abmelden-im-header)).
 
 ## Gemeinsamer Bereitschafts-Header und statische Plugin-Demos
 
