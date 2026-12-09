@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdtemp,
   mkdir,
@@ -35,20 +35,50 @@ it('publishes independently with credentials for each registry', () => {
     (step: { name?: string }) => step.name === 'Publish to GitHub Packages',
   );
   expect(npm.if).toBe("matrix.target == 'npmjs'");
-  // npmjs uses Trusted Publishing: no long-lived token, only the OIDC permission.
-  expect(publish.permissions['id-token']).toBe('write');
-  expect(npm.env?.NODE_AUTH_TOKEN).toBeUndefined();
-  expect(JSON.stringify(workflow)).not.toContain('NPM_AUTH_TOKEN');
-  expect(npm.run).toBe('pnpm exec tsx scripts/publish-npm.ts');
+  expect(npm.env.NODE_AUTH_TOKEN).toBe('${{ secrets.NPM_AUTH_TOKEN }}');
   expect(github.if).toBe("matrix.target == 'GitHub Packages'");
   expect(github.env.NODE_AUTH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
-  const npmCli = publish.steps.find(
+  const credentialCheck = publish.steps.find(
     (step: { name?: string }) =>
-      step.name === 'Install npm with Trusted Publishing support',
+      step.name === 'Check npm publishing credentials',
   );
-  expect(npmCli.if).toBe(npm.if);
-  expect(npmCli.run).toContain('npm@^11.5.1');
+  expect(credentialCheck.if).toBe(npm.if);
 });
+
+it.each([
+  ['success', 0, 'published', false],
+  ['OTP failure', 7, 'ERR_PNPM_OTP_NON_INTERACTIVE', true],
+  ['other failure', 3, 'registry unavailable', false],
+])(
+  'preserves the npm publish result and diagnoses %s',
+  async (_name, status, message, diagnostic) => {
+    const temp = await mkdtemp(join(tmpdir(), 'csp-publish-test-'));
+    try {
+      await writeFile(
+        join(temp, 'pnpm'),
+        `#!/bin/sh\nprintf '%s\\n' "$PUBLISH_MESSAGE"\nexit "$PUBLISH_STATUS"\n`,
+        { mode: 0o755 },
+      );
+      const npm = publish.steps.find(
+        (step: { name?: string }) => step.name === 'Publish to npmjs',
+      );
+      const result = spawnSync('bash', ['-e', '-c', npm.run], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${temp}:${process.env.PATH}`,
+          PUBLISH_MESSAGE: message,
+          PUBLISH_STATUS: String(status),
+        },
+      });
+      expect(result.status).toBe(status);
+      expect(result.stdout).toContain(message);
+      expect(result.stdout.includes('::error::npm requires')).toBe(diagnostic);
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  },
+);
 
 it.each(['https://registry.npmjs.org', 'https://npm.pkg.github.com'])(
   'packs the selected registry %s without changing names or versions',

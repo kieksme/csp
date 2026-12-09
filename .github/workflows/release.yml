@@ -71,12 +71,16 @@ jobs:
       - name: Normalize generated release notes
         run: pnpm exec prettier --write CHANGELOG.md --ignore-path /dev/null
       - run: pnpm check && pnpm test:packages
-      # Trusted Publishing (OIDC) needs npm >= 11.5.1; Node 22 ships npm 10.
-      - name: Install npm with Trusted Publishing support
+      - name: Check npm publishing credentials
         if: matrix.target == 'npmjs'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
         run: |
-          npm install -g 'npm@^11.5.1'
-          npm --version
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo '::error::Set NPM_AUTH_TOKEN with write access to the npm organization @kieksme (including creation of new packages).'
+            exit 1
+          fi
+          npm whoami --registry=https://registry.npmjs.org
       # publishConfig.registry takes precedence over CLI registry options.
       # Set it only after validation so both jobs publish to their own registry.
       - name: Select publishing registry
@@ -96,14 +100,23 @@ jobs:
             await writeFile(path, JSON.stringify(pkg, null, 2) + '\n');
           }
           NODE
-      # No npm token: npm exchanges the job's OIDC token (id-token: write) via the
-      # Trusted Publisher configured per package on npmjs.com (repo kieksme/csp,
-      # workflow release.yml). Provenance is attached automatically.
       - name: Publish to npmjs
         if: matrix.target == 'npmjs'
-        run: pnpm exec tsx scripts/publish-npm.ts
+        run: |
+          set -o pipefail
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if pnpm -r --filter "./packages/**" publish --access public --no-git-checks 2>&1 | tee "$log"; then
+            exit 0
+          else
+            status=$?
+            if grep -q 'ERR_PNPM_OTP_NON_INTERACTIVE' "$log"; then
+              echo '::error::npm requires non-interactive publishing credentials. Configure NPM_AUTH_TOKEN with bypass 2FA and package write access, or configure npm trusted publishing for every package. See Contribute.md.'
+            fi
+            exit "$status"
+          fi
         env:
-          PUBLISH_REGISTRY: ${{ matrix.registry }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
       - name: Publish to GitHub Packages
         if: matrix.target == 'GitHub Packages'
         run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
