@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { parse } from 'yaml';
 import { validatePlugins, type PluginMeta } from '@kieksme/csp-sdk';
+import * as ui from './ui.js';
 export type Runner = (args: string[], cwd: string) => Promise<void>;
 const run: Runner = (args, cwd) =>
   new Promise((ok, fail) => {
@@ -193,6 +194,19 @@ export async function managePlugin(
   }
 }
 export async function main(args = process.argv.slice(2)) {
+  if (
+    !args.length ||
+    args[0] === 'help' ||
+    args.some((a) => a === '-h' || a === '--help')
+  ) {
+    console.log(ui.help());
+    return;
+  }
+  if (args[0] === '-v' || args[0] === '--version') {
+    console.log(ui.cliVersion());
+    return;
+  }
+  const tty = Boolean(process.stdout.isTTY);
   const option = (flag: string) => {
     const i = args.indexOf(flag);
     if (i < 0) return undefined;
@@ -210,6 +224,7 @@ export async function main(args = process.argv.slice(2)) {
       configFile,
       option('--mode') ?? (args[0] === 'dev' ? 'development' : 'production'),
       args.includes('--production'),
+      args.includes('--json') || !tty,
     );
     return;
   }
@@ -237,13 +252,17 @@ export async function main(args = process.argv.slice(2)) {
       ) + '\n',
       { flag: 'wx' },
     );
+    console.log(ui.success('Profil erstellt: ' + configFile));
     console.log(
-      'Profile created. Existing entrypoints and assets are preserved; validate and compare builds before removing them.',
+      ui.info(
+        'Bestehende Einstiegspunkte und Assets bleiben erhalten. Vor dem Entfernen validieren und Builds vergleichen.',
+      ),
     );
     return;
   }
   if (args[0] === 'init') {
-    if (!args[1]) throw new Error('Usage: csp init <empty-directory>');
+    if (!args[1])
+      throw new ui.UsageError('Verzeichnis fehlt: csp init <verzeichnis>');
     const target = resolve(args[1]);
     try {
       await access(target);
@@ -255,26 +274,38 @@ export async function main(args = process.argv.slice(2)) {
     await cp(new URL('../template/', import.meta.url), target, {
       recursive: true,
     });
-    console.log(
-      `Created ${target}. Copy .env.example to .env, configure providers, then run pnpm install and pnpm build.`,
-    );
+    console.log(ui.initialized(args[1]));
     return;
   }
   if (
     args[0] !== 'plugin' ||
     !['add', 'remove', 'list'].includes(args[1] ?? '')
   )
-    throw new Error(
-      'Usage: csp init <directory> | validate | inspect | dev | build | start | migrate [--config file] | plugin add <package> | remove <package-name> | list',
+    throw new ui.UsageError(`Unbekannter Befehl: ${args.join(' ')}`);
+  const command = args[1] as 'add' | 'remove' | 'list';
+  if (command !== 'list' && tty)
+    console.error(
+      ui.step(
+        `pnpm ${command === 'add' ? 'add' : 'remove'} ${args[2] ?? ''}`.trim(),
+      ),
     );
   const names = await managePlugin(
-    args[1] as 'add' | 'remove' | 'list',
+    command,
     args[2]?.startsWith('--') ? undefined : args[2],
     dirname(configFile),
     run,
     (await readOptional(configFile)) ? configFile : undefined,
   );
-  console.log(names.join('\n'));
+  if (!tty) return void console.log(names.join('\n'));
+  if (command !== 'list')
+    console.log(
+      ui.success(
+        command === 'add'
+          ? `Plugin hinzugefügt: ${args[2]}`
+          : `Plugin entfernt: ${args[2]}`,
+      ),
+    );
+  console.log(ui.pluginList(names));
 }
 if (
   process.argv[1] &&
@@ -284,6 +315,6 @@ if (
       pathToFileURL(realpathSync(resolve(process.argv[1]))).href)
 )
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(ui.failure(error));
     process.exitCode = 1;
   });

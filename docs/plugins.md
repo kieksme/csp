@@ -27,6 +27,8 @@ pnpm dlx @kieksme/csp-cli plugin remove @kieksme/csp-plugin-kuma
 
 `add` akzeptiert auch eine Paketversion, beispielsweise `@kieksme/csp-plugin-kuma@<version>`; `<version>` durch die verwendete Release-Version ersetzen. Für `remove` den Paketnamen ohne Versionsangabe verwenden. Alle Pakete der Produktfamilie sollten auf demselben Release-Stand bleiben.
 
+Im Terminal gibt `plugin` eine farbige, formatierte Liste aus; ohne Terminal (Pipe, Skript, CI) bleibt es bei einem Paketnamen pro Zeile. `pnpm dlx @kieksme/csp-cli --help` zeigt alle Befehle; `NO_COLOR=1` schaltet Farben ab.
+
 Die CLI führt `pnpm add --save-exact` beziehungsweise `pnpm remove` aus, überprüft Plugin-Metadaten und erzeugt `portal.plugins.json`, `portal.browser.ts` und `portal.server.ts`. Paketdatei, Lockfile und Registrierungen bleiben synchron. Fehlgeschlagene Änderungen stellen gesicherte Dateien wieder her und versuchen, den vorherigen Dependency-Baum zu installieren.
 
 Vor dem Hinzufügen muss das Paket `cspPlugin`-Metadaten und Browser-/Server-Exporte bereitstellen. IDs, SDK-Kompatibilität und `requires` werden geprüft. Entfernen wird abgelehnt, wenn ein verbleibendes Plugin von der entfernten ID abhängt.
