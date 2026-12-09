@@ -1,9 +1,131 @@
 # @kieksme/csp-cli
 
-Part of the Customer Service Portal. See the product README and docs/plugin-sdk.md for configuration and usage.
+Kommandozeile des Customer Service Portal (CSP). Das Paket installiert den Befehl `csp` und deckt den kompletten Lebenszyklus einer **eigenständigen Kundeninstanz** ab:
 
-The customer API runtime image includes `curl` for hosting-platform HTTP
-healthchecks. For Coolify, check `GET /health` on internal port 3001 and expect
-HTTP 200. See [deployment](../../docs/deployment.md) for the settings.
+- neue Kundeninstanz aus der Vorlage erzeugen (`init`),
+- Profil (`portal.config.json`) prüfen und aufgelöste Werte ansehen (`validate`, `inspect`),
+- Frontend und API entwickeln, bauen und starten (`dev`, `build`, `start`),
+- Plugins hinzufügen, entfernen und auflisten (`plugin add|remove|list`),
+- ältere Instanzen auf das Profil-Format umstellen (`migrate`).
+
+Die CLI enthält keine Produktlogik. Die gemeinsame Anwendung liegt in `@kieksme/csp-core`, die Plugin-Schnittstelle in `@kieksme/csp-sdk`; die CLI orchestriert Vite, esbuild und pnpm um diese Pakete herum. Weitere Hintergründe: [Installation](../../docs/installation.md), [Plugins und CLI](../../docs/plugins.md), [Konfiguration](../../docs/configuration.md).
+
+## Voraussetzungen
+
+- Node.js **22.12 oder neuer**
+- **pnpm** (die CLI ruft `pnpm add`, `pnpm remove` und `pnpm install` selbst auf)
+
+## Installation und Aufruf
+
+Neue Instanzen werden ohne vorherige Installation erzeugt:
+
+```sh
+pnpm dlx @kieksme/csp-cli init mein-kundenportal
+```
+
+Die erzeugte Instanz hat `@kieksme/csp-cli` als `devDependency` und verdrahtet die Befehle als Skripte (`pnpm validate`, `pnpm dev`, `pnpm build`, `pnpm start`). Direkt aufrufen geht mit `pnpm exec csp <befehl>`.
+
+## Schnellstart
+
+```sh
+pnpm dlx @kieksme/csp-cli init mein-kundenportal
+cd mein-kundenportal
+cp .env.example .env      # Provider und Runtime konfigurieren
+pnpm install
+pnpm exec csp validate    # Profil, Plugins und Env prüfen
+pnpm dev                  # Frontend :5173 + API :3001
+```
+
+Für Produktion: `pnpm build`, danach `pnpm start`. Das Lockfile nach der ersten Installation einchecken.
+
+## Befehle
+
+| Befehl                                      | Zweck                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `csp init <verzeichnis>`                    | Kundeninstanz aus der Vorlage anlegen                                          |
+| `csp validate [--production]`               | Profil und Plugin-Registrierung prüfen                                         |
+| `csp inspect`                               | Aufgelöste öffentliche Konfiguration samt Herkunft der Werte als JSON ausgeben |
+| `csp dev`                                   | Vite-Dev-Server (Frontend) und API gemeinsam starten                           |
+| `csp build [--production] [--mode <modus>]` | Frontend nach `dist/` und API nach `dist-api/` bauen                           |
+| `csp start`                                 | Gebaute API (`dist-api/server.js`) starten                                     |
+| `csp migrate`                               | Basisprofil aus einer alten `portal.plugins.json` erzeugen                     |
+| `csp plugin add <paket>`                    | Plugin installieren und registrieren                                           |
+| `csp plugin remove <paketname>`             | Plugin entfernen und Registrierung bereinigen                                  |
+| `csp plugin list`                           | Registrierte Plugins ausgeben                                                  |
+
+### Gemeinsame Optionen
+
+| Option             | Bedeutung                                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <datei>` | Pfad zum Profil. Standard: `CSP_CONFIG_PATH`, sonst `portal.config.json` im aktuellen Verzeichnis. Alle Dateipfade im Profil sind relativ dazu |
+| `--mode <modus>`   | Vite-Modus für `.env.[modus]`-Dateien beim Build/Dev. Standard: `production` (bei `dev`: `development`)                                        |
+| `--production`     | Strengere Prüfung: Beispiel-Hotline und `example.invalid`-Adressen werden abgelehnt, außer die Instanz ist ausdrücklich eine Demo              |
+
+### `init`
+
+Kopiert die Kunden-Vorlage (`portal.config.json`, `content.json`, `.env.example`, `.env.*.example`, `package.json`, CI-Vorlage) in ein **noch nicht vorhandenes** Verzeichnis. Es werden keine Abhängigkeiten installiert. Die Instanz sollte außerhalb des Produkt-Workspaces liegen, damit Plugin-Mutationen dessen Lockfile nicht verändern. Die Vorlage aktiviert `contact`, `content` und `chat`.
+
+### `validate` und `inspect`
+
+Beide laden das Profil strikt (Schema-Version 1), lösen Env-Overrides auf und prüfen, dass die Plugins in `dependencies` stehen und `./browser`- sowie `./server`-Exporte liefern. `validate` gibt `{ valid, id, plugins }` aus, `inspect` die öffentliche Konfiguration und die Herkunft jedes Werts. Beides eignet sich als CI-Schritt; `inspect` enthält keine Provider-Schlüssel.
+
+### `dev`
+
+Erzeugt Einstiegsdateien im Arbeitsverzeichnis `.csp/`, startet Vite auf `127.0.0.1:5173` (`strictPort`) und die API parallel. Änderungen am Profil oder an Plugins erfordern einen Neustart.
+
+### `build`
+
+Baut das Frontend nach `dist/` und bündelt die API nach `dist-api/server.js`; das Profil wird nach `dist-api/portal.config.json` kopiert. Die Paketversion der Instanz erscheint im Footer. Frontend und API müssen mit **demselben Profil** gebaut werden: ändert sich die Plugin-Auswahl, lehnt die API den Start ab, bis neu gebaut wurde.
+
+### `start`
+
+Validiert das Profil und startet `dist-api/server.js`. Port und Bind-Adresse kommen aus `CSP_PORT` (Standard `3001`) und `CSP_HOST` (Standard `0.0.0.0`). Das statische Frontend (`dist/`) wird separat ausgeliefert.
+
+### `migrate`
+
+Erzeugt aus einer vorhandenen `portal.plugins.json` ein Basisprofil. Bestehende Dateien werden **nie überschrieben**; existiert das Profil bereits, bricht der Befehl ab. Kundenspezifische TypeScript-Anpassungen migriert die CLI nicht.
+
+## Plugins verwalten
+
+Im eigenständigen Kundenrepo:
+
+```sh
+pnpm exec csp plugin list
+pnpm exec csp plugin add @kieksme/csp-plugin-signl4
+pnpm exec csp plugin add @kieksme/csp-plugin-kuma@<version>
+pnpm exec csp plugin remove @kieksme/csp-plugin-kuma   # ohne Versionsangabe
+```
+
+`add` führt `pnpm add --save-exact` aus, prüft die `cspPlugin`-Metadaten (IDs, SDK-Kompatibilität, `requires`) und trägt das Plugin in `portal.config.json` ein. Bei Instanzen mit `portal.plugins.json` wird stattdessen diese Liste samt `portal.browser.ts` und `portal.server.ts` gepflegt. `remove` wird abgelehnt, wenn ein verbleibendes Plugin vom entfernten abhängt.
+
+Schlägt eine Änderung fehl, stellt die CLI `package.json`, Lockfile, Workspace-Datei und Registrierungen aus Sicherungen wieder her und versucht, den vorherigen Dependency-Baum zu installieren.
+
+Plugin-Mutationen sind nur in einem **eigenständigen** Kundenrepo erlaubt. Ein übergeordneter pnpm-Workspace oder eine eigene Paketliste in `pnpm-workspace.yaml` wird abgelehnt. Nach einer Änderung Provider-Variablen am API-Host anpassen, Frontend und API neu bauen und deployen.
+
+## Konfiguration und Umgebung
+
+- Profil: `portal.config.json` (Editor-Schema: `runtime/portal.schema.json` in diesem Paket). Priorität: zentrale Defaults → Profil → unterstützte öffentliche Env-Overrides.
+- Builds (`build`, `dev`) lesen `.env.branding`, `.env`, `.env.local`, die modusspezifischen Vite-Dateien und danach Prozessvariablen. `start` und die API laden `.env.branding`, `.env`, `.env.local` und Prozessvariablen.
+- Geheimnisse und Provider-Schlüssel gehören nur in die API-Umgebung, nie in `VITE_*`-Variablen.
+- OpenTelemetry wird beim Start der API automatisch vorgeladen; siehe [Datadog](../../docs/datadog.md).
+
+Vollständige Referenz: [Konfiguration](../../docs/configuration.md).
+
+## Betrieb
+
+Das Paket liefert unter `runtime/` ein `Dockerfile` für das API-Image sowie das Editor-Schema des Profils mit. Das Image enthält `curl` für HTTP-Healthchecks von Hosting-Plattformen. Für Coolify `GET /health` auf dem internen Port 3001 prüfen und HTTP 200 erwarten. Einstellungen: [Deployment](../../docs/deployment.md).
+
+## Suchmaschinen
 
 Alle Portal-Builds enthalten standardmäßig `noindex, nofollow`, eine sperrende `robots.txt` und eine `_headers`-Vorlage. Bei Unterpfad-Hosting muss `robots.txt` zusätzlich am Domain-Root veröffentlicht werden. Suchmaschinensteuerung ist keine Zugriffssperre und garantiert keine Entfernung bestehender Suchtreffer.
+
+## Fehlerbehebung
+
+| Meldung                                                    | Ursache / Lösung                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Target already exists`                                    | `init` überschreibt nie; neues oder noch nicht vorhandenes Verzeichnis wählen        |
+| `Run plugin mutations in a standalone customer repository` | Plugin-Befehl läuft in oder unter einem pnpm-Workspace; Kundenrepo separat auslagern |
+| `Plugin selection changed. Rebuild frontend and API.`      | Profil-Plugins weichen vom Build ab; `csp build` erneut ausführen                    |
+| `Replace the example hotline before production`            | `--production` erkennt Beispielwerte; echte Hotline und URLs eintragen               |
+| `Profile already exists; migration never overwrites it`    | `migrate` ist additiv; vorhandenes Profil prüfen oder anderen `--config`-Pfad nutzen |
+| Port 5173 belegt                                           | `dev` nutzt `strictPort`; belegenden Prozess beenden                                 |
