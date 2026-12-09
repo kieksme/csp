@@ -10,7 +10,7 @@ Eingabe, Senden, Tastenkürzel und optionale Spracheingabe bilden einen zusammen
 
 ## Eingabe und Verlauf
 
-`⌘ Enter` auf macOS beziehungsweise `Strg Enter` auf Windows/Linux sendet über denselben Ablauf wie der Senden-Button. Der Hinweis steht innerhalb des Eingabefelds unten rechts, mit reserviertem Platz unter dem bearbeitbaren Text, und ist als Eingabebeschreibung zugänglich. `Enter` allein fügt einen Zeilenumbruch ein. Leere Eingaben, wiederholte Tastendrücke, IME-Komposition und bereits laufende Sendevorgänge lösen keine weitere Nachricht aus.
+`Enter` sendet über denselben Ablauf wie der Senden-Button. Der Hinweis steht innerhalb des Eingabefelds unten rechts, mit reserviertem Platz unter dem bearbeitbaren Text, und ist als Eingabebeschreibung zugänglich. Auf Viewports bis 450 px entfällt der reservierte Platz; der Hinweis steht dann direkt unter dem Textfeld. `Shift+Enter` fügt einen Zeilenumbruch ein; der Hinweis lautet „Enter zum Senden, Shift+Enter für neue Zeile“. Leere Eingaben, wiederholte Tastendrücke, IME-Komposition und bereits laufende Sendevorgänge lösen keine weitere Nachricht aus.
 
 Der Verlauf ist per Tab-Taste erreichbar und lässt sich mit den Pfeiltasten scrollen. Der Verlauf ist maximal 400 px beziehungsweise 45 Prozent der dynamischen Bildschirmhöhe hoch. Das Eingabefeld bleibt außerhalb des scrollbaren Verlaufs und ist auf 180 px begrenzt. Am Ende folgt der Verlauf neuen Nachrichten und gestreamten Antworten. Wer mehr als 80 px hochscrollt, behält seine Leseposition; **Neue Nachrichten ↓** führt wieder ans Ende. Eigene gesendete Nachrichten und ein neuer oder wiederhergestellter Chat führen ans Ende.
 

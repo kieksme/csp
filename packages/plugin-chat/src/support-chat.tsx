@@ -448,7 +448,7 @@ export function SupportChat(ctx: BrowserContext) {
                       onKeyDown={(e) =>
                         sendShortcut(e, blocked || !input.trim())
                       }
-                      aria-keyshortcuts="Control+Enter Meta+Enter"
+                      aria-keyshortcuts="Enter"
                       aria-describedby="support-chat-shortcut"
                       placeholder="Wie können wir Ihnen helfen?"
                     />

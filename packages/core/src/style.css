@@ -580,6 +580,16 @@ section .faq-controls button:hover {
   margin: 0;
   pointer-events: none;
 }
+@media (max-width: 450px) {
+  .chat-compose-field {
+    padding-bottom: 0;
+  }
+  .chat-compose-field .chat-shortcut {
+    position: static;
+    padding: 0 6px 2px;
+    text-align: right;
+  }
+}
 .chat-panel .chat-composer {
   padding: 8px;
 }
