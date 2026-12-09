@@ -12,6 +12,7 @@ import { build as bundle } from 'esbuild';
 import { htmlLang, type Env } from '@kieksme/csp-sdk';
 import { generateRegistry } from './index.js';
 import * as ui from './ui.js';
+import { resolveWebPort } from './web-port.js';
 export async function runtimeEnv(
   directory: string,
   mode?: string,
@@ -71,6 +72,9 @@ export async function runPortal(
     );
     return;
   }
+  // Fail before any server starts; only `dev` reads CSP_WEB_PORT.
+  const webPort =
+    command === 'dev' ? resolveWebPort(loaded.env.CSP_WEB_PORT) : undefined;
   const work = join(directory, '.csp');
   await mkdir(work, { recursive: true });
   if (command === 'start') {
@@ -182,7 +186,7 @@ for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>void app.close
       },
     },
     build: { outDir: join(directory, 'dist'), emptyOutDir: true },
-    server: { host: '127.0.0.1', port: 5173, strictPort: true },
+    server: { host: '127.0.0.1', port: webPort, strictPort: true },
   };
   if (command === 'dev') {
     // Serve only explicitly referenced assets.
