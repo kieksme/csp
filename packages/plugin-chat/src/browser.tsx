@@ -243,8 +243,10 @@ function LegacyChat(ctx: BrowserContext) {
                     )
                   : ctx.t('chat.msg.preparing')}
               {m.role === 'assistant' && !!m.sources?.length && (
-                <div className="sources text-[0.6875rem] text-muted mt-3 mb-1 [&_a]:mr-3">
-                  {ctx.t('chat.sources.label')}{' '}
+                <details className="sources text-[0.6875rem] text-muted mt-3 mb-1 [&_a]:mr-3">
+                  <summary className="cursor-pointer">
+                    {ctx.t('chat.sources.label', { count: m.sources.length })}
+                  </summary>
                   {m.sources.map((source) =>
                     sourceHref(source.href) ? (
                       <a key={source.id} href={sourceHref(source.href)}>
@@ -257,7 +259,7 @@ function LegacyChat(ctx: BrowserContext) {
                       <span key={source.id}>{source.title} </span>
                     ),
                   )}
-                </div>
+                </details>
               )}
             </div>
           ))}
