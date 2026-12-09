@@ -5,6 +5,11 @@ import { build } from 'vite';
 import { expect, it } from 'vitest';
 import { portalBuild, publicConfig } from '../packages/core/src/build.js';
 import { createServer } from '../packages/core/src/server.js';
+import {
+  MCP_SANDBOX_FILE,
+  MCP_SANDBOX_HEADER_CSP,
+  mcpSandboxHtml,
+} from '../packages/sdk/src/mcp-sandbox.js';
 
 it.each(['/', '/pilot/'])(
   'emits crawler policy in initial HTML and static artifacts at %s',
@@ -36,7 +41,13 @@ it.each(['/', '/pilot/'])(
       expect(asset('robots.txt')).toBe('User-agent: *\nDisallow: /\n');
       expect(asset('sw.js')).not.toContain('_headers');
       expect(asset('sw.js')).not.toContain('robots.txt');
-      expect(asset('_headers')).toBe('/*\n  X-Robots-Tag: noindex, nofollow\n');
+      // The crawler policy stays exactly as before; the MCP App proxy page only adds its own block.
+      expect(asset('_headers')).toBe(
+        '/*\n  X-Robots-Tag: noindex, nofollow\n' +
+          `/${MCP_SANDBOX_FILE}\n  Content-Security-Policy: ${MCP_SANDBOX_HEADER_CSP}\n`,
+      );
+      expect(asset(MCP_SANDBOX_FILE)).toBe(mcpSandboxHtml());
+      expect(asset(MCP_SANDBOX_FILE)).toContain('noindex');
     } finally {
       await rm(root, { recursive: true, force: true });
     }

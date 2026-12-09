@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { safeUrl, type Env } from '@kieksme/csp-sdk';
+import { mcpServersSchema, safeUrl, type Env } from '@kieksme/csp-sdk';
 import { publicConfig } from './config.js';
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 const length = z.string().regex(/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em))$/);
@@ -135,6 +135,14 @@ export const profileSchema = z
           });
       })
       .optional(),
+    /**
+     * Server-side chat settings. Only non-secret declarations: bearer tokens
+     * come from runtime env vars named by `tokenEnv`, never from this file.
+     */
+    chat: z
+      .object({ mcpServers: mcpServersSchema.optional() })
+      .strict()
+      .optional(),
     contentFile: z.string().min(1),
     avatarsFile: z.string().min(1).optional(),
     plugins: z
@@ -201,6 +209,8 @@ export function loadProfile(file: string, env: Env = {}, production = false) {
   assign('CSP_POLL_MS', p.public?.pollMs);
   assign('CSP_DEMO', p.public?.demo);
   assign('CSP_WEBMCP', p.public?.webmcp);
+  if (p.chat?.mcpServers?.length)
+    assign('CSP_CHAT_MCP_SERVERS', JSON.stringify(p.chat.mcpServers));
   assign('CSP_CONTENT_PATH', p.contentFile);
   assign('CSP_AVATARS_PATH', p.avatarsFile);
   assign('CSP_ICON_PATH', p.branding.iconFile);

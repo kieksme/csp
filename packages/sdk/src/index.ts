@@ -9,6 +9,8 @@ import { createTranslator, DEFAULT_LOCALE, intlLocale } from './i18n.js';
 import { WEBMCP_NAME, webMcpPrefix, type WebMcpTool } from './webmcp.js';
 
 export * from './webmcp.js';
+export * from './mcp-servers.js';
+export * from './mcp-sandbox.js';
 export * from './i18n.js';
 export { sdkMessages } from './messages.js';
 

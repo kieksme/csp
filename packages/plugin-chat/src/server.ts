@@ -2,6 +2,10 @@ import { cspPlugin } from '../package.json';
 import { z } from 'zod';
 import type { ServerPlugin, Source } from '@kieksme/csp-sdk';
 import { createProvider, type Message } from './providers.js';
+import { McpHub } from './mcp-client.js';
+import { mcpLimitsSchema, mcpServersEnvSchema } from './mcp-config.js';
+import { runChat } from './tool-loop.js';
+import { createUiTokens } from './ui-token.js';
 import { chatContext, servicePrompt } from './context.js';
 import { setupTranscription } from './transcription.js';
 import { createProviderTransport, proxyUrlSchema } from './transport.js';
@@ -24,6 +28,17 @@ export const configSchema = z
     CSP_CHAT_AZURE_ENDPOINT: z.string().url().optional(),
     CSP_CHAT_OLLAMA_URL: z.string().url().optional(),
     CSP_CHAT_PROXY_URL: proxyUrlSchema.optional(),
+    /** Written by `loadProfile` from `chat.mcpServers`; JSON, no secrets. */
+    CSP_CHAT_MCP_SERVERS: mcpServersEnvSchema.optional(),
+    /** Signs the UI/tool proxy tokens; required for more than one API replica. */
+    CSP_CHAT_MCP_SECRET: z.string().min(32).optional(),
+    CSP_CHAT_MCP_APP_RATE_LIMIT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(60),
+    ...mcpLimitsSchema,
     CSP_CHAT_RATE_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
     CSP_CHAT_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(2),
     CSP_CHAT_MAX_TOKENS: z.coerce
@@ -247,8 +262,102 @@ export default {
         yield { type: 'done', data: {} };
       },
     };
+    const servers = demo ? [] : (c.CSP_CHAT_MCP_SERVERS ?? []);
+    for (const server of servers)
+      if (server.tokenEnv && !ctx.env[server.tokenEnv])
+        throw new Error(
+          `MCP server "${server.id}": ${server.tokenEnv} is not set`,
+        );
+    const hub = new McpHub(servers, ctx.env, transport.fetch, {
+      timeoutMs: c.CSP_CHAT_MCP_TIMEOUT_MS,
+      maxResultChars: c.CSP_CHAT_MCP_MAX_RESULT_CHARS,
+      maxUiBytes: c.CSP_CHAT_MCP_MAX_UI_BYTES,
+    });
+    const tokens = createUiTokens(c.CSP_CHAT_MCP_SECRET);
     const windows = new Map<string, { count: number; reset: number }>();
+    const appWindows = new Map<string, { count: number; reset: number }>();
     let active = 0;
+    // MCP Apps: the iframe never talks to MCP servers itself. The host page
+    // calls these two routes with a signed, short-lived token that was issued
+    // only after the model ran the tool that owns the UI.
+    const appLimited = (ip: string) => {
+      const now = Date.now();
+      for (const [key, w] of appWindows)
+        if (w.reset <= now) appWindows.delete(key);
+      const w = appWindows.get(ip) ?? { count: 0, reset: now + 60000 };
+      if (
+        w.count >= c.CSP_CHAT_MCP_APP_RATE_LIMIT ||
+        (appWindows.size >= 10000 && !appWindows.has(ip))
+      )
+        return true;
+      w.count++;
+      appWindows.set(ip, w);
+      return false;
+    };
+    const uiRequest = z.object({ token: z.string().max(2000) }).strict();
+    const toolRequest = z
+      .object({
+        token: z.string().max(2000),
+        name: z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/),
+        arguments: z
+          .record(z.unknown())
+          .refine((a) => JSON.stringify(a).length <= 16000)
+          .default({}),
+      })
+      .strict();
+    if (hub.enabled && !ctx.config.chatSupport) {
+      ctx.app.post('/api/v1/chat/ui', async (request, reply) => {
+        const parsed = uiRequest.safeParse(request.body);
+        const claims = parsed.success && tokens.verify(parsed.data.token);
+        if (!claims)
+          return reply.code(403).send({ error: t('chat.server.invalidToken') });
+        if (appLimited(request.ip))
+          return reply
+            .code(429)
+            .header('Retry-After', '60')
+            .send({ error: t('chat.server.rateLimit') });
+        try {
+          const html = await hub.readUi(
+            claims.s,
+            claims.u,
+            AbortSignal.timeout(c.CSP_CHAT_MCP_TIMEOUT_MS),
+          );
+          return reply.header('Cache-Control', 'no-store').send({ html });
+        } catch {
+          return reply.code(502).send({ error: t('chat.server.toolFailed') });
+        }
+      });
+      ctx.app.post('/api/v1/chat/tool', async (request, reply) => {
+        const parsed = toolRequest.safeParse(request.body);
+        const claims = parsed.success && tokens.verify(parsed.data.token);
+        if (!parsed.success || !claims)
+          return reply.code(403).send({ error: t('chat.server.invalidToken') });
+        if (appLimited(request.ip))
+          return reply
+            .code(429)
+            .header('Retry-After', '60')
+            .send({ error: t('chat.server.rateLimit') });
+        try {
+          // `app` visibility: the model-only tools stay out of reach of the iframe.
+          const result = await hub.callTool(
+            claims.s,
+            parsed.data.name,
+            parsed.data.arguments,
+            'app',
+            AbortSignal.timeout(c.CSP_CHAT_MCP_TIMEOUT_MS),
+          );
+          return reply.header('Cache-Control', 'no-store').send({
+            content: [{ type: 'text', text: result.text }],
+            ...(result.structuredContent !== undefined
+              ? { structuredContent: result.structuredContent }
+              : {}),
+            isError: result.isError,
+          });
+        } catch {
+          return reply.code(502).send({ error: t('chat.server.toolFailed') });
+        }
+      });
+    }
     ctx.app.post('/api/v1/chat', async (request, reply) => {
       if (ctx.config.chatSupport)
         return reply
@@ -341,13 +450,17 @@ export default {
             text: t('chat.server.demoApi'),
           });
         } else {
-          const system = servicePrompt(
-            ctx.config.name,
-            ctx.config.phone,
-            context,
-            sources,
-            ctx,
-          );
+          const system =
+            servicePrompt(
+              ctx.config.name,
+              ctx.config.phone,
+              context,
+              sources,
+              ctx,
+            ) +
+            (hub.enabled && provider!.turn
+              ? '\n\n' + t('chat.prompt.tools')
+              : '');
           const messages: Message[] = [
             { role: 'system', content: system },
             {
@@ -384,13 +497,23 @@ export default {
             },
             ...parsed.data.messages,
           ];
-          for await (const text of provider!.stream({
+          for await (const event of runChat({
+            provider: provider!,
+            hub,
+            tokens,
             messages,
             maxTokens: c.CSP_CHAT_MAX_TOKENS,
+            maxRounds: c.CSP_CHAT_MCP_MAX_ROUNDS,
             signal: controller.signal,
+            untrustedNote: t('chat.server.toolUntrusted'),
+            failureText: t('chat.server.toolFailed'),
           })) {
             if (controller.signal.aborted) break;
-            send('delta', { text });
+            if (event.type === 'delta') send('delta', { text: event.text });
+            else {
+              const { type, ...data } = event;
+              send(type, data);
+            }
           }
           if (controller.signal.aborted) throw new Error('Aborted');
         }

@@ -2,15 +2,33 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { htmlLang, type PublicConfig } from '@kieksme/csp-sdk';
+import {
+  htmlLang,
+  MCP_SANDBOX_HEADER_CSP,
+  MCP_SANDBOX_FILE,
+  mcpSandboxHtml,
+  type PublicConfig,
+} from '@kieksme/csp-sdk';
 export { publicConfig } from './config.js';
 import type { Plugin, ViteDevServer, PreviewServer } from 'vite';
 const robots = 'User-agent: *\nDisallow: /\n';
 const robotsHeader = 'noindex, nofollow';
-function crawlerMiddleware(server: ViteDevServer | PreviewServer) {
+function crawlerMiddleware(
+  server: ViteDevServer | PreviewServer,
+  basePath = '/',
+) {
   server.middlewares.use((req, res, next) => {
     res.setHeader('X-Robots-Tag', robotsHeader);
-    if (req.url?.split('?')[0] !== '/robots.txt') return next();
+    const path = req.url?.split('?')[0];
+    if (
+      path === basePath + MCP_SANDBOX_FILE ||
+      path === '/' + MCP_SANDBOX_FILE
+    ) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Content-Security-Policy', MCP_SANDBOX_HEADER_CSP);
+      return res.end(mcpSandboxHtml());
+    }
+    if (path !== '/robots.txt') return next();
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end(robots);
   });
@@ -54,8 +72,9 @@ export function portalBuild(config: PublicConfig, cwd = process.cwd()): Plugin {
       base: config.basePath,
       define: { __CSP_CONFIG__: JSON.stringify(browserConfig) },
     }),
-    configureServer: crawlerMiddleware,
-    configurePreviewServer: crawlerMiddleware,
+    configureServer: (server) => crawlerMiddleware(server, config.basePath),
+    configurePreviewServer: (server) =>
+      crawlerMiddleware(server, config.basePath),
     transformIndexHtml: (html) => ({
       html: html.replace(/<meta\b[^>]*\bname\s*=\s*["']robots["'][^>]*>/gi, ''),
       tags: [
@@ -107,7 +126,20 @@ export function portalBuild(config: PublicConfig, cwd = process.cwd()): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
-        source: '/*\n  X-Robots-Tag: ' + robotsHeader + '\n',
+        source:
+          '/*\n  X-Robots-Tag: ' +
+          robotsHeader +
+          '\n/' +
+          MCP_SANDBOX_FILE +
+          '\n  Content-Security-Policy: ' +
+          MCP_SANDBOX_HEADER_CSP +
+          '\n',
+      });
+      // Static proxy page for MCP Apps; see `mcpSandboxHtml` for the model.
+      this.emitFile({
+        type: 'asset',
+        fileName: MCP_SANDBOX_FILE,
+        source: mcpSandboxHtml(),
       });
       this.emitFile({
         type: 'asset',
