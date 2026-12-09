@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0](https://github.com/kieksme/csp/compare/v1.0.0...v1.1.0) (2026-12-09)
+
+
+### Features
+
+* **chat:** MCP-Server-Tools und MCP Apps im KI-Chat ([#102](https://github.com/kieksme/csp/issues/102)) ([5a24ef5](https://github.com/kieksme/csp/commit/5a24ef5a1bc5a626e898be742d4afbc9973f1668))
+* **chat:** Referenzquellen standardmäßig einklappen ([#103](https://github.com/kieksme/csp/issues/103)) ([d1c3194](https://github.com/kieksme/csp/commit/d1c3194db58d32442cee8ba4f7049fd3ed3de1b8))
+* **cli:** Web-Port von csp dev per CSP_WEB_PORT konfigurierbar ([#104](https://github.com/kieksme/csp/issues/104)) ([#105](https://github.com/kieksme/csp/issues/105)) ([557abba](https://github.com/kieksme/csp/commit/557abbaaf86ff81b411279428e6c61ae04568b8d))
+* **core:** Abmelden als Icon-Button neben dem Theme-Schalter im Konto-Menü ([#100](https://github.com/kieksme/csp/issues/100)) ([4572672](https://github.com/kieksme/csp/commit/4572672b24e3627561544b03a2f5b73efc8d5508))
+
 ## [1.0.0](https://github.com/kieksme/csp/compare/v0.21.0...v1.0.0) (2026-12-09)
 
 

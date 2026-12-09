@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-swetrix",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [
@@ -36,7 +36,7 @@
   },
   "cspPlugin": {
     "id": "swetrix",
-    "sdkVersion": "^1.0.0",
+    "sdkVersion": "^1.1.0",
     "browser": "./browser",
     "server": "./server"
   },
