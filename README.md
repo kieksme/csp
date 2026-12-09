@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme-banner-dark.svg">
+  <img src="assets/readme-banner-light.svg" alt="Customer Service Portal: Gemeinsame Produktbasis, viele eigenständige Kundeninstanzen" width="100%">
+</picture>
+
 # Customer Service Portal
 
 [![Build-Status](https://github.com/kieksme/csp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kieksme/csp/actions/workflows/ci.yml?query=branch%3Amain)
