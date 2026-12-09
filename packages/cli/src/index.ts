@@ -38,6 +38,13 @@ async function metadata(cwd: string, name: string): Promise<PluginMeta> {
     pkg.cspPlugin.server !== './server'
   )
     throw new Error(`${name} is not a CSP plugin with browser/server exports`);
+  if (
+    pkg.cspPlugin.admin !== undefined &&
+    (pkg.cspPlugin.admin !== './admin' || !pkg.exports?.['./admin'])
+  )
+    throw new Error(
+      `${name} must declare cspPlugin.admin "./admin" and export it`,
+    );
   return pkg.cspPlugin;
 }
 export async function generateRegistry(

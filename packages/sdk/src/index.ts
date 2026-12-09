@@ -2,7 +2,7 @@ import semver from 'semver';
 import { version } from '../package.json';
 import { z } from 'zod';
 import type { ComponentType } from 'react';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Catalogs, Locale, Translate } from './i18n.js';
 import { sdkMessages } from './messages.js';
 import { createTranslator, DEFAULT_LOCALE, intlLocale } from './i18n.js';
@@ -215,6 +215,12 @@ export interface PluginMeta {
   id: string;
   sdkVersion: string;
   requires?: string[];
+  /**
+   * Load-order hint only: when one of these plugins is in the plugin list, it
+   * is set up first. Missing ids are ignored. Must match between manifest and
+   * exports, like `requires`.
+   */
+  optionalRequires?: string[];
 }
 export interface BrowserPlugin extends PluginMeta {
   /** Synthetic data only; used exclusively by the static demo transport. */
@@ -230,10 +236,39 @@ export interface BrowserPlugin extends PluginMeta {
   /** Optional WebMCP tools; names must start with the plugin id. */
   tools?: WebMcpTool[];
 }
+/** Signed-in admin user, attached to the request by the admin plugin. */
+export interface AdminIdentity {
+  id: string;
+  name: string;
+  provider: 'entra' | 'keycloak' | 'oidc' | 'demo';
+  /** Entra object id; only for provider `entra`. */
+  oid?: string;
+  /** Only `true` for the synthetic demo identity. */
+  demo?: boolean;
+}
+/** Server part of an admin module; routes live below `/admin/api/v1/<id>`. */
+export interface AdminModule {
+  /** Lowercase id (`^[a-z][a-z0-9-]*$`), unique, not `me`. */
+  id: string;
+  /** Receives an encapsulated instance prefixed with `/admin/api/v1/<id>`. */
+  routes: (scope: FastifyInstance) => void | Promise<void>;
+}
+/** Contract of the admin plugin, available as `ServerContext.admin`. */
+export interface AdminContext {
+  /** Only possible during plugin `setup`. Throws on an invalid or duplicate id. */
+  registerModule(module: AdminModule): Promise<void>;
+  modules: { has(id: string): boolean };
+  /** Identity of a guarded request; throws outside one. */
+  identity(request: FastifyRequest): AdminIdentity;
+  /** Publishes an admin event. A no-op until a realtime transport replaces it. */
+  publish: (topic: string, payload: unknown) => void | Promise<void>;
+}
 export interface ServerContext {
   locale: Locale;
   t: Translate;
   chat?: ChatEngine;
+  /** Set by the admin plugin during its `setup`; `undefined` without it. */
+  admin?: AdminContext;
   /** Authentication supplied by the active support transport. */
   authenticateChat?: (
     authorization?: string,
@@ -267,6 +302,14 @@ export function validatePlugins(
         `Plugin ${p.id} needs SDK ${p.sdkVersion}; running ${SDK_VERSION}`,
       );
     ids.add(p.id);
+    if (
+      p.optionalRequires !== undefined &&
+      (!Array.isArray(p.optionalRequires) ||
+        p.optionalRequires.some(
+          (id) => typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id),
+        ))
+    )
+      throw new Error(`Plugin ${p.id} has invalid optionalRequires`);
     for (const tool of p.tools ?? []) {
       if (
         !WEBMCP_NAME.test(tool.name) ||

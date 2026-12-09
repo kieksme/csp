@@ -91,10 +91,15 @@ export async function createServer(options: {
     knowledge,
   };
   const pending = [...options.plugins];
+  const listed = new Set(pending.map((p) => p.id));
   const installed = new Set<string>();
   while (pending.length) {
-    const index = pending.findIndex((p) =>
-      (p.requires ?? []).every((id) => installed.has(id)),
+    const index = pending.findIndex(
+      (p) =>
+        (p.requires ?? []).every((id) => installed.has(id)) &&
+        (p.optionalRequires ?? []).every(
+          (id) => !listed.has(id) || installed.has(id),
+        ),
     );
     if (index < 0) throw new Error('Circular plugin dependencies');
     const [plugin] = pending.splice(index, 1);
