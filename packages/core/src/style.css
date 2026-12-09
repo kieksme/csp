@@ -614,3 +614,27 @@ section .faq-controls button:hover {
   margin-top: 6px;
   padding-top: 6px;
 }
+/* MCP Apps: sandboxed iframe rendered below an assistant answer. */
+.chat-panel .message:has(.mcp-app) {
+  width: 100%;
+  max-width: 100%;
+}
+.chat-panel .mcp-app {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.chat-panel .mcp-app[data-state='loading'],
+.chat-panel .mcp-app-failed {
+  padding: 12px 14px;
+}
+.chat-panel .mcp-app iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}

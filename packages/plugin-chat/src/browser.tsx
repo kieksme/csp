@@ -21,12 +21,21 @@ import {
   useChatScroll,
 } from './chat-controls.js';
 import { VoiceInput } from './voice-input.js';
+import { McpAppFrame, type McpAppPart } from './mcp-app-frame.js';
 interface Message {
   role: 'user' | 'assistant';
   content: string;
   responder?: ChatResponder;
   sources?: Omit<Source, 'text'>[];
   complete?: boolean;
+  /** Tool calls the model made for this answer (MCP). */
+  tools?: {
+    server: string;
+    tool: string;
+    status: 'running' | 'done' | 'error';
+  }[];
+  /** MCP Apps to render below the answer. */
+  apps?: McpAppPart[];
 }
 function resizeInput(field: HTMLTextAreaElement | null) {
   if (!field) return;
@@ -151,6 +160,32 @@ function LegacyChat(ctx: BrowserContext) {
                     : message,
                 ),
               );
+            if (type === 'tool')
+              setMessages((previous) =>
+                previous.map((message, index) => {
+                  if (index !== previous.length - 1) return message;
+                  const tools = [...(message.tools ?? [])];
+                  const at = tools.findIndex(
+                    (t) => t.server === event.server && t.tool === event.tool,
+                  );
+                  const next = {
+                    server: event.server,
+                    tool: event.tool,
+                    status: event.status,
+                  };
+                  if (at >= 0) tools[at] = next;
+                  else tools.push(next);
+                  return { ...message, tools };
+                }),
+              );
+            if (type === 'ui')
+              setMessages((previous) =>
+                previous.map((message, index) =>
+                  index === previous.length - 1
+                    ? { ...message, apps: [...(message.apps ?? []), event] }
+                    : message,
+                ),
+              );
             if (type === 'error') throw new Error(event.message);
             if (type === 'done' && !complete) {
               complete = true;
@@ -242,6 +277,27 @@ function LegacyChat(ctx: BrowserContext) {
                       ),
                     )
                   : ctx.t('chat.msg.preparing')}
+              {m.role === 'assistant' &&
+                m.tools?.map((tool) => (
+                  <div
+                    key={tool.server + tool.tool}
+                    className="tool-status text-[0.6875rem] text-muted mt-2"
+                    role="status"
+                  >
+                    {ctx.t(
+                      tool.status === 'running'
+                        ? 'chat.tool.running'
+                        : tool.status === 'done'
+                          ? 'chat.tool.done'
+                          : 'chat.tool.failed',
+                      { tool: tool.tool },
+                    )}
+                  </div>
+                ))}
+              {m.role === 'assistant' &&
+                m.apps?.map((part) => (
+                  <McpAppFrame key={part.token} ctx={ctx} part={part} />
+                ))}
               {m.role === 'assistant' && !!m.sources?.length && (
                 <details className="sources text-[0.6875rem] text-muted mt-3 mb-1 [&_a]:mr-3">
                   <summary className="cursor-pointer">

@@ -274,3 +274,36 @@ it('applies the instance locale from the profile and lets CSP_LOCALE override it
   expect(loadProfile(file, { CSP_LOCALE: 'en' }).config.locale).toBe('en');
   expect(() => loadProfile(fixture({ locale: 'fr' }).file)).toThrow();
 });
+const mcpServer = {
+  id: 'crm',
+  url: 'https://mcp.example.org/mcp',
+  allowedTools: ['show_status'],
+  tokenEnv: 'CSP_CHAT_MCP_TOKEN_CRM',
+};
+it('maps chat.mcpServers to the runtime env and keeps it out of the public config', () => {
+  const { file } = fixture({ chat: { mcpServers: [mcpServer] } });
+  const result = loadProfile(file, {
+    CSP_CHAT_MCP_TOKEN_CRM: 'sentinel-token',
+  });
+  expect(JSON.parse(result.env.CSP_CHAT_MCP_SERVERS!)).toEqual([mcpServer]);
+  // Server URLs and tokens must never reach the browser bundle.
+  const exposed = JSON.stringify(result.config);
+  expect(exposed).not.toContain('mcp.example.org');
+  expect(exposed).not.toContain('sentinel-token');
+  expect(exposed).not.toContain('allowedTools');
+});
+it('does not set CSP_CHAT_MCP_SERVERS without a chat block', () => {
+  const { file } = fixture();
+  expect(loadProfile(file).env.CSP_CHAT_MCP_SERVERS).toBeUndefined();
+});
+it('rejects unsafe chat.mcpServers declarations', () => {
+  for (const server of [
+    { ...mcpServer, url: 'http://mcp.example.org/mcp' },
+    { ...mcpServer, token: 'inline-secret' },
+    { ...mcpServer, tokenEnv: 'PATH' },
+    { ...mcpServer, allowedTools: [] },
+  ])
+    expect(() =>
+      loadProfile(fixture({ chat: { mcpServers: [server] } }).file),
+    ).toThrow(/Invalid portal profile/);
+});

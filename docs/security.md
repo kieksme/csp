@@ -18,7 +18,11 @@ SIGNL4 wird lesend verwendet: Team und Bilder über GET, Schichten und Alerts ü
 
 Der Chat lädt Wissensquellen ausschließlich aus der eigenen Instanz. Ausgewählte statische und Live-Daten sowie der übergebene Gesprächsverlauf werden an OpenAI, Azure OpenAI oder Ollama übertragen. OpenAI/Azure erhalten `store: false`; daraus folgt keine allgemeine Zusicherung über die Aufbewahrung beim Provider. Dessen Betrieb und Datenverarbeitung separat passend zur Kundeninstanz konfigurieren.
 
-Quellen und Benutzertexte werden als Daten behandelt. Die Systemanweisung beschränkt Antworten auf den Quellkontext, kennzeichnet fehlende/veraltete Daten und verbietet behauptete Aktionen. Der Chat selbst hat keine ausführenden Tools und keine Ticket-/Alert-Mutationen. KI-Antworten können dennoch fehlerhaft sein; für dringende Störungen den direkten Kontakt verwenden.
+Quellen und Benutzertexte werden als Daten behandelt. Die Systemanweisung beschränkt Antworten auf den Quellkontext, kennzeichnet fehlende/veraltete Daten und verbietet behauptete Aktionen. Ohne konfigurierte MCP-Server hat der Chat selbst keine ausführenden Tools und keine Ticket-/Alert-Mutationen. Mit `chat.mcpServers` darf das Modell ausschließlich die dort freigegebenen Tools externer MCP-Server aufrufen; Ergebnisse gelten als externe Daten, und MCP Apps laufen in einer abgeschotteten Sandbox ([MCP-Server und MCP Apps im Chat](chat-mcp-apps.md)). KI-Antworten können dennoch fehlerhaft sein; für dringende Störungen den direkten Kontakt verwenden.
+
+## MCP-Server und MCP Apps im Chat
+
+Optional und nur serverseitig konfiguriert ([Details](chat-mcp-apps.md)). Der API-Dienst ruft nur die in `allowedTools` je Server freigegebenen Tools auf, standardmäßig sind es keine. Bearer-Tokens kommen aus Runtime-Variablen (`CSP_CHAT_MCP_TOKEN_<NAME>`), nie aus dem Profil, und erreichen weder Browser noch Modell. Tool-Ergebnisse sind nicht vertrauenswürdige Daten und werden als solche eingefasst und gekürzt; sie gehen an den Chat-Provider und den Browser. HTML von MCP Apps läuft nie in der Portal-Origin, sondern in einem `sandbox`-iframe ohne `allow-same-origin` mit eigener CSP (kein Netzwerk, keine Navigation). Die zusätzlichen Routen `POST /api/v1/chat/ui` und `POST /api/v1/chat/tool` verlangen ein signiertes, 30 Minuten gültiges Token, das erst nach einem erfolgreichen Tool-Aufruf des Modells ausgestellt wird, und sind ratenbegrenzt. Mehr als eine API-Instanz braucht dasselbe `CSP_CHAT_MCP_SECRET`. Schreibende Tools nur nach eigener Risikoprüfung freigeben.
 
 ## WebMCP
 

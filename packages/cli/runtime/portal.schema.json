@@ -302,6 +302,56 @@
         "pattern": "^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$"
       }
     },
+    "chat": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Server-side chat settings. Only non-secret declarations; bearer tokens come from runtime env vars named by tokenEnv.",
+      "properties": {
+        "mcpServers": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "External MCP servers whose tools the chat may use, including MCP Apps (ui:// resources) rendered in a sandboxed iframe.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "url", "allowedTools"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,29}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])[:/])[^\\s?#@]*$",
+                "description": "HTTPS endpoint without credentials, query or fragment (plain HTTP only for loopback)."
+              },
+              "allowedTools": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+                },
+                "description": "Least privilege: only these tools are offered to the model or the rendered app."
+              },
+              "tokenEnv": {
+                "type": "string",
+                "pattern": "^CSP_CHAT_MCP_TOKEN_[A-Z0-9_]{1,40}$",
+                "description": "Name of the runtime env var that holds the bearer token. Never put the token itself here."
+              }
+            }
+          }
+        }
+      }
+    },
     "chatSupport": {
       "type": "object",
       "additionalProperties": false,

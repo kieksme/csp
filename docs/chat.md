@@ -8,6 +8,10 @@ Beide Chat-Modi verwenden einen gemeinsamen Kopf mit Service-Chat, Gesprächssta
 
 Eingabe, Senden, Tastenkürzel und optionale Spracheingabe bilden einen zusammenhängenden Bereich. Der Mikrofon-Button zeigt nur das Symbol und steht direkt links neben **Senden** in der Bedienleiste unter dem Textfeld. Der Hinweis zur Texterkennung steht dezent darunter. Alle Eingabebuttons bleiben in einer Zeile und sind 44 px hoch; Mikrofon, Aufnahme stoppen und Abbrechen verwenden zugänglich beschriftete Symbole mit 44 × 44 px Touchfläche. Persönlicher Support und „Problem gelöst“ bleiben als separate Aktionen erreichbar. Die Gestaltung folgt den Kundenfarben und unterstützt helle sowie dunkle Darstellung und schmale Bildschirme.
 
+## MCP Apps
+
+Sind im Profil [MCP-Server](chat-mcp-apps.md) freigegeben, zeigt der Chat unter einer Antwort eine Zeile je Tool-Aufruf („… abgefragt“) und gegebenenfalls eine interaktive Ansicht des Tools. Die Ansicht läuft abgeschottet in einem iframe mit dem Titel „Interaktive Ansicht: …“, ist 80–560 px hoch und folgt dem hellen oder dunklen Portal-Design über Variablen. Ist sie nicht erreichbar, erscheint ein Hinweis; die Textantwort bleibt davon unberührt. Das gilt nur für den KI-Chat, nicht für den Support-Chat.
+
 ## Eingabe und Verlauf
 
 `Enter` sendet über denselben Ablauf wie der Senden-Button. Der Hinweis steht innerhalb des Eingabefelds unten rechts, mit reserviertem Platz unter dem bearbeitbaren Text, und ist als Eingabebeschreibung zugänglich. Auf Viewports bis 450 px entfällt der reservierte Platz; der Hinweis steht dann direkt unter dem Textfeld. `Shift+Enter` fügt einen Zeilenumbruch ein; der Hinweis lautet „Enter zum Senden, Shift+Enter für neue Zeile“. Leere Eingaben, wiederholte Tastendrücke, IME-Komposition und bereits laufende Sendevorgänge lösen keine weitere Nachricht aus.

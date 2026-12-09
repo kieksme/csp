@@ -42,6 +42,7 @@ Quellcode: [kieksme/csp](https://github.com/kieksme/csp). Lizenz: [GPL-3.0](http
 - [Telegram-Support und Übernahme](telegram-support.md)
 
 - [Chat, Spracheingabe und persönlicher Support](chat.md)
+- [MCP-Server und MCP Apps im Chat](chat-mcp-apps.md)
 
 - [Datadog: Cases, Health, Bereitschaften und OpenTelemetry APM](datadog.md)
 

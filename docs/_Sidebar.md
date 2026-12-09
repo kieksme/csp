@@ -29,6 +29,8 @@
 
 - [Chat, Spracheingabe und persönlicher Support](chat.md)
 
+- [MCP-Server und MCP Apps im Chat](chat-mcp-apps.md)
+
 - [Datadog: Cases, Health, Bereitschaften und OpenTelemetry APM](datadog.md)
 
 - [Swetrix analytics](analytics.md)

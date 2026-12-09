@@ -159,3 +159,104 @@ it('aborts stalled knowledge loading without waiting for provider completion', a
   controller.abort();
   await expect(waiting).rejects.toThrow('aborted');
 });
+for (const provider of ['openai', 'azure'])
+  it(`maps ${provider} function calls to tool_call events and sends tool definitions`, async () => {
+    let sent: Record<string, unknown> | undefined;
+    const fetcher = vi.fn(
+      async (request: RequestInfo | URL, init?: RequestInit) => {
+        sent = JSON.parse(
+          request instanceof Request
+            ? await request.text()
+            : (init?.body as string),
+        );
+        return new Response(
+          'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"Moment."}\n\n' +
+            'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call_9","name":"crm__lookup","arguments":"{\\"id\\":\\"42\\"}"}}\n\n' +
+            'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r"}}\n\n',
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      },
+    );
+    const adapter = createProvider(
+      {
+        CSP_CHAT_PROVIDER: provider,
+        CSP_CHAT_MODEL: 'test-model',
+        CSP_CHAT_OPENAI_API_KEY: 'test-openai',
+        CSP_CHAT_AZURE_API_KEY: 'test-azure',
+        CSP_CHAT_AZURE_ENDPOINT: 'https://test.openai.azure.com',
+      },
+      fetcher as typeof fetch,
+    );
+    const events = [];
+    for await (const event of adapter.turn!({
+      items: [
+        { role: 'user', content: 'Hallo' },
+        {
+          type: 'function_call',
+          call_id: 'call_1',
+          name: 'crm__lookup',
+          arguments: '{}',
+        },
+        { type: 'function_call_output', call_id: 'call_1', output: 'ok' },
+      ],
+      tools: [
+        {
+          name: 'crm__lookup',
+          description: 'Lookup',
+          parameters: { type: 'object', properties: {} },
+        },
+      ],
+      maxTokens: 128,
+      signal: new AbortController().signal,
+    }))
+      events.push(event);
+    expect(events).toEqual([
+      { type: 'text', text: 'Moment.' },
+      {
+        type: 'tool_call',
+        call: {
+          type: 'function_call',
+          call_id: 'call_9',
+          name: 'crm__lookup',
+          arguments: '{"id":"42"}',
+        },
+      },
+    ]);
+    expect(sent).toMatchObject({
+      store: false,
+      tools: [{ type: 'function', name: 'crm__lookup', strict: false }],
+    });
+    expect((sent!.input as unknown[]).length).toBe(3);
+  });
+it('keeps ollama text-only and omits tools when none are given', async () => {
+  const ollama = createProvider({
+    CSP_CHAT_PROVIDER: 'ollama',
+    CSP_CHAT_MODEL: 'm',
+  });
+  expect(ollama.turn).toBeUndefined();
+  let body: Record<string, unknown> | undefined;
+  const openai = createProvider(
+    {
+      CSP_CHAT_PROVIDER: 'openai',
+      CSP_CHAT_MODEL: 'm',
+      CSP_CHAT_OPENAI_API_KEY: 'k',
+    },
+    (async (request: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(
+        request instanceof Request
+          ? await request.text()
+          : (init?.body as string),
+      );
+      return new Response(
+        'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r"}}\n\n',
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    }) as typeof fetch,
+  );
+  for await (const _ of openai.stream({
+    messages: [{ role: 'user', content: 'Hi' }],
+    maxTokens: 128,
+    signal: new AbortController().signal,
+  }));
+  expect(body).not.toHaveProperty('tools');
+});

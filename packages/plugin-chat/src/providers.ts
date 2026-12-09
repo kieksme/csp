@@ -9,8 +9,40 @@ export interface ChatInput {
   maxTokens: number;
   signal: AbortSignal;
 }
+/** A function the model may call; `parameters` is a JSON schema object. */
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+export interface FunctionCallItem {
+  type: 'function_call';
+  call_id: string;
+  name: string;
+  arguments: string;
+}
+export interface FunctionCallOutputItem {
+  type: 'function_call_output';
+  call_id: string;
+  output: string;
+}
+export type InputItem = Message | FunctionCallItem | FunctionCallOutputItem;
+export interface TurnInput {
+  items: InputItem[];
+  tools: ToolDefinition[];
+  maxTokens: number;
+  signal: AbortSignal;
+}
+export type TurnEvent =
+  | { type: 'text'; text: string }
+  | { type: 'tool_call'; call: FunctionCallItem };
 export interface ChatProvider {
   stream(input: ChatInput): AsyncIterable<string>;
+  /**
+   * One model turn with tool support. Only providers that map tools implement
+   * it (OpenAI, Azure); Ollama stays text-only for now.
+   */
+  turn?(input: TurnInput): AsyncIterable<TurnEvent>;
 }
 // Ollama NDJSON can split a Unicode character or record across network chunks.
 export async function* readNDJSON(
@@ -81,27 +113,67 @@ export function createProvider(
     maxRetries: 0,
     ...(azure ? { defaultHeaders: { 'api-key': apiKey } } : {}),
   });
+  async function* turn({
+    items,
+    tools,
+    maxTokens,
+    signal,
+  }: TurnInput): AsyncGenerator<TurnEvent> {
+    const response = await client.responses.create(
+      {
+        model: env.CSP_CHAT_MODEL!,
+        input: items as never,
+        max_output_tokens: maxTokens,
+        store: false,
+        stream: true,
+        ...(tools.length
+          ? {
+              tools: tools.map((tool) => ({
+                type: 'function' as const,
+                name: tool.name,
+                description: tool.description,
+                parameters: tool.parameters,
+                strict: false,
+              })),
+            }
+          : {}),
+      },
+      { signal },
+    );
+    for await (const event of response) {
+      if (event.type === 'response.output_text.delta')
+        yield { type: 'text', text: event.delta };
+      else if (
+        event.type === 'response.output_item.done' &&
+        event.item.type === 'function_call'
+      )
+        yield {
+          type: 'tool_call',
+          call: {
+            type: 'function_call',
+            call_id: event.item.call_id,
+            name: event.item.name,
+            arguments: event.item.arguments,
+          },
+        };
+      else if (
+        event.type === 'error' ||
+        event.type === 'response.failed' ||
+        event.type === 'response.incomplete'
+      )
+        throw new Error('AI provider response incomplete');
+    }
+  }
   return {
     async *stream({ messages, maxTokens, signal }) {
-      const response = await client.responses.create(
-        {
-          model: env.CSP_CHAT_MODEL!,
-          input: messages,
-          max_output_tokens: maxTokens,
-          store: false,
-          stream: true,
-        },
-        { signal },
-      );
-      for await (const event of response) {
-        if (event.type === 'response.output_text.delta') yield event.delta;
-        else if (
-          event.type === 'error' ||
-          event.type === 'response.failed' ||
-          event.type === 'response.incomplete'
-        )
-          throw new Error('AI provider response incomplete');
-      }
+      for await (const event of turn({
+        items: messages,
+        tools: [],
+        maxTokens,
+        signal,
+      }))
+        if (event.type === 'text') yield event.text;
     },
+    turn,
   };
 }
