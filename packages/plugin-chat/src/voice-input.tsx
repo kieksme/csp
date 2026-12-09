@@ -105,10 +105,7 @@ export function VoiceInput({
         'audio/mp4',
         'audio/ogg;codecs=opus',
       ].find((type) => MediaRecorder.isTypeSupported(type));
-      if (!mime)
-        throw new Error(
-          'Dieser Browser unterstützt keine passende Audioaufnahme.',
-        );
+      if (!mime) throw new Error(ctx.t('chat.voice.noRecorder'));
       const capture = new MediaRecorder(media, { mimeType: mime });
       recorder.current = capture;
       const chunks: Blob[] = [];
@@ -121,8 +118,7 @@ export function VoiceInput({
             cancelled.current = true;
             if (capture.state === 'recording') capture.stop();
             release();
-            if (alive.current)
-              setError('Die Aufnahme ist zu groß. Bitte kürzer diktieren.');
+            if (alive.current) setError(ctx.t('chat.voice.tooLarge'));
           }
         }
       };
@@ -130,8 +126,7 @@ export function VoiceInput({
         if (operation.current !== attempt) return;
         cancelled.current = true;
         release();
-        if (alive.current)
-          setError('Aufnahme fehlgeschlagen. Ihr Entwurf bleibt erhalten.');
+        if (alive.current) setError(ctx.t('chat.voice.recordFailed'));
         idle();
       };
       capture.onstop = () => {
@@ -154,10 +149,10 @@ export function VoiceInput({
       if (alive.current)
         setError(
           failure instanceof DOMException && failure.name === 'NotAllowedError'
-            ? 'Bitte erlauben Sie den Mikrofonzugriff für die Spracheingabe.'
+            ? ctx.t('chat.voice.micDenied')
             : failure instanceof Error
               ? failure.message
-              : 'Mikrofon nicht verfügbar.',
+              : ctx.t('chat.voice.micUnavailable'),
         );
       idle();
     }
@@ -185,18 +180,14 @@ export function VoiceInput({
       );
       const result = await response.json();
       if (!response.ok)
-        throw new Error(
-          result.error ?? 'Spracheingabe derzeit nicht verfügbar.',
-        );
+        throw new Error(result.error ?? ctx.t('chat.voice.unavailable'));
       if (typeof result.text !== 'string' || !result.text.trim())
-        throw new Error('Keine Sprache erkannt.');
+        throw new Error(ctx.t('chat.voice.noSpeech'));
       if (
         draft.current.length + result.text.length + (draft.current ? 1 : 0) >
         4000
       )
-        throw new Error(
-          'Der Entwurf wäre zu lang. Bitte kürzer diktieren. Ihr Text bleibt erhalten.',
-        );
+        throw new Error(ctx.t('chat.voice.draftTooLong'));
       if (
         alive.current &&
         !controller.signal.aborted &&
@@ -208,7 +199,7 @@ export function VoiceInput({
         setError(
           failure instanceof Error
             ? failure.message
-            : 'Spracheingabe fehlgeschlagen. Ihr Entwurf bleibt erhalten.',
+            : ctx.t('chat.voice.failed'),
         );
     } finally {
       if (operation.current === attempt) {
@@ -223,8 +214,8 @@ export function VoiceInput({
       <button
         type="button"
         className="chat-voice-button chat-microphone"
-        aria-label="Nachricht diktieren"
-        title="Nachricht diktieren"
+        aria-label={ctx.t('chat.voice.dictate')}
+        title={ctx.t('chat.voice.dictate')}
         disabled={disabled}
         onClick={() => void start()}
       >
@@ -247,8 +238,8 @@ export function VoiceInput({
           <button
             type="button"
             className="chat-voice-button"
-            aria-label="Aufnahme stoppen"
-            title="Aufnahme stoppen"
+            aria-label={ctx.t('chat.voice.stop')}
+            title={ctx.t('chat.voice.stop')}
             onClick={() => recorder.current?.stop()}
           >
             <svg
@@ -265,8 +256,8 @@ export function VoiceInput({
         <button
           type="button"
           className="chat-voice-cancel"
-          aria-label="Abbrechen"
-          title="Abbrechen"
+          aria-label={ctx.t('chat.voice.cancel')}
+          title={ctx.t('chat.voice.cancel')}
           onClick={() => {
             operation.current++;
             cancelled.current = true;
@@ -300,16 +291,13 @@ export function VoiceInput({
       {state !== 'idle' && (
         <span role="status" className="chat-voice-status">
           {state === 'recording'
-            ? '● Aufnahme läuft · maximal 60 Sekunden'
+            ? ctx.t('chat.voice.recording')
             : state === 'starting'
-              ? 'Mikrofon wird gestartet …'
-              : 'Sprache wird in Text umgewandelt …'}
+              ? ctx.t('chat.voice.starting')
+              : ctx.t('chat.voice.transcribing')}
         </span>
       )}
-      <p className="chat-voice-notice">
-        Die Aufnahme wird zur Texterkennung an OpenAI gesendet. Prüfen Sie den
-        Text vor dem Senden.
-      </p>
+      <p className="chat-voice-notice">{ctx.t('chat.voice.notice')}</p>
       {error && (
         <p role="alert" className="text-danger dark:text-warning mt-2">
           {error}

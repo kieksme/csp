@@ -1,7 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { getAccount, publishAccount } from '../packages/sdk/src/account.js';
 import { initials } from '../packages/core/src/account-menu.js';
-import type { BrowserContext } from '../packages/sdk/src/index.js';
+import {
+  createPortalTranslator,
+  type BrowserContext,
+} from '../packages/sdk/src/index.js';
+import { chatMessages } from '../packages/plugin-chat/src/messages.js';
 import { supportSession } from '../packages/plugin-chat/src/support-session.js';
 import { publicConfig } from '../packages/core/src/config.js';
 afterEach(() => {
@@ -23,9 +27,12 @@ it('derives initials from first and last name', () => {
   expect(initials('Émile Zola')).toBe('ÉZ');
 });
 function sessionContext(logoutUrl?: string): BrowserContext {
+  const base = publicConfig({});
   return {
+    locale: base.locale,
+    t: createPortalTranslator(base, [chatMessages]).t,
     config: {
-      ...publicConfig({}),
+      ...base,
       apiUrl: 'https://portal.example.org',
       chatSupport: {
         mode: 'teams',
