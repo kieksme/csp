@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/kieksme/csp/compare/v0.20.0...v0.21.0) (2026-12-09)
+
+
+### Features
+
+* **cli:** CLI-README und farbige Terminal-Ausgabe mit CSP-ASCII-Logo ([#93](https://github.com/kieksme/csp/issues/93)) ([eef0f73](https://github.com/kieksme/csp/commit/eef0f73e5f62f93880596075300ab90893f1e940))
+* **release:** npmjs-Releases per Trusted Publishing (OIDC) ([#96](https://github.com/kieksme/csp/issues/96)) ([d5ffecb](https://github.com/kieksme/csp/commit/d5ffecbf48491339c9c8c18c4621796bfa9babcd))
+
+
+### Bug Fixes
+
+* **release:** Diagnose npm publishing authentication failures ([#94](https://github.com/kieksme/csp/issues/94)) ([4595e6d](https://github.com/kieksme/csp/commit/4595e6dafdadd273d477f2363f69d3765e0eaf46))
+
 ## [0.20.0](https://github.com/kieksme/csp/compare/v0.19.0...v0.20.0) (2026-12-09)
 
 
