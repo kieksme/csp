@@ -82,7 +82,7 @@ Beide laden das Profil strikt (Schema-Version 1), lösen Env-Overrides auf und p
 
 ### `dev`
 
-Erzeugt Einstiegsdateien im Arbeitsverzeichnis `.csp/`, startet Vite auf `127.0.0.1:5173` (`strictPort`) und die API parallel. Änderungen am Profil oder an Plugins erfordern einen Neustart.
+Erzeugt Einstiegsdateien im Arbeitsverzeichnis `.csp/`, startet Vite auf `127.0.0.1` und dem Port aus `CSP_WEB_PORT` (Standard `5173`, `strictPort`) und die API parallel. Ein ungültiger `CSP_WEB_PORT` bricht vor dem Start ab; `build`, `start`, `validate` und `inspect` lesen ihn nicht. `CSP_ALLOWED_ORIGINS` und gegebenenfalls `CSP_API_URL` müssen zum gewählten Port passen. Änderungen am Profil oder an Plugins erfordern einen Neustart.
 
 ### `build`
 
@@ -132,11 +132,12 @@ Alle Portal-Builds enthalten standardmäßig `noindex, nofollow`, eine sperrende
 
 ## Fehlerbehebung
 
-| Meldung                                                    | Ursache / Lösung                                                                     |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `Target already exists`                                    | `init` überschreibt nie; neues oder noch nicht vorhandenes Verzeichnis wählen        |
-| `Run plugin mutations in a standalone customer repository` | Plugin-Befehl läuft in oder unter einem pnpm-Workspace; Kundenrepo separat auslagern |
-| `Plugin selection changed. Rebuild frontend and API.`      | Profil-Plugins weichen vom Build ab; `csp build` erneut ausführen                    |
-| `Replace the example hotline before production`            | `--production` erkennt Beispielwerte; echte Hotline und URLs eintragen               |
-| `Profile already exists; migration never overwrites it`    | `migrate` ist additiv; vorhandenes Profil prüfen oder anderen `--config`-Pfad nutzen |
-| Port 5173 belegt                                           | `dev` nutzt `strictPort`; belegenden Prozess beenden                                 |
+| Meldung                                                    | Ursache / Lösung                                                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `Target already exists`                                    | `init` überschreibt nie; neues oder noch nicht vorhandenes Verzeichnis wählen           |
+| `Run plugin mutations in a standalone customer repository` | Plugin-Befehl läuft in oder unter einem pnpm-Workspace; Kundenrepo separat auslagern    |
+| `Plugin selection changed. Rebuild frontend and API.`      | Profil-Plugins weichen vom Build ab; `csp build` erneut ausführen                       |
+| `Replace the example hotline before production`            | `--production` erkennt Beispielwerte; echte Hotline und URLs eintragen                  |
+| `Profile already exists; migration never overwrites it`    | `migrate` ist additiv; vorhandenes Profil prüfen oder anderen `--config`-Pfad nutzen    |
+| Port 5173 (oder `CSP_WEB_PORT`) belegt                     | `dev` nutzt `strictPort`; belegenden Prozess beenden oder anderen `CSP_WEB_PORT` setzen |
+| `CSP_WEB_PORT must be between 1 and 65535`                 | `CSP_WEB_PORT` ist keine ganze Zahl von 1 bis 65535 (auch leer); Wert korrigieren       |

@@ -18,6 +18,25 @@ Node.js 22.12+ und pnpm 12.8.1 verwenden. Nach `pnpm install --frozen-lockfile` 
 
 Vor Browsertests `pnpm exec playwright install chromium` ausführen. In CI installiert Playwright zusätzlich die Systemabhängigkeiten. `pnpm format` formatiert die Dateien; generiertes `CHANGELOG.md` ist von der allgemeinen Prüfung ausgenommen.
 
+## Mehrere Instanzen parallel betreiben
+
+`csp dev` startet das Frontend standardmäßig auf Port 5173 und die API auf 3001. Für mehrere Instanzen gleichzeitig braucht jede ein eigenes Port-Paar:
+
+- `CSP_WEB_PORT`: Frontend-Dev-Server (`strictPort`, ein belegter Port führt zum Abbruch)
+- `CSP_PORT`: API
+- `CSP_ALLOWED_ORIGINS`: Web-Origin der Instanz, z. B. `http://localhost:5201`
+- `CSP_API_URL`: API-Origin der Instanz, z. B. `http://localhost:3201`, sofern das Frontend die API nicht über den Standard erreicht
+
+```sh
+# .env.local einer Instanz (nur ein Beispiel; der Code erzwingt kein Portschema)
+CSP_WEB_PORT=5201
+CSP_PORT=3201
+CSP_ALLOWED_ORIGINS=http://localhost:5201
+CSP_API_URL=http://localhost:3201
+```
+
+Factory-Jobs verwenden Ports ab 5100 und sollten nicht mit den Instanz-Ports kollidieren. Details zu den Variablen: [Konfiguration](configuration.md#build-und-runtime-getrennt-konfigurieren).
+
 ## Dokumentation bei Feature-Änderungen
 
 Jede Ergänzung, Änderung oder Entfernung eines Features muss im selben PR die betroffene Dokumentation aktualisieren. Die Dokumentationsänderung ist Teil der Fertigstellung und muss vor dem Merge vorhanden sein; sie darf nicht auf einen späteren PR verschoben werden.

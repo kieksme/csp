@@ -209,12 +209,15 @@ Quellen: [OpenAI Responses](https://developers.openai.com/api/docs/guides/stream
 
 Vite lädt `.env`-Dateien für den jeweiligen Modus und übernimmt darüber Prozessvariablen. Der API-Einstieg lädt `.env.local` und `.env` und verwendet die Runtime-Prozessvariablen. `.env.production` ist deshalb keine automatische API-Runtime-Konfiguration.
 
-| Runtime-Variable      | Standard / Bedeutung                                            |
-| --------------------- | --------------------------------------------------------------- |
-| `CSP_PORT`            | `3001`; ganzzahliger API-Port von 1 bis 65535                   |
-| `CSP_HOST`            | `0.0.0.0`; Bind-Adresse                                         |
-| `CSP_ALLOWED_ORIGINS` | Leere Liste; kommagetrennte erlaubte Frontend-Origins ohne Pfad |
-| `CSP_TRUST_PROXY`     | Nur `true` aktiviert Vertrauen in Proxy-Header                  |
+| Runtime-Variable      | Standard / Bedeutung                                                             |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `CSP_PORT`            | `3001`; ganzzahliger API-Port von 1 bis 65535                                    |
+| `CSP_HOST`            | `0.0.0.0`; Bind-Adresse                                                          |
+| `CSP_WEB_PORT`        | `5173`; ganzzahliger Port des Frontend-Dev-Servers von `csp dev` von 1 bis 65535 |
+| `CSP_ALLOWED_ORIGINS` | Leere Liste; kommagetrennte erlaubte Frontend-Origins ohne Pfad                  |
+| `CSP_TRUST_PROXY`     | Nur `true` aktiviert Vertrauen in Proxy-Header                                   |
+
+`CSP_WEB_PORT` ist optional und wirkt nur zur Laufzeit von `csp dev`; `csp build`, `csp start` und `csp validate` lesen den Wert nicht, er gelangt weder in das Profil noch in das Frontend-Bundle. Der Dev-Server bindet strikt an `127.0.0.1:<CSP_WEB_PORT>` (`strictPort`): Ist der Port belegt, bricht `csp dev` ab, statt auf einen anderen Port auszuweichen. Ein ungültiger oder leerer Wert bricht vor dem Serverstart mit `CSP_WEB_PORT must be between 1 and 65535` ab. `CSP_ALLOWED_ORIGINS` (Web-Origin) und gegebenenfalls `CSP_API_URL` (API-Origin) müssen zu den gewählten Ports passen; die CLI passt sie nicht an.
 
 ### OpenTelemetry (OTLP)
 
