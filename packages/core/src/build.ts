@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import type { PublicConfig } from '@kieksme/csp-sdk';
+import { htmlLang, type PublicConfig } from '@kieksme/csp-sdk';
 export { publicConfig } from './config.js';
 import type { Plugin, ViteDevServer, PreviewServer } from 'vite';
 const robots = 'User-agent: *\nDisallow: /\n';
@@ -26,7 +26,7 @@ export function portalBuild(config: PublicConfig, cwd = process.cwd()): Plugin {
     name: config.name,
     short_name: config.name.slice(0, 24),
     description: config.description,
-    lang: 'de',
+    lang: htmlLang(config.locale),
     start_url: config.basePath,
     scope: config.basePath,
     display: 'standalone',

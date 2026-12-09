@@ -9,7 +9,7 @@ import { nodeArgsWithOpenTelemetry } from '@kieksme/csp-core/tracing-node';
 import { build, createServer as createViteServer, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { build as bundle } from 'esbuild';
-import type { Env } from '@kieksme/csp-sdk';
+import { htmlLang, type Env } from '@kieksme/csp-sdk';
 import { generateRegistry } from './index.js';
 export async function runtimeEnv(
   directory: string,
@@ -94,7 +94,7 @@ export async function runPortal(
   );
   await writeFile(
     join(work, 'index.html'),
-    '<!doctype html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>',
+    `<!doctype html><html lang="${htmlLang(loaded.config.locale)}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>`,
   );
   await writeFile(
     join(work, 'server.ts'),

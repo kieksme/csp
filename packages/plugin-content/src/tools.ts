@@ -3,7 +3,9 @@ import {
   optString,
   webMcpJson,
   type WebMcpTool,
+  intlLocale,
 } from '@kieksme/csp-sdk';
+import { resolveContent } from './resolve.js';
 
 const readOnly = { readOnlyHint: true };
 const noArgs = { type: 'object', properties: {}, additionalProperties: false };
@@ -28,19 +30,21 @@ export const contentTools: WebMcpTool[] = [
       additionalProperties: false,
     },
     annotations: readOnly,
-    execute: (args, { config }) => {
-      const query = optString(args, 'query')?.toLocaleLowerCase('de');
+    execute: (args, { config, locale, t }) => {
+      const faq = resolveContent(config.content, config, t).faq;
+      const tag = intlLocale(locale);
+      const query = optString(args, 'query')?.toLocaleLowerCase(tag);
       const category = optString(args, 'category');
-      const matches = config.content.faq.filter(
+      const matches = faq.filter(
         (f) =>
           (!category || f.category === category) &&
           (!query ||
             (f.question + ' ' + f.answer)
-              .toLocaleLowerCase('de')
+              .toLocaleLowerCase(tag)
               .includes(query)),
       );
       return webMcpJson({
-        categories: [...new Set(config.content.faq.map((f) => f.category))],
+        categories: [...new Set(faq.map((f) => f.category))],
         total: matches.length,
         results: matches.slice(0, optInt(args, 'limit', 1, 50) ?? 10),
       });
@@ -52,8 +56,10 @@ export const contentTools: WebMcpTool[] = [
       'Support-Prozesse: Titel, Beschreibung (Markdown) und optionaler Link zum Prozess.',
     inputSchema: noArgs,
     annotations: readOnly,
-    execute: (_args, { config }) =>
-      webMcpJson({ processes: config.content.processes }),
+    execute: (_args, { config, t }) =>
+      webMcpJson({
+        processes: resolveContent(config.content, config, t).processes,
+      }),
   },
   {
     name: 'content_list_ticket_templates',
@@ -61,7 +67,9 @@ export const contentTools: WebMcpTool[] = [
       'Ticketarten mit Link zum Ticketsystem und Textvorlage. Das Portal legt selbst keine Tickets an; die Nutzerin oder der Nutzer öffnet den Link und fügt die Vorlage ein.',
     inputSchema: noArgs,
     annotations: readOnly,
-    execute: (_args, { config }) =>
-      webMcpJson({ tickets: config.content.tickets }),
+    execute: (_args, { config, t }) =>
+      webMcpJson({
+        tickets: resolveContent(config.content, config, t).tickets,
+      }),
   },
 ];

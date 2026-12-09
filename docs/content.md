@@ -2,7 +2,24 @@
 
 Das Content-Plugin stellt Prozesse, Ticketlinks und FAQ bereit. `CSP_CONTENT_PATH` zeigt auf eine JSON-Datei relativ zum Arbeitsverzeichnis der Kundeninstanz, in der Vorlage `content.json`.
 
-## Dateiformat
+## Texte kommen aus dem Modul
+
+Das Content-Plugin bringt Standardtexte für Prozesse, Ticketarten und FAQ in `de-Sie`, `de-Du` und `en` mit (`{brand}` = Instanzname, `{hotline}` = Hotline-Beschriftung). Eine Kundeninstanz muss in `content.json` deshalb nur **IDs und nicht übersetzbare Daten** angeben; Texte werden anhand der `id` und der Instanz-Locale (`locale` im Profil, siehe [Mehrsprachigkeit](i18n.md)) aufgelöst:
+
+```json
+{
+  "processes": [{ "id": "incident" }, { "id": "followup" }],
+  "tickets": [
+    { "id": "support", "href": "https://tickets.example.invalid/support" },
+    { "id": "service", "href": "https://tickets.example.invalid/service" }
+  ],
+  "faq": [{ "id": "urgent" }, { "id": "ticket" }, { "id": "status" }]
+}
+```
+
+Mitgelieferte IDs: Prozesse `incident`, `followup`; Tickets `support`, `service`; FAQ `urgent`, `ticket`, `status`. Eine unbekannte ID ohne eigenen Text lässt den Server beim Start fehlschlagen. Eigene Texte (`title`, `text`, `description`, `template`, `category`, `question`, `answer`) bleiben als Override möglich, sind dann aber einsprachig und gelten für alle Locales.
+
+## Dateiformat (mit eigenen Texten)
 
 ```json
 {
@@ -33,11 +50,13 @@ Das Content-Plugin stellt Prozesse, Ticketlinks und FAQ bereit. `CSP_CONTENT_PAT
 }
 ```
 
-| Bereich     | Pflichtfelder                          | Optionale Felder |
-| ----------- | -------------------------------------- | ---------------- |
-| `processes` | `id`, `title`, `text`                  | `href`           |
-| `tickets`   | `title`, `description`, `href`         | `template`       |
-| `faq`       | `id`, `category`, `question`, `answer` | Keine            |
+| Bereich     | Pflichtfelder | Optionale Felder                         |
+| ----------- | ------------- | ---------------------------------------- |
+| `processes` | `id`          | `title`, `text`, `href`                  |
+| `tickets`   | `href`        | `id`, `title`, `description`, `template` |
+| `faq`       | `id`          | `category`, `question`, `answer`         |
+
+Fehlende Textfelder werden aus dem Katalog der `id` ergänzt; Tickets ohne `id` brauchen `title` und `description`.
 
 Fehlende Bereiche werden zu leeren Arrays. Vorhandene Einträge müssen das SDK-Schema erfüllen. Prozess- und Ticketlinks benötigen absolute HTTP(S)-URLs ohne Zugangsdaten. Stabile, eindeutige IDs verwenden, damit Quellen und UI-Elemente unterscheidbar bleiben.
 

@@ -264,3 +264,13 @@ it('accepts logoutUrl only as same-origin path with session authentication', () 
     expect(() => load({ logoutUrl })).toThrow();
   expect(() => load({ auth: 'msal', logoutUrl: '/logout' })).toThrow();
 });
+it('applies the instance locale from the profile and lets CSP_LOCALE override it', () => {
+  const { file } = fixture({ locale: 'de-Du' });
+  const result = loadProfile(file);
+  expect(result.config.locale).toBe('de-Du');
+  expect(result.config.tagline).toBe(
+    'Dein direkter Draht zum Customer Service-Team.',
+  );
+  expect(loadProfile(file, { CSP_LOCALE: 'en' }).config.locale).toBe('en');
+  expect(() => loadProfile(fixture({ locale: 'fr' }).file)).toThrow();
+});

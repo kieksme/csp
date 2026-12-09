@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type BrowserPlugin,
   type PublicConfig,
+  type Translate,
   type WebMcpTool,
 } from '@kieksme/csp-sdk';
 
@@ -13,6 +14,7 @@ import {
 export function coreTools(
   config: PublicConfig,
   plugins: BrowserPlugin[],
+  t: Translate = (key) => key,
 ): WebMcpTool[] {
   return [
     {
@@ -33,7 +35,7 @@ export function coreTools(
           demo: config.demo,
           plugins: plugins.map((p) => p.id),
           sections: plugins.flatMap((p) =>
-            p.sections.map((s) => ({ id: s.id, label: s.label })),
+            p.sections.map((s) => ({ id: s.id, label: t(s.label) })),
           ),
           tools: [
             'portal_get_info',
@@ -60,8 +62,11 @@ export function useWebMcp(
     if (!modelContext) return;
     return registerWebMcpTools(
       modelContext,
-      [...coreTools(config, plugins), ...plugins.flatMap((p) => p.tools ?? [])],
-      { config, api, request },
+      [
+        ...coreTools(config, plugins, ctx.t),
+        ...plugins.flatMap((p) => p.tools ?? []),
+      ],
+      { config, api, request, locale: ctx.locale, t: ctx.t },
     );
-  }, [config, plugins, api, request]);
+  }, [config, plugins, api, request, ctx.locale, ctx.t]);
 }
