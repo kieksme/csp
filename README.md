@@ -105,3 +105,7 @@ Optional [Swetrix analytics](docs/analytics.md) tracks anonymous portal interact
 Externe AI Agents können über die optionale [MCP-Schnittstelle](docs/mcp.md) auf öffentliche Backend-Daten zugreifen. Die [Nutzeranleitung](docs/mcp-client.md) beschreibt Verbindung und Verwendung.
 
 Alle Portal-Builds enthalten standardmäßig `noindex, nofollow`, eine sperrende `robots.txt` und eine `_headers`-Vorlage. Bei Unterpfad-Hosting muss `robots.txt` zusätzlich am Domain-Root veröffentlicht werden. Suchmaschinensteuerung ist keine Zugriffssperre und garantiert keine Entfernung bestehender Suchtreffer.
+
+## Lizenz
+
+CSP steht unter der [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`). Die veröffentlichten `@kieksme/csp-*`-Pakete tragen dieselbe Lizenz.

@@ -2,7 +2,7 @@
   "name": "@kieksme/csp-plugin-telegram",
   "version": "0.21.0",
   "type": "module",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "files": [
     "dist",
     "README.md"
