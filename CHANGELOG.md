@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.0](https://github.com/kieksme/csp/compare/v0.19.0...v0.20.0) (2026-12-09)
+
+
+### Features
+
+* **chat:** Enter sendet, Shift+Enter bricht um ([#88](https://github.com/kieksme/csp/issues/88)) ([77c785d](https://github.com/kieksme/csp/commit/77c785d2576fd7eae75cb483a19809ce9a23df04))
+* **chat:** support private providers through an instance proxy ([#84](https://github.com/kieksme/csp/issues/84)) ([ecaa279](https://github.com/kieksme/csp/commit/ecaa2794314c34696518e025eaac425d828e5b69))
+* **sdk:** Mehrsprachigkeit de-Sie, de-Du, en in allen Modulen ([#89](https://github.com/kieksme/csp/issues/89)) ([2a778fb](https://github.com/kieksme/csp/commit/2a778fb9a380f13afe9b115f912a24e472bc75de))
+
 ## [0.19.0](https://github.com/kieksme/csp/compare/v0.18.0...v0.19.0) (2026-11-30)
 
 
