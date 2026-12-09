@@ -30,6 +30,18 @@ Mit WebMCP rufen Agenten im Browser Tools des Portals auf ([WebMCP](webmcp.md)).
 
 Standardmäßig ist WebMCP an. Teamnamen, E-Mail-Adressen und Telefonnummern sind ohnehin öffentlich, werden dadurch aber für beliebige Agenten im Browser maschinenlesbar. `public.webmcp: false` beziehungsweise `CSP_WEBMCP=false` schaltet die Registrierung ab. Texte aus Alerts, Inhalten und Chat-Antworten stammen aus externen Quellen und sind für den Agenten Daten, keine Anweisungen; entsprechende Ergebnisse tragen ein `notice`. Veraltete Daten werden nie als bestätigt ausgegeben. Es gibt keine Tools, die Tickets anlegen, Alerts bestätigen oder Schichten ändern. Die Schnittstelle ist ein Browser-Vorschauangebot; ohne sie bleibt das Portal unverändert nutzbar.
 
+## Admin-API
+
+Das optionale Plugin `admin` schützt `/admin/api/v1` mit OIDC (Entra, Keycloak oder ein generischer Anbieter). Es gibt keine lokalen Passwörter und keine Sitzungs-Cookies; Tokens werden ausschließlich im Header `Authorization: Bearer` erwartet und serverseitig mit `jose` geprüft (Algorithmus-Erlaubnisliste, Issuer, Audience, Pflicht-Claims, bei Entra Tenant und Scope). Die Berechtigung folgt einer Rolle oder einer Erlaubnisliste stabiler Benutzer-IDs.
+
+- **Fail closed:** Ohne Identitätsanbieter oder ohne Berechtigungsregel bricht der Start des API-Hosts ab. Unbekannte Pfade und Routen, die andere Plugins unter `/admin/api/` anlegen, sind ebenfalls geschützt. Ist der Anbieter nicht erreichbar, antwortet die API mit 503 statt Zugriff zu gewähren.
+- **Demo-Modus:** Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` gilt das öffentlich bekannte Token `csp-demo-admin`. `CSP_DEMO` darf nie in Produktion gesetzt sein.
+- **Ratenbegrenzung:** je Client-IP und je Prozess im Speicher (Standard 120 pro Minute). Bei mehreren API-Replikas zusätzlich am Gateway limitieren; ohne `CSP_TRUST_PROXY=true` teilen sich Clients hinter einem Proxy einen Zähler.
+- **Protokollierung:** Tokens und der `Authorization`-Header werden nie protokolliert; Fehler beim Anbieter erscheinen ohne Token-Inhalt als Warnung.
+- **Header:** Antworten unter `/admin` sind nicht einbettbar, nicht cachebar und von Suchmaschinen ausgeschlossen.
+
+Konfiguration, Anbieter-Einrichtung und Modulvertrag: [Admin-Plugin](admin.md).
+
 ## Speicherung und Betriebsgrenzen
 
 Live-Caches und Chat-Limits liegen im Speicher des API-Prozesses. Ohne Support-Plugin speichert das Portal Gesprächsverläufe weder in einer Datenbank noch im Browser-Storage. Das Frontend hält den aktuellen Verlauf im Arbeitsspeicher und speichert lediglich die Designpräferenz unter `csp-theme`. Statische PWA-Inhalte/Assets werden gecacht; API-/Chat-Antworten nicht.

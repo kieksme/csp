@@ -128,6 +128,7 @@ Beide Zuordnungen sind optional. IDs haben Vorrang vor normalisierten Namen. Lok
 | `@kieksme/csp-plugin-kuma`    | Öffentlicher Systemstatus aus Uptime Kuma.                                 |
 | `@kieksme/csp-plugin-content` | Prozesse, Ticketlinks/-vorlagen und FAQ.                                   |
 | `@kieksme/csp-plugin-chat`    | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz. |
+| `@kieksme/csp-plugin-admin`   | Geschützte Admin-API unter `/admin/api/v1` mit OIDC-Anmeldung.             |
 
 Die Kunden-Vorlage installiert Kontakt, Inhalte und Chat. Ein Plugin muss installiert, in den Paketabhängigkeiten deklariert und SDK-kompatibel sein. Auch externe kompatible Plugins sind möglich; deren zusätzliche Konfiguration richtet sich nach ihrer eigenen Dokumentation.
 
@@ -337,6 +338,25 @@ Alle folgenden Werte sind ausschließlich API-Runtime-Konfiguration; sie gehöre
 | `CSP_SUPPORT_FALLBACK_USER_IDS`  | Optional kommagetrennte feste Vertretungen, Standard leer. Maximal 20 Account-IDs mit obigem Format. Bei fehlender Dienstzuordnung benachrichtigen; ohne berechtigte Vertretung Channel-Anfrage ohne Erwähnung.                                                                                                        |
 
 `CSP_CHAT_RATE_LIMIT`, `CSP_CHAT_CONCURRENCY` und `CSP_CHAT_TIMEOUT_MS` begrenzen auch die Transkriptions-API, mit eigener Quote pro IP und zusätzlich authentifizierter Sitzung. Aufnahmegrenze im Browser: 60 Sekunden; API-Uploadgrenze: 10 MiB. [Bedienung, API und Zustellungszustände](chat.md).
+
+## Admin-Plugin
+
+Das Plugin `@kieksme/csp-plugin-admin` ([Admin-Plugin](admin.md)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Sie werden nur geprüft, wenn das Plugin installiert ist.
+
+| Variable                          | Zweck                                                                           | Pflicht                                             | Standard                                                               | Grenzen                                                                 | Build/Runtime   |
+| --------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_OIDC_PRESET`           | Anbieter-Preset                                                                 | ja, sobald ein Identitätsanbieter konfiguriert wird | keiner                                                                 | `entra`, `keycloak`, `generic`                                          | Runtime, Server |
+| `CSP_ADMIN_OIDC_TENANT_ID`        | Entra-Tenant; Issuer `https://login.microsoftonline.com/<tenant>/v2.0`          | ja bei `entra`                                      | keiner                                                                 | GUID; bei anderen Presets verboten                                      | Runtime, Server |
+| `CSP_ADMIN_OIDC_ISSUER`           | Issuer-URL (zum Beispiel Keycloak-Realm)                                        | ja bei `keycloak` und `generic`                     | keiner                                                                 | nur `https:`, ohne Zugangsdaten, Query, Fragment; bei `entra` verboten  | Runtime, Server |
+| `CSP_ADMIN_OIDC_CLIENT_ID`        | OIDC-Client-ID                                                                  | ja                                                  | keiner                                                                 | nicht leer                                                              | Runtime, Server |
+| `CSP_ADMIN_OIDC_AUDIENCE`         | erwarteter `aud`-Wert                                                           | nein                                                | Client-ID                                                              | nicht leer                                                              | Runtime, Server |
+| `CSP_ADMIN_OIDC_SCOPE`            | Scope, den das Token tragen muss                                                | nein                                                | `entra`: `Admin.Access`; sonst keine Prüfung                           | ein Scope ohne Leerzeichen                                              | Runtime, Server |
+| `CSP_ADMIN_OIDC_ROLES_CLAIM`      | Punkt-getrennter Pfad zum Rollen- oder Gruppen-Claim                            | nein                                                | `entra`: `roles`; `keycloak`: `realm_access.roles`; `generic`: `roles` | keine leeren Segmente; `__proto__`, `constructor`, `prototype` verboten | Runtime, Server |
+| `CSP_ADMIN_REQUIRED_ROLE`         | Rolle oder Gruppe, die der Benutzer tragen muss                                 | mindestens eine der beiden Berechtigungsregeln      | keiner                                                                 | nicht leer                                                              | Runtime, Server |
+| `CSP_ADMIN_ALLOWED_SUBJECTS`      | Kommagetrennte Erlaubnisliste stabiler Benutzer-IDs (Entra: `oid`, sonst `sub`) | mindestens eine der beiden Berechtigungsregeln      | keiner                                                                 | Einträge nicht leer; bei Entra GUIDs                                    | Runtime, Server |
+| `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                              | nein                                                | `120`                                                                  | ganze Zahl von 1 bis 10000                                              | Runtime, Server |
+
+Beide Berechtigungsregeln zusammen: eine genügt. Mit `CSP_DEMO=true` und ohne jede `CSP_ADMIN_OIDC_*`-Variable entfällt die Pflichtkonfiguration (synthetischer Demo-Login); in allen anderen Fällen bricht der Start ohne vollständige Konfiguration ab. Der Demo-Modus gehört nie in die Produktion. Die Entra-Werte sind unabhängig von `CSP_ENTRA_*`.
 
 ## Datadog
 
