@@ -3,7 +3,7 @@ import {
   toThreadedConversationId,
   type IHttpServerAdapter,
 } from '@microsoft/teams.apps';
-import type { ServerContext } from '@kieksme/csp-sdk';
+import type { ServerContext, Translate } from '@kieksme/csp-sdk';
 import { z } from 'zod';
 import {
   ChatError,
@@ -14,37 +14,38 @@ import {
   type Conversation,
   type Delivery,
 } from './conversations.js';
+import { defaultSupportT } from '@kieksme/csp-core/support';
 import { supportAuthorizer } from './auth.js';
 import type { TeamsConfig } from './config.js';
 import type { Store } from './store.js';
-export function card(c: Conversation) {
+export function card(c: Conversation, t: Translate = defaultSupportT) {
   return {
     type: 'AdaptiveCard',
     version: '1.4',
     body: [
       {
         type: 'TextBlock',
-        text: `Portal-Support · ${c.owner.name}`,
+        text: t('support.card.titleUser', { name: c.owner.name }),
         weight: 'Bolder',
         wrap: true,
       },
       {
         type: 'TextBlock',
-        text: `${c.owner.email ?? ''}\nGespräch: ${c.id}`,
+        text: `${c.owner.email ?? ''}\n${t('support.card.conversation', { id: c.id })}`,
         wrap: true,
       },
       {
         type: 'TextBlock',
         text:
           c.status === 'support'
-            ? `${c.support?.name} betreut dieses Gespräch. Deine Antworten gehen jetzt direkt an den Nutzer. Nachrichten anderer Personen bleiben intern.`
+            ? t('support.card.assigned', { name: c.support?.name ?? '' })
             : c.status === 'closed'
               ? c.resolution
-                ? 'Problem gelöst.'
-                : 'Gespräch abgeschlossen.'
+                ? t('support.notice.resolved')
+                : t('support.notice.closed')
               : c.status === 'waiting'
-                ? 'Persönlicher Support angefragt. KI pausiert. Bitte übernehmen.'
-                : 'Digitaler Assistent aktiv. Erst übernehmen, dann Kundenantworten schreiben.',
+                ? t('support.card.waiting')
+                : t('support.card.botActive'),
         wrap: true,
       },
     ],
@@ -53,13 +54,13 @@ export function card(c: Conversation) {
         ? []
         : (c.status === 'bot' || c.status === 'waiting'
             ? [
-                ['take', 'Übernehmen'],
-                ['resolve', 'Problem gelöst'],
+                ['take', t('support.action.take')],
+                ['resolve', t('support.action.resolve')],
               ]
             : [
-                ['release', 'Bot freigeben'],
-                ['close', 'Abschließen'],
-                ['resolve', 'Problem gelöst'],
+                ['release', t('support.action.releaseBot')],
+                ['close', t('support.action.close')],
+                ['resolve', t('support.action.resolve')],
               ]
           ).map(([action, title]) => ({
             type: 'Action.Submit',
@@ -78,7 +79,10 @@ export async function createTeamsBridge(
   config: TeamsConfig,
   fetcher: typeof fetch,
   onTake: (id: string) => void = () => {},
+  t: Translate = defaultSupportT,
 ) {
+  const mentionName = (i: number) =>
+    t('support.card.mentionName', { n: i + 1 });
   const adapter: IHttpServerAdapter = {
     async stop() {},
     registerRoute(method, path, handler) {
@@ -150,19 +154,19 @@ export async function createTeamsBridge(
     )
       return;
     if (!(await authorize(activity.from.aadObjectId))) {
-      if (parsed.success) await reply('Keine bestätigte Supportberechtigung.');
+      if (parsed.success) await reply(t('support.noPermission'));
       return;
     }
     const person = {
       id: activity.from.aadObjectId,
-      name: activity.from.name ?? 'Support',
+      name: activity.from.name ?? t('support.supportName'),
     };
     try {
       const taken = await store.change(c.id, (current, queue) => {
         const eventId = activity.id;
         if (current.seen.includes(eventId)) return false;
         if (parsed.success) {
-          action(current, parsed.data.action, person, queue);
+          action(current, parsed.data.action, person, queue, t);
           current.seen.push(eventId);
           return (
             parsed.data.action === 'take' || parsed.data.action === 'resolve'
@@ -182,7 +186,7 @@ export async function createTeamsBridge(
       });
       if (taken) onTake(c.id);
     } catch (e) {
-      if (e instanceof ChatError) await reply(e.message);
+      if (e instanceof ChatError) await reply(t(e.message, e.params));
       else throw e;
     }
   });
@@ -203,7 +207,7 @@ export async function createTeamsBridge(
             attachments: [
               {
                 contentType: 'application/vnd.microsoft.card.adaptive',
-                content: card(c),
+                content: card(c, t),
               },
             ],
           },
@@ -251,17 +255,18 @@ export async function createTeamsBridge(
             .create({
               type: 'message',
               text:
-                targets.map((_, i) => `<at>Support ${i + 1}</at>`).join(' ') +
-                ' Persönlicher Support angefragt. Bitte übernehmen.',
+                targets.map((_, i) => `<at>${mentionName(i)}</at>`).join(' ') +
+                ' ' +
+                t('support.notice.requested'),
               entities: targets.map((id, i) => ({
                 type: 'mention',
-                mentioned: { id, role: 'user', name: `Support ${i + 1}` },
-                text: `<at>Support ${i + 1}</at>`,
+                mentioned: { id, role: 'user', name: mentionName(i) },
+                text: `<at>${mentionName(i)}</at>`,
               })),
               attachments: [
                 {
                   contentType: 'application/vnd.microsoft.card.adaptive',
-                  content: card(c),
+                  content: card(c, t),
                 },
               ],
             });
@@ -279,7 +284,7 @@ export async function createTeamsBridge(
               attachments: [
                 {
                   contentType: 'application/vnd.microsoft.card.adaptive',
-                  content: card(c),
+                  content: card(c, t),
                 },
               ],
             });
@@ -289,11 +294,11 @@ export async function createTeamsBridge(
               .update(c.supportRequest.messageId, {
                 type: 'message',
                 textFormat: 'plain',
-                text: requestNotice(c),
+                text: requestNotice(c, t),
                 attachments: [
                   {
                     contentType: 'application/vnd.microsoft.card.adaptive',
-                    content: { ...card(c), actions: [] },
+                    content: { ...card(c, t), actions: [] },
                   },
                 ],
               });
@@ -305,7 +310,7 @@ export async function createTeamsBridge(
                 c.thread.rootId,
               ),
             )
-            .create(channelMessage(c, job.message));
+            .create(channelMessage(c, job.message, t));
         }
       }
     },
@@ -326,15 +331,18 @@ export function escapeHtml(value: string) {
 export function channelMessage(
   c: Conversation,
   message: NonNullable<Delivery['message']>,
+  t: Translate = defaultSupportT,
 ) {
   const label =
     message.kind === 'user'
-      ? visitorLabel(c.owner.name)
+      ? visitorLabel(c.owner.name, t)
       : message.kind === 'bot'
         ? '🤖'
         : message.kind === 'support'
-          ? 'Support · ' + (message.name ?? 'Support')
-          : 'Gespräch';
+          ? t('support.supportLabel', {
+              name: message.name ?? t('support.supportName'),
+            })
+          : t('support.conversation');
   return {
     type: 'message' as const,
     textFormat: message.kind === 'user' ? ('xml' as const) : ('plain' as const),

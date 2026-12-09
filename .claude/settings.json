@@ -1,0 +1,12 @@
+{
+  "extraKnownMarketplaces": {
+    "csp-factory": {
+      "source": {
+        "source": "github",
+        "repo": "kieksme/csp-factory",
+        "ref": "0.3.0"
+      }
+    }
+  },
+  "enabledPlugins": { "csp-factory@csp-factory": true }
+}

@@ -46,7 +46,7 @@ export async function supportSession(ctx: BrowserContext): Promise<Session> {
     return {
       token: async () => '',
       login: async () => {},
-      name: 'Portal-Nutzer Demo',
+      name: ctx.t('chat.session.demoUser'),
     };
   if (c.auth === 'anonymous') return anonymousSession(ctx);
   if (c.auth === 'session') return cookieSession(ctx);
@@ -65,7 +65,7 @@ export async function supportSession(ctx: BrowserContext): Promise<Session> {
     redirected?.account ??
     client.getAllAccounts().find((a) => a.tenantId === c.tenantId);
   if (account) {
-    const name = account.name ?? 'Microsoft-Konto';
+    const name = account.name ?? ctx.t('chat.session.msAccount');
     let photoUrl: string | undefined;
     const publish = () =>
       publishAccount({
@@ -88,9 +88,9 @@ export async function supportSession(ctx: BrowserContext): Promise<Session> {
     });
   }
   return {
-    name: account?.name ?? 'Microsoft-Konto',
+    name: account?.name ?? ctx.t('chat.session.msAccount'),
     async token() {
-      if (!account) throw new Error('Bitte mit Microsoft anmelden.');
+      if (!account) throw new Error(ctx.t('chat.session.msLogin'));
       return (await client.acquireTokenSilent({ account, scopes: [c.scope!] }))
         .accessToken;
     },
@@ -104,7 +104,7 @@ function cookieSession(ctx: BrowserContext): Session {
   // Tokens stay in the trusted gateway; identity is validated by the API.
   let loaded = false;
   const current: Session = {
-    name: 'Portal-Nutzer',
+    name: ctx.t('chat.session.portalUser'),
     async token() {
       if (!loaded) {
         const response = await (ctx.request ?? fetch)(
@@ -114,8 +114,8 @@ function cookieSession(ctx: BrowserContext): Session {
         if (!response.ok)
           throw new Error(
             response.status === 401
-              ? 'Bitte erneuern Sie Ihre Portal-Anmeldung.'
-              : 'Portal-Anmeldung derzeit nicht verfügbar.',
+              ? ctx.t('chat.session.renew')
+              : ctx.t('chat.session.portalUnavailable'),
           );
         const identity = await response.json();
         if (
@@ -123,7 +123,7 @@ function cookieSession(ctx: BrowserContext): Session {
           !identity.name.trim() ||
           identity.name.length > 200
         )
-          throw new Error('Portal-Anmeldung derzeit nicht verfügbar.');
+          throw new Error(ctx.t('chat.session.portalUnavailable'));
         current.name = identity.name;
         loaded = true;
         const logoutUrl = ctx.config.chatSupport?.logoutUrl;
@@ -163,13 +163,11 @@ function anonymousSession(ctx: BrowserContext): Session {
   }
   let pending: Promise<string> | undefined;
   const current: Session = {
-    name: saved?.name ?? 'Besucher',
+    name: saved?.name ?? ctx.t('chat.session.visitor'),
     async token() {
       if (saved) {
         if (saved.expiresAt <= Date.now())
-          throw new Error(
-            'Chat-Sitzung abgelaufen. Bitte verbinden Sie den Chat neu.',
-          );
+          throw new Error(ctx.t('chat.session.expired'));
         return saved.token;
       }
       if (pending) return pending;
@@ -182,10 +180,7 @@ function anonymousSession(ctx: BrowserContext): Session {
             cache: 'no-store',
           },
         );
-        if (!response.ok)
-          throw new Error(
-            'Chat derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
-          );
+        if (!response.ok) throw new Error(ctx.t('chat.session.chatRetry'));
         const value = await response.json();
         if (
           typeof value.token !== 'string' ||
@@ -193,7 +188,7 @@ function anonymousSession(ctx: BrowserContext): Session {
           value.expiresAt <= Date.now() ||
           typeof value.name !== 'string'
         )
-          throw new Error('Chat derzeit nicht verfügbar.');
+          throw new Error(ctx.t('chat.session.chatUnavailable'));
         saved = value;
         current.name = value.name;
         try {

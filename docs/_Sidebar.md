@@ -11,6 +11,7 @@
 - [Deployment](deployment.md)
 - [Plugins und CLI](plugins.md)
 - [Inhalte](content.md)
+- [Mehrsprachigkeit](i18n.md)
 - [API-Referenz](api.md)
 - [Betrieb und Releases](operations.md)
 - [Plugin-SDK](plugin-sdk.md)

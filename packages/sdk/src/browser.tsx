@@ -1,7 +1,7 @@
 export * from './analytics.js';
 export * from './account.js';
 import { useEffect, useState } from 'react';
-import type { BrowserContext, LiveData } from './index.js';
+import { intlLocale, type BrowserContext, type LiveData } from './index.js';
 export function useLive<T>(ctx: BrowserContext, path: string) {
   const [live, setLive] = useState<LiveData<T> & { path: string }>({
     path,
@@ -30,7 +30,7 @@ export function useLive<T>(ctx: BrowserContext, path: string) {
               : { data: null, updatedAt: null }),
             path,
             stale: true,
-            error: 'Verbindung unterbrochen',
+            error: ctx.t('sdk.dataState.connectionLost'),
           }));
       } finally {
         pending = false;
@@ -50,11 +50,13 @@ export function useLive<T>(ctx: BrowserContext, path: string) {
     : { data: null, updatedAt: null, stale: false, loading: true };
 }
 export function DataState({
+  ctx,
   loading,
   stale,
   updatedAt,
   error,
 }: {
+  ctx: Pick<BrowserContext, 'locale' | 't'>;
   loading?: boolean;
   stale: boolean;
   updatedAt: string | null;
@@ -66,16 +68,17 @@ export function DataState({
       role="status"
     >
       {loading
-        ? 'Wird geladen …'
+        ? ctx.t('sdk.dataState.loading')
         : stale
-          ? `${error ?? 'Veraltete Daten'}${updatedAt ? ' · Letzter Stand: ' + new Date(updatedAt).toLocaleString('de-DE') : ''}`
+          ? `${error ?? ctx.t('sdk.dataState.staleDefault')}${updatedAt ? ' · ' + ctx.t('sdk.dataState.lastUpdate', { date: new Date(updatedAt).toLocaleString(intlLocale(ctx.locale)) }) : ''}`
           : updatedAt
-            ? 'Aktualisiert ' +
-              new Date(updatedAt).toLocaleTimeString('de-DE', {
-                hour: '2-digit',
-                minute: '2-digit',
+            ? ctx.t('sdk.dataState.updated', {
+                time: new Date(updatedAt).toLocaleTimeString(
+                  intlLocale(ctx.locale),
+                  { hour: '2-digit', minute: '2-digit' },
+                ),
               })
-            : 'Noch keine Daten verfügbar'}
+            : ctx.t('sdk.dataState.noData')}
     </p>
   );
 }

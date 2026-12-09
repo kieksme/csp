@@ -1,8 +1,9 @@
-import type { ServerPlugin } from '@kieksme/csp-sdk';
+import { createTranslator, type ServerPlugin } from '@kieksme/csp-sdk';
 import {
   MemoryStore,
   PostgresStore,
   portalAuthenticator,
+  supportMessages,
   setupAnonymousSessions,
   setupConversations,
 } from '@kieksme/csp-core/support';
@@ -14,6 +15,7 @@ export default {
   id: 'slack',
   sdkVersion: cspPlugin.sdkVersion,
   requires: ['chat'],
+  messages: supportMessages,
   configSchema,
   async setup(ctx) {
     const c = configSchema.parse(ctx.env),
@@ -46,7 +48,7 @@ export default {
       ? async () => ({
           tenantId: 'demo',
           userId: 'demo-user',
-          name: 'Portal-Nutzer Demo',
+          name: ctx.t('support.demoUser'),
         })
       : anonymous
         ? setupAnonymousSessions(ctx, c.CSP_CHAT_SESSION_SECRET!)
@@ -54,10 +56,20 @@ export default {
             c.CSP_ENTRA_TENANT_ID!,
             c.CSP_ENTRA_API_AUDIENCE!,
             c.CSP_ENTRA_API_SCOPE,
+            undefined,
+            ctx.t,
           );
     try {
       await setupConversations(ctx, store, authenticate, demo, (onTake) =>
-        createSlackBridge(ctx.app, store, c, ctx.fetch, onTake),
+        createSlackBridge(
+          ctx.app,
+          store,
+          c,
+          ctx.fetch,
+          onTake,
+          undefined,
+          createTranslator(ctx.locale, [supportMessages]).t,
+        ),
       );
     } catch (e) {
       await store.close();

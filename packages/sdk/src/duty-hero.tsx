@@ -30,62 +30,61 @@ export function DutyHero(
         <p className="eyebrow font-mono text-[0.6875rem] uppercase tracking-[2px] m-[0_0_calc(var(--spacing)_*_4.25)]">
           <span className="signal-mark w-[6px] h-[6px] bg-accent-secondary rounded-full" />{' '}
           {person
-            ? 'Jetzt im Dienst · Für Sie zuständig'
+            ? ctx.t('sdk.duty.eyebrow.onDuty')
             : confirmed
-              ? 'Außerhalb unserer Schichtzeiten'
-              : 'Ihr Service-Team'}
+              ? ctx.t('sdk.duty.eyebrow.offShift')
+              : ctx.t('sdk.duty.eyebrow.team')}
         </p>
         <div aria-live="polite" aria-atomic="true">
           <h1 className="duty-greeting text-[clamp(32px,4vw,56px)] tracking-[-2px] leading-[1.08] max-w-[680px] font-semibold my-5.5">
             {person ? (
               <>
-                Hallo, mein Name ist{' '}
+                {ctx.t('sdk.duty.greeting')}{' '}
                 <span className="duty-name block">{person.name}.</span>
               </>
             ) : live.loading ? (
-              'Wir prüfen, wer für Sie da ist …'
+              ctx.t('sdk.duty.checking')
             ) : !confirmed ? (
-              'Erreichbarkeit derzeit nicht bestätigt.'
+              ctx.t('sdk.duty.unconfirmed')
             ) : (
-              'Derzeit hat niemand Schicht.'
+              ctx.t('sdk.duty.nobody')
             )}
           </h1>
           {person ? (
             <>
               <p className="duty-question text-[clamp(22px,2.5vw,32px)] mt-6 mb-3 font-semibold">
-                Wie kann ich Ihnen helfen?
+                {ctx.t('sdk.duty.question')}
               </p>
               <p className="hero-description text-[1rem] leading-[1.8] [color:color-mix(in_srgb,_var(--hero-ink)_85%,_var(--hero))] max-w-[475px] narrow:text-[0.875rem]">
-                Ich habe gerade Schicht und bin für Sie zuständig.
+                {ctx.t('sdk.duty.onShiftNote')}
               </p>
               {current.length > 1 && (
                 <p className="hero-description text-[1rem] leading-[1.8] [color:color-mix(in_srgb,_var(--hero-ink)_85%,_var(--hero))] max-w-[475px] narrow:text-[0.875rem]">
-                  Ebenfalls im Dienst:{' '}
-                  {current
-                    .slice(1)
-                    .map((s) => s.name)
-                    .join(', ')}
-                  .
+                  {ctx.t('sdk.duty.alsoOnDuty', {
+                    names: current
+                      .slice(1)
+                      .map((s) => s.name)
+                      .join(', '),
+                  })}
                 </p>
               )}
             </>
           ) : confirmed ? (
             <p className="hero-description text-[1rem] leading-[1.8] [color:color-mix(in_srgb,_var(--hero-ink)_85%,_var(--hero))] max-w-[475px] narrow:text-[0.875rem]">
               {next
-                ? nextShiftLabel(next.start, now, timezone)
-                : 'Der nächste Schichtbeginn ist noch nicht bekannt. Bitte nutzen Sie unsere Kontaktmöglichkeiten.'}
+                ? nextShiftLabel(next.start, now, timezone, ctx)
+                : ctx.t('sdk.duty.nextUnknown')}
             </p>
           ) : (
             <p className="hero-description text-[1rem] leading-[1.8] [color:color-mix(in_srgb,_var(--hero-ink)_85%,_var(--hero))] max-w-[475px] narrow:text-[0.875rem]">
-              Bitte nutzen Sie unsere Kontaktmöglichkeiten. Wir können die
-              aktuelle Schicht derzeit nicht bestätigen.
+              {ctx.t('sdk.duty.unconfirmedHint')}
             </p>
           )}
         </div>
         <p className="duty-timezone text-[0.75rem] text-hero-ink opacity-[0.85]">
-          Schichtzeiten: {timezone}
+          {ctx.t('sdk.duty.timezone', { timezone })}
         </p>
-        {(live.stale || live.loading) && <DataState {...live} />}
+        {(live.stale || live.loading) && <DataState ctx={ctx} {...live} />}
       </div>
       {person && (
         <div
@@ -108,7 +107,7 @@ export function DutyHero(
           </div>
           <p className="duty-badge text-[0.8125rem] py-3 m-0 text-center">
             <span className="dot up inline-block w-[6px] h-[6px] rounded-full bg-accent-secondary" />{' '}
-            {person.name} · Jetzt im Dienst
+            {ctx.t('sdk.duty.badge', { name: person.name })}
           </p>
         </div>
       )}

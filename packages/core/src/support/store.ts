@@ -60,7 +60,7 @@ export class MemoryStore implements Store {
   ): Promise<T> {
     const operation = this.lock.then(() => {
       const c = this.rows.get(id);
-      if (!c) throw new ChatError(404, 'Gespräch nicht gefunden');
+      if (!c) throw new ChatError(404, 'support.error.notFound');
       const copy = structuredClone(c),
         queue: Delivery[] = [];
       const result = mutate(copy, queue);
@@ -179,7 +179,7 @@ export class PostgresStore implements Store {
         'SELECT body FROM csp_conversations WHERE id=$1 FOR UPDATE',
         [id],
       );
-      if (!r.rows[0]) throw new ChatError(404, 'Gespräch nicht gefunden');
+      if (!r.rows[0]) throw new ChatError(404, 'support.error.notFound');
       const c: Conversation = r.rows[0].body,
         queue: Delivery[] = [];
       const result = mutate(c, queue);

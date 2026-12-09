@@ -5,6 +5,7 @@ export default defineConfig({
     'src/server.ts',
     'src/build.ts',
     'src/config.ts',
+    'src/messages.ts',
     'src/profile.ts',
     'src/support.ts',
     'src/tracing.ts',

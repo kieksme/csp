@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAccount } from '@kieksme/csp-sdk/browser';
+import { intlLocale, type Locale, type Translate } from '@kieksme/csp-sdk';
 
-export function initials(name: string) {
+export function initials(name: string, locale: Locale = 'de-Sie') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
   const letters =
@@ -9,11 +10,11 @@ export function initials(name: string) {
   return letters
     .map((part) => Array.from(part)[0])
     .join('')
-    .toLocaleUpperCase('de-DE');
+    .toLocaleUpperCase(intlLocale(locale));
 }
 
 /** Round avatar in the header with a menu to sign out; hidden when nobody is signed in. */
-export function AccountMenu() {
+export function AccountMenu({ t, locale }: { t: Translate; locale: Locale }) {
   const account = useAccount();
   const [open, setOpen] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -45,7 +46,7 @@ export function AccountMenu() {
         ref={button}
         type="button"
         className="account-button grid place-items-center w-[36px] h-[36px] rounded-full overflow-hidden border border-line bg-accent text-accent-ink text-[0.75rem] font-bold p-0 cursor-pointer"
-        aria-label={`Konto: ${account.name}`}
+        aria-label={t('core.account.label', { name: account.name })}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -59,14 +60,14 @@ export function AccountMenu() {
             onError={() => setPhotoFailed(true)}
           />
         ) : (
-          <span aria-hidden="true">{initials(account.name)}</span>
+          <span aria-hidden="true">{initials(account.name, locale)}</span>
         )}
       </button>
       {open && (
         <div
           className="account-popover absolute right-0 top-[calc(100%_+_8px)] min-w-[200px] max-w-[280px] bg-card text-ink border border-line rounded-card p-2 z-[20] shadow-lg"
           role="menu"
-          aria-label="Konto"
+          aria-label={t('core.account.menu')}
         >
           <p className="m-0 px-3 py-2 text-[0.8125rem] font-bold break-words">
             {account.name}
@@ -82,7 +83,7 @@ export function AccountMenu() {
                 void logout();
               }}
             >
-              Abmelden
+              {t('core.account.logout')}
             </button>
           )}
         </div>

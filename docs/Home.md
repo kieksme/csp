@@ -18,6 +18,7 @@ Das Customer Service Portal bündelt Notfallkontakt, Operations-Team, Schichtpla
 | Plugins auswählen und verwalten                     | [Plugins und CLI](plugins.md)                           |
 | Eigenes Plugin entwickeln                           | [Plugin-SDK](plugin-sdk.md)                             |
 | Prozesse, Ticketvorlagen und FAQ pflegen            | [Inhalte](content.md)                                   |
+| Sprache und Anrede (Sie/Du/Englisch) festlegen      | [Mehrsprachigkeit](i18n.md)                             |
 | API integrieren und Chat-Streaming verstehen        | [API-Referenz](api.md)                                  |
 | Instanz betreiben und Pakete veröffentlichen        | [Betrieb und Releases](operations.md)                   |
 | Änderungen entwickeln und prüfen                    | [Entwicklung und Tests](development.md)                 |

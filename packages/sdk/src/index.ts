@@ -3,9 +3,14 @@ import { version } from '../package.json';
 import { z } from 'zod';
 import type { ComponentType } from 'react';
 import type { FastifyInstance } from 'fastify';
+import type { Catalogs, Locale, Translate } from './i18n.js';
+import { sdkMessages } from './messages.js';
+import { createTranslator, DEFAULT_LOCALE, intlLocale } from './i18n.js';
 import { WEBMCP_NAME, webMcpPrefix, type WebMcpTool } from './webmcp.js';
 
 export * from './webmcp.js';
+export * from './i18n.js';
+export { sdkMessages } from './messages.js';
 
 export const SDK_VERSION = version;
 export type Env = Record<string, string | undefined>;
@@ -71,8 +76,9 @@ export const contentSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        title: z.string(),
-        text: z.string(),
+        /** Omit to use the module's translated text for this `id`. */
+        title: z.string().optional(),
+        text: z.string().optional(),
         href: z.string().url().optional(),
       }),
     )
@@ -80,8 +86,10 @@ export const contentSchema = z.object({
   tickets: z
     .array(
       z.object({
-        title: z.string(),
-        description: z.string(),
+        /** Selects the translated title, description and template. */
+        id: z.string().optional(),
+        title: z.string().optional(),
+        description: z.string().optional(),
         href: z.string().url(),
         template: z.string().optional(),
       }),
@@ -91,9 +99,9 @@ export const contentSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        category: z.string(),
-        question: z.string(),
-        answer: z.string(),
+        category: z.string().optional(),
+        question: z.string().optional(),
+        answer: z.string().optional(),
       }),
     )
     .default([]),
@@ -151,6 +159,8 @@ export interface SwetrixConfig {
   respectDNT: boolean;
 }
 export interface PublicConfig {
+  /** Instance language and register; fixed per build. */
+  locale: Locale;
   analytics?: { swetrix?: SwetrixConfig };
   chatSupport?: ChatSupportConfig;
   theme?: {
@@ -181,6 +191,9 @@ export interface PublicConfig {
   avatarOverrides: Record<string, string>;
 }
 export interface BrowserContext {
+  locale: Locale;
+  /** Translates `namespace.key` using core and plugin catalogs. */
+  t: Translate;
   surface?: 'hero';
   request?: typeof fetch;
   config: PublicConfig;
@@ -189,7 +202,9 @@ export interface BrowserContext {
 export interface Section {
   placement?: 'hero';
   id: string;
+  /** Message key (translated by the shell) or plain text. */
   title: string;
+  /** Message key (translated by the shell) or plain text. */
   label: string;
   order: number;
   component: ComponentType<BrowserContext>;
@@ -208,10 +223,14 @@ export interface BrowserPlugin extends PluginMeta {
   integration?: ComponentType<BrowserContext>;
   hero?: ComponentType<BrowserContext>;
   sections: Section[];
+  /** Translations for this plugin; keys are `<plugin id>.<key>`. */
+  messages?: Catalogs;
   /** Optional WebMCP tools; names must start with the plugin id. */
   tools?: WebMcpTool[];
 }
 export interface ServerContext {
+  locale: Locale;
+  t: Translate;
   chat?: ChatEngine;
   /** Authentication supplied by the active support transport. */
   authenticateChat?: (
@@ -228,6 +247,8 @@ export interface ServerContext {
   knowledge: Map<string, () => Promise<Source[]>>;
 }
 export interface ServerPlugin extends PluginMeta {
+  /** Translations for this plugin; keys are `<plugin id>.<key>`. */
+  messages?: Catalogs;
   configSchema: z.ZodTypeAny;
   setup: (ctx: ServerContext) => Promise<void> | void;
 }
@@ -409,7 +430,14 @@ export function dutyState(shifts: Shift[], now: number) {
   return { current, next };
 }
 
-export function nextShiftLabel(start: string, now: number, timezone: string) {
+export function nextShiftLabel(
+  start: string,
+  now: number,
+  timezone: string,
+  i18n: { locale: Locale; t?: Translate } = { locale: DEFAULT_LOCALE },
+) {
+  const t = i18n.t ?? createTranslator(i18n.locale, [sdkMessages]).t;
+  const tag = intlLocale(i18n.locale);
   const timeZone = safeTimezone(timezone);
   const date = new Date(start);
   const dayNumber = (value: Date) => {
@@ -425,7 +453,7 @@ export function nextShiftLabel(start: string, now: number, timezone: string) {
   };
   const days = dayNumber(date) - dayNumber(new Date(now));
   const time = date
-    .toLocaleTimeString('de-DE', {
+    .toLocaleTimeString(tag, {
       timeZone,
       hour: 'numeric',
       minute: '2-digit',
@@ -433,17 +461,17 @@ export function nextShiftLabel(start: string, now: number, timezone: string) {
     .replace(':00', '');
   const day =
     days === 0
-      ? 'heute'
+      ? t('sdk.shift.today')
       : days === 1
-        ? 'morgen'
+        ? t('sdk.shift.tomorrow')
         : days === 2
-          ? 'übermorgen'
-          : date.toLocaleDateString('de-DE', {
+          ? t('sdk.shift.dayAfter')
+          : date.toLocaleDateString(tag, {
               timeZone,
               weekday: 'long',
               day: 'numeric',
               month: 'long',
               year: 'numeric',
             });
-  return `Ab ${day} um ${time} Uhr sind wir wieder für Sie da.`;
+  return t('sdk.shift.back', { day, time });
 }

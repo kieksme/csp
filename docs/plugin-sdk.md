@@ -91,6 +91,10 @@ Server-Konfiguration wird für alle Plugins validiert, bevor Routen registriert 
 
 CLI-Mutationen sind für eigenständige Kundenrepos vorgesehen. Ein `pnpm-workspace.yaml` mit reinen Einstellungen ist erlaubt; ein übergeordnetes Monorepo wird abgelehnt, damit nicht dessen Lockfile verändert wird. Fehlgeschlagene Installationen stellen Paketdatei, Lockfile, pnpm-Konfiguration und Registrierungen wieder her und versuchen, den ursprünglichen Dependency-Baum erneut zu installieren.
 
+## Mehrsprachigkeit
+
+Plugins deklarieren `messages` (Katalog je Locale `de-Sie`, `de-Du`, `en`) und nutzen `ctx.t` / `ctx.locale`. Details und Beispiel: [Mehrsprachigkeit](i18n.md).
+
 ## WebMCP-Tools
 
 Browser-Plugins können optional `tools` für Browser-Agenten bereitstellen (siehe [WebMCP](webmcp.md)). Ein `WebMcpTool` hat `name`, `description`, ein JSON-Schema `inputSchema`, optional `annotations: { readOnlyHint }` und `execute(args, ctx)`. `ctx` ist der `BrowserContext` mit `api`, `config` und `request`.
@@ -121,7 +125,7 @@ Das Chat-Plugin zeigt im Header das Eingabefeld und den Sitzungsverlauf. Es kenn
 
 ### Chat-Eingabe
 
-Im Chat-Textfeld sendet `⌘ + Enter` auf macOS bzw. `Strg + Enter` auf anderen Systemen die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Enter` allein fügt einen Zeilenumbruch ein. Der dezente Hinweis zeigt das passende Tastenkürzel des Systems und steht unter dem Textfeld und ist als Eingabebeschreibung zugänglich. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
+Im Chat-Textfeld sendet `Enter` die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Shift+Enter` fügt einen Zeilenumbruch ein. Der dezente Hinweis „Enter zum Senden, Shift+Enter für neue Zeile“ steht unter dem Textfeld und ist als Eingabebeschreibung zugänglich. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
 
 Das Eingabefeld beginnt mit einer Textzeile und wächst automatisch bei Zeilenumbrüchen oder umgebrochenem Text. Nach dem Kürzen oder Absenden schrumpft es wieder; Breitenänderungen werden ebenfalls berücksichtigt.
 

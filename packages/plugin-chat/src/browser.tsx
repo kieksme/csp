@@ -1,5 +1,6 @@
 import { emitAnalytics } from '@kieksme/csp-sdk/browser';
 import { cspPlugin } from '../package.json';
+import { chatMessages } from './messages.js';
 import { chatTools } from './tools.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
@@ -104,8 +105,8 @@ function LegacyChat(ctx: BrowserContext) {
       if (!response.ok || !response.body)
         throw new Error(
           response.status === 429
-            ? 'Zu viele Anfragen. Bitte warten Sie eine Minute.'
-            : 'Chat derzeit nicht erreichbar.',
+            ? ctx.t('chat.error.tooMany')
+            : ctx.t('chat.error.unreachable'),
         );
       emitAnalytics('CHAT_MESSAGE_SENT', { chatMode: 'bot' });
       const reader = response.body.getReader();
@@ -158,17 +159,16 @@ function LegacyChat(ctx: BrowserContext) {
           }
           if (done) break;
         }
-        if (!complete)
-          throw new Error(
-            'Die Verbindung wurde unterbrochen. Die Antwort ist unvollständig.',
-          );
+        if (!complete) throw new Error(ctx.t('chat.error.interrupted'));
       } finally {
         await reader.cancel().catch(() => undefined);
         reader.releaseLock();
       }
     } catch (err) {
       if (!controller.signal.aborted)
-        setError(err instanceof Error ? err.message : 'Chat nicht verfügbar.');
+        setError(
+          err instanceof Error ? err.message : ctx.t('chat.error.unavailable'),
+        );
     } finally {
       setBusy(false);
       sending.current = false;
@@ -185,68 +185,73 @@ function LegacyChat(ctx: BrowserContext) {
     >
       {ctx.surface !== 'hero' && (
         <div className="chat-intro [&_p]:text-[0.875rem] [&_p]:text-muted [&_p]:leading-[1.8] compact:max-w-[500px]">
-          <h3>Eine Frage reicht.</h3>
-          <p>
-            Unser Assistent kennt die Hilfe-Inhalte, das Team und die aktuellen
-            Meldungen. Für dringende Störungen bleibt die Hotline der direkte
-            Weg.
-          </p>
+          <h3>{ctx.t('chat.intro.title')}</h3>
+          <p>{ctx.t('chat.intro.text')}</p>
           <p className="data-state font-mono text-[0.625rem] text-muted m-[calc(var(--spacing)_*_3)_0_0] [&.warning]:text-warning">
-            Öffentlicher Chat · Verlauf nur in dieser Sitzung
+            {ctx.t('chat.intro.public')}
           </p>
         </div>
       )}
       <div className="chat-panel text-ink compact:p-4 bg-card border border-line p-6 rounded-card">
         <ChatHeading
+          t={ctx.t}
           headingLevel={ctx.surface === 'hero' ? 2 : 3}
           state={resolved ? 'closed' : 'bot'}
-          status={resolved ? 'Problem gelöst' : 'Digitaler Assistent'}
-          notice="Ihre Frage wird automatisch beantwortet. Persönlichen Kontakt finden Sie über die Hotline."
+          status={
+            resolved ? ctx.t('chat.status.resolved') : ctx.t('chat.status.bot')
+          }
+          notice={ctx.t('chat.notice.auto')}
         />
-        {!messages.length && <ChatWelcome />}
+        {!messages.length && <ChatWelcome t={ctx.t} />}
         <div
           ref={scroll.history}
           onScroll={scroll.onScroll}
           tabIndex={0}
           role="log"
           className="chat-history empty:hidden grid gap-3.75 max-h-[min(400px,45dvh)] overflow-auto overscroll-contain mb-4"
-          aria-label="Gesprächsverlauf"
+          aria-label={ctx.t('chat.history.label')}
           aria-live="polite"
           aria-busy={busy}
         >
           {messages.map((m, i) => (
             <div key={i} className={'message ' + m.role}>
               {m.role === 'user' ? (
-                <span className="chat-author">Sie</span>
+                <span className="chat-author">{ctx.t('chat.author.you')}</span>
               ) : (
                 <span className="chat-author">
                   {m.responder?.role === 'on-duty' && m.responder.name
-                    ? `Digitaler Assistent von ${m.responder.name}`
-                    : 'Digitaler Assistent des Service-Teams'}
+                    ? ctx.t('chat.author.botOnDuty', { name: m.responder.name })
+                    : ctx.t('chat.author.botTeam')}
                 </span>
               )}
               {m.role === 'user'
                 ? m.content
                 : m.content
-                  ? answerParts(m.content, m.sources ?? [], !m.complete).map(
-                      (part, index) =>
-                        part.href ? (
-                          <a key={index} href={part.href}>
-                            {part.text}
-                          </a>
-                        ) : (
-                          <span key={index}>{part.text}</span>
-                        ),
+                  ? answerParts(
+                      m.content,
+                      m.sources ?? [],
+                      !m.complete,
+                      ctx.t,
+                    ).map((part, index) =>
+                      part.href ? (
+                        <a key={index} href={part.href}>
+                          {part.text}
+                        </a>
+                      ) : (
+                        <span key={index}>{part.text}</span>
+                      ),
                     )
-                  : 'Antwort wird vorbereitet …'}
+                  : ctx.t('chat.msg.preparing')}
               {m.role === 'assistant' && !!m.sources?.length && (
                 <div className="sources text-[0.6875rem] text-muted mt-3 mb-1 [&_a]:mr-3">
-                  Referenzquellen:{' '}
+                  {ctx.t('chat.sources.label')}{' '}
                   {m.sources.map((source) =>
                     sourceHref(source.href) ? (
                       <a key={source.id} href={sourceHref(source.href)}>
                         {source.title}
-                        {source.stale ? ' (veraltet)' : ''}
+                        {source.stale
+                          ? ` (${ctx.t('chat.sources.stale')})`
+                          : ''}
                       </a>
                     ) : (
                       <span key={source.id}>{source.title} </span>
@@ -257,7 +262,7 @@ function LegacyChat(ctx: BrowserContext) {
             </div>
           ))}
         </div>
-        <NewMessages visible={scroll.unread} follow={scroll.follow} />
+        <NewMessages visible={scroll.unread} follow={scroll.follow} t={ctx.t} />
         <div className="chat-composer">
           <VoiceInput
             ctx={ctx}
@@ -273,7 +278,7 @@ function LegacyChat(ctx: BrowserContext) {
                   onSubmit={submit}
                 >
                   <label className="sr-only" htmlFor="chat-input">
-                    Ihre Frage
+                    {ctx.t('chat.field.question')}
                   </label>
                   <div className="chat-compose-field">
                     <textarea
@@ -292,13 +297,13 @@ function LegacyChat(ctx: BrowserContext) {
                           busy || voiceBusy || resolved || !input.trim(),
                         )
                       }
-                      aria-keyshortcuts="Control+Enter Meta+Enter"
+                      aria-keyshortcuts="Enter"
                       aria-describedby="chat-shortcut"
-                      placeholder="Ihre Frage an unser Team …"
+                      placeholder={ctx.t('chat.placeholder.legacy')}
                       required
                     />
 
-                    <Shortcut id="chat-shortcut" />
+                    <Shortcut id="chat-shortcut" t={ctx.t} />
                   </div>
                   <div className="chat-compose-toolbar">
                     <div className="chat-compose-actions">
@@ -309,9 +314,9 @@ function LegacyChat(ctx: BrowserContext) {
                           busy || voiceBusy || resolved || !input.trim()
                         }
                         className="chat-send"
-                        aria-label="Frage senden"
+                        aria-label={ctx.t('chat.send.aria')}
                       >
-                        Senden
+                        {ctx.t('chat.send')}
                       </button>
                     </div>
                   </div>
@@ -337,14 +342,15 @@ function LegacyChat(ctx: BrowserContext) {
                     ? {
                         ...m,
                         complete: true,
-                        content: m.content + '\n(Antwort unterbrochen)',
+                        content:
+                          m.content + '\n' + ctx.t('chat.msg.interrupted'),
                       }
                     : m,
                 ),
               );
             }}
           >
-            Problem gelöst
+            {ctx.t('chat.action.resolved')}
           </button>
         )}
         {resolved && (
@@ -361,7 +367,7 @@ function LegacyChat(ctx: BrowserContext) {
                 setError('');
               }}
             >
-              Neuen Chat starten
+              {ctx.t('chat.action.newChat')}
             </button>
           </div>
         )}
@@ -396,12 +402,13 @@ export default {
   integration: AccountIntegration,
   sdkVersion: cspPlugin.sdkVersion,
   tools: chatTools,
+  messages: chatMessages,
   sections: [
     {
       id: 'chat',
       placement: 'hero',
-      label: 'Assistent',
-      title: 'Antworten ohne Warteschleife.',
+      label: 'chat.section.label',
+      title: 'chat.section.title',
       order: 60,
       component: Chat,
     },

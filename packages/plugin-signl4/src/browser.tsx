@@ -3,10 +3,12 @@ import { Avatar } from './avatar.js';
 import { DutyHero } from './duty-hero.js';
 import { cspPlugin } from '../package.json';
 import { signl4Tools } from './tools.js';
+import { signl4Messages } from './messages.js';
 import { useEffect, useState } from 'react';
 import { useLive, DataState } from '@kieksme/csp-sdk/browser';
 import {
   activeShifts,
+  intlLocale,
   safeTimezone,
   type Schedule,
   type Alert,
@@ -24,7 +26,7 @@ function ScheduleView(ctx: BrowserContext) {
   const current = activeShifts(live.data?.shifts ?? [], now);
   const tz = safeTimezone(live.data?.timezone ?? 'Europe/Berlin');
   const time = (date: string) =>
-    new Date(date).toLocaleString('de-DE', {
+    new Date(date).toLocaleString(intlLocale(ctx.locale), {
       timeZone: tz,
       weekday: 'short',
       day: '2-digit',
@@ -43,19 +45,22 @@ function ScheduleView(ctx: BrowserContext) {
             }
           />{' '}
           {live.stale
-            ? 'Erreichbarkeit derzeit nicht bestätigt'
+            ? ctx.t('signl4.schedule.unconfirmed')
             : live.loading
-              ? 'Dienst wird geladen …'
+              ? ctx.t('signl4.schedule.loading')
               : !live.data
-                ? 'Dienst derzeit nicht verfügbar'
+                ? ctx.t('signl4.schedule.unavailable')
                 : current.length
-                  ? [...new Set(current.map((s) => s.name))].join(', ') +
-                    ' im Dienst'
-                  : 'Aktuell keine Schicht aktiv'}
+                  ? ctx.t('signl4.schedule.onDuty', {
+                      names: [...new Set(current.map((s) => s.name))].join(
+                        ', ',
+                      ),
+                    })
+                  : ctx.t('signl4.schedule.noShift')}
         </strong>
-        <p>Zeitzone: {tz}</p>
+        <p>{ctx.t('signl4.schedule.timezone', { timezone: tz })}</p>
       </div>
-      <DataState {...live} />
+      <DataState ctx={ctx} {...live} />
       <div className="schedule-list mt-6 grid gap-[0]">
         {live.data?.shifts
           .filter((s) => Date.parse(s.end) > now)
@@ -76,8 +81,8 @@ function ScheduleView(ctx: BrowserContext) {
               </time>
               <span>
                 {activeShifts([s], now).length
-                  ? 'Jetzt im Dienst'
-                  : 'Nächste Schicht'}
+                  ? ctx.t('signl4.shift.now')
+                  : ctx.t('signl4.shift.next')}
               </span>
             </div>
           ))}
@@ -103,21 +108,22 @@ function Alerts(ctx: BrowserContext) {
               <p>{a.description}</p>
             </div>
             <time dateTime={a.createdAt}>
-              {new Date(a.createdAt).toLocaleTimeString('de-DE', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              Uhr
+              {ctx.t('signl4.alerts.time', {
+                time: new Date(a.createdAt).toLocaleTimeString(
+                  intlLocale(ctx.locale),
+                  { hour: '2-digit', minute: '2-digit' },
+                ),
+              })}
             </time>
           </article>
         ))}
       </div>
       {live.data?.length === 0 && (
         <p className="empty-state p-6.5 [border:1px_dashed_var(--line)] text-muted text-[0.875rem]">
-          Keine aktuellen Alerts.
+          {ctx.t('signl4.alerts.empty')}
         </p>
       )}
-      <DataState {...live} />
+      <DataState ctx={ctx} {...live} />
     </>
   );
 }
@@ -140,7 +146,7 @@ function Team(ctx: BrowserContext) {
               />
               <div>
                 <h3>{p.name}</h3>
-                <small>{p.role ?? 'Operations'}</small>
+                <small>{p.role ?? ctx.t('signl4.team.defaultRole')}</small>
               </div>
             </div>
             <div className="person-contact grid gap-2 text-[0.75rem] [overflow-wrap:anywhere] [&_a]:no-underline">
@@ -178,12 +184,12 @@ function Team(ctx: BrowserContext) {
                 '/vcard'
               }
             >
-              Kontakt speichern ↓
+              {ctx.t('signl4.team.saveContact')}
             </a>
           </article>
         ))}
       </div>
-      <DataState {...live} />
+      <DataState ctx={ctx} {...live} />
     </>
   );
 }
@@ -192,25 +198,26 @@ export default {
   hero: DutyHero,
   sdkVersion: cspPlugin.sdkVersion,
   tools: signl4Tools,
+  messages: signl4Messages,
   sections: [
     {
       id: 'schedule',
-      label: 'Dienst',
-      title: 'Menschen, die erreichbar sind.',
+      label: 'signl4.section.schedule.label',
+      title: 'signl4.section.schedule.title',
       order: 5,
       component: ScheduleView,
     },
     {
       id: 'alerts',
-      label: 'Alerts',
-      title: 'Was uns gerade beschäftigt.',
+      label: 'signl4.section.alerts.label',
+      title: 'signl4.section.alerts.title',
       order: 20,
       component: Alerts,
     },
     {
       id: 'team',
-      label: 'Team',
-      title: 'Ihre Ansprechpartner.',
+      label: 'signl4.section.team.label',
+      title: 'signl4.section.team.title',
       order: 50,
       component: Team,
     },

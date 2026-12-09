@@ -2,8 +2,11 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { trace } from '@opentelemetry/api';
 import { registerMcp } from './mcp.js';
+import { coreMessages } from './messages.js';
 import {
   LiveCache,
+  createPortalTranslator,
+  sdkMessages,
   validatePlugins,
   type Env,
   type PublicConfig,
@@ -28,6 +31,11 @@ export async function createServer(options: {
   fetch?: typeof fetch;
 }) {
   const env = options.env ?? process.env;
+  const i18n = createPortalTranslator(options.config, [
+    sdkMessages,
+    coreMessages,
+    ...options.plugins.map((p) => p.messages),
+  ]);
   const app = Fastify({
     // Structured logs include trace_id/span_id when a span is active.
     // Default warn keeps happy-path output quiet (previous logger: false).
@@ -62,8 +70,8 @@ export async function createServer(options: {
     reply.code(status && status >= 400 && status < 500 ? status : 500).send({
       error:
         status && status < 500
-          ? 'Ungültige Anfrage'
-          : 'Service derzeit nicht verfügbar',
+          ? i18n.t('core.error.badRequest')
+          : i18n.t('core.error.unavailable'),
     });
   });
   validatePlugins(options.plugins);
@@ -72,6 +80,8 @@ export async function createServer(options: {
   const knowledge = new Map<string, () => Promise<Source[]>>();
   const cache = new LiveCache(30000);
   const ctx: ServerContext = {
+    locale: options.config.locale,
+    t: i18n.t,
     app,
     env,
     config: options.config,

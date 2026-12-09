@@ -1,0 +1,43 @@
+import { defineMessages } from '@kieksme/csp-sdk';
+
+export const kumaMessages = defineMessages({
+  'de-Sie': {
+    'kuma.section.label': 'Status',
+    'kuma.section.title': 'Alles im Blick.',
+    'kuma.status.up': 'Verfügbar',
+    'kuma.status.down': 'Störung',
+    'kuma.status.maintenance': 'Wartung',
+    'kuma.status.unknown': 'Unbekannt',
+    'kuma.lastKnown': 'Letzter bekannter Zustand: ',
+    'kuma.uptime': '{percent} % / 24 h',
+    'kuma.openStatusPage': 'Statusseite öffnen ↗',
+    'kuma.unavailable': 'Status derzeit nicht verfügbar.',
+    'kuma.knowledge.title': 'Systemstatus',
+  },
+  'de-Du': {
+    'kuma.section.label': 'Status',
+    'kuma.section.title': 'Alles im Blick.',
+    'kuma.status.up': 'Verfügbar',
+    'kuma.status.down': 'Störung',
+    'kuma.status.maintenance': 'Wartung',
+    'kuma.status.unknown': 'Unbekannt',
+    'kuma.lastKnown': 'Letzter bekannter Zustand: ',
+    'kuma.uptime': '{percent} % / 24 h',
+    'kuma.openStatusPage': 'Statusseite öffnen ↗',
+    'kuma.unavailable': 'Status derzeit nicht verfügbar.',
+    'kuma.knowledge.title': 'Systemstatus',
+  },
+  en: {
+    'kuma.section.label': 'Status',
+    'kuma.section.title': 'Everything at a glance.',
+    'kuma.status.up': 'Available',
+    'kuma.status.down': 'Outage',
+    'kuma.status.maintenance': 'Maintenance',
+    'kuma.status.unknown': 'Unknown',
+    'kuma.lastKnown': 'Last known state: ',
+    'kuma.uptime': '{percent} % / 24 h',
+    'kuma.openStatusPage': 'Open status page ↗',
+    'kuma.unavailable': 'Status currently unavailable.',
+    'kuma.knowledge.title': 'System status',
+  },
+});

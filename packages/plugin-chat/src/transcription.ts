@@ -1,5 +1,5 @@
 import OpenAI, { toFile } from 'openai';
-import type { ServerContext } from '@kieksme/csp-sdk';
+import { htmlLang, type ServerContext } from '@kieksme/csp-sdk';
 const limit = 10 * 1024 * 1024;
 const formats: Record<string, string> = {
   'audio/webm': 'webm',
@@ -83,14 +83,14 @@ export function setupTranscription(
           if (!enabled)
             return reply
               .code(404)
-              .send({ error: 'Spracheingabe ist nicht verfügbar.' });
+              .send({ error: ctx.t('chat.transcription.unavailable') });
           const identity = ctx.config.chatSupport
             ? await ctx.authenticateChat?.(req.headers.authorization)
             : undefined;
           if (ctx.config.chatSupport && !identity)
             return reply
               .code(401)
-              .send({ error: 'Chat-Anmeldung erforderlich.' });
+              .send({ error: ctx.t('chat.transcription.authRequired') });
           const now = Date.now();
           for (const [key, value] of windows)
             if (value.until <= now) windows.delete(key);
@@ -111,7 +111,7 @@ export function setupTranscription(
             return reply
               .code(429)
               .header('Retry-After', '60')
-              .send({ error: 'Bitte warten Sie eine Minute.' });
+              .send({ error: ctx.t('chat.transcription.wait') });
           active++;
           reservations.add(req);
           for (const key of keys) {
@@ -131,7 +131,9 @@ export function setupTranscription(
           !bytes.length ||
           !validAudio(bytes, format)
         )
-          return reply.code(400).send({ error: 'Ungültige Audioaufnahme.' });
+          return reply
+            .code(400)
+            .send({ error: ctx.t('chat.transcription.invalidAudio') });
         const controller = new AbortController();
         controllers.add(controller);
         const timeout = setTimeout(
@@ -145,24 +147,24 @@ export function setupTranscription(
             {
               file: await toFile(bytes, 'recording.' + format, { type: mime }),
               model: config.CSP_CHAT_TRANSCRIPTION_MODEL,
+              // Language hint improves accuracy; de-Sie and de-Du both dictate German.
+              language: htmlLang(ctx.locale),
               response_format: 'json',
             },
             { signal: controller.signal },
           );
           if (typeof result.text !== 'string' || !result.text.trim())
             return reply.code(422).send({
-              error: 'Keine Sprache erkannt. Bitte versuchen Sie es erneut.',
+              error: ctx.t('chat.transcription.noSpeech'),
             });
           if (result.text.length > 4000)
             return reply.code(422).send({
-              error:
-                'Die Aufnahme enthält zu viel Text. Bitte kürzer diktieren.',
+              error: ctx.t('chat.transcription.tooLong'),
             });
           return { text: result.text.trim() };
         } catch {
           return reply.code(controller.signal.aborted ? 504 : 503).send({
-            error:
-              'Spracheingabe derzeit nicht verfügbar. Ihr Entwurf bleibt erhalten.',
+            error: ctx.t('chat.transcription.failed'),
           });
         } finally {
           clearTimeout(timeout);
