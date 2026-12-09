@@ -28,9 +28,9 @@ Für neue oder geänderte Konfigurationsoptionen in [Konfiguration](configuratio
 
 ## Software Factory
 
-Issues mit dem Label `factory` baut die Software Factory über Intake → Spec → Build → Gate → Review → Approve zu je einem Pull Request. Der Orchestrator liegt als Skill unter `.claude/skills/factory/SKILL.md`, die Agenten unter `.claude/agents/`, die Skripte und die Konfiguration unter `factory/`. Laufzeitdaten stehen in `factory/jobs/` und sind nicht versioniert.
+Issues mit dem Label `factory` baut die Software Factory über Intake → Spec → Build → Gate → Review → Approve zu je einem Pull Request. Die Mechanik (Orchestrator-Skill, Agenten, Skripte, Dashboard) liegt zentral im Plugin [`kieksme/csp-factory`](https://github.com/kieksme/csp-factory) und ist in `.claude/settings.json` auf eine Version gepinnt. In diesem Repo bleiben `factory/checks.sh`, `factory/config.json` (nur Abweichungen von den Plugin-Defaults) und die Rollenregeln in `AGENTS.md`. Laufzeitdaten stehen in `factory/jobs/` und sind nicht versioniert.
 
-`factory/checks.sh` führt `pnpm install --frozen-lockfile` und `pnpm check` aus und ist das Gate jedes Jobs; Jobs dürfen `factory/checks.sh`, `factory/config.json` und `.github/workflows/*` nicht ändern. `pnpm factory:dashboard` startet die Übersicht auf http://localhost:8000/dashboard.html. Jeder Job arbeitet in einem eigenen Worktree unter `.worktrees/<job-id>`; Werkzeuge, die `.gitignore` nicht auswerten, müssen dieses Verzeichnis ausnehmen.
+`factory/checks.sh` führt `pnpm install --frozen-lockfile` und `pnpm check` aus und ist das Gate jedes Jobs; Jobs dürfen `factory/checks.sh`, `factory/config.json`, `.claude/*` und `.github/workflows/*` nicht ändern. Das Dashboard startet `/csp-factory:dashboard` in einer Claude-Code-Session in diesem Repo (erster freier Port ab 8787, nur 127.0.0.1). Jeder Job arbeitet in einem eigenen Worktree unter `.worktrees/<job-id>`; Werkzeuge, die `.gitignore` nicht auswerten, müssen dieses Verzeichnis ausnehmen.
 
 ## CI
 
