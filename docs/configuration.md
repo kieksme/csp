@@ -188,6 +188,8 @@ Quellen: [SIGNL4 OpenAPI](https://connect.signl4.com/api/docs/v3/swagger.json), 
 
 OpenAI und Azure verwenden Responses mit SSE und `store: false`. Ollama verwendet natives `/api/chat` mit NDJSON. Der Portal-Service übersetzt beide in `responder`, `sources`, `delta`, `done` und `error` SSE-Ereignisse. `responder` kennzeichnet die aktuelle Bereitschaftsperson beziehungsweise das Service-Team pro Antwort; Details stehen im [API-Vertrag](api.md#absender-und-links-im-chat). Provider-Endpunkte müssen vom API-Container erreichbar sein; `localhost` im Container bezeichnet den Container selbst.
 
+`CSP_CHAT_PROXY_URL` ist eine optionale, ausschließlich serverseitige **Runtime**-Variable ohne Standardwert. Sie aktiviert für Chat-Provider und OpenAI-Transkription einen eigenen HTTP-CONNECT-Dispatcher. Zulässig ist nur ein `http://`-Origin mit Host und optionalem Port, ohne Zugangsdaten, Pfad, Query oder Fragment (beispielsweise `http://127.0.0.1:1055`). Ohne Angabe bleibt der direkte Transport erhalten. Keine direkte Ausweichverbindung bei Proxyfehlern; die bestehenden Antwortzeitlimits und Abbrüche gelten einschließlich Proxy/Streaming. Die Demo validiert die Option, nutzt aber keine Verbindung. Nicht im Kundenprofil, Browser oder `VITE_*` setzen. Andere Plugins werden nicht umgeleitet. [Tailscale, Isolation und Deploymentbeispiele](tailscale.md).
+
 | Variable                 | Standard | Zulässiger Bereich / Bedeutung         |
 | ------------------------ | -------- | -------------------------------------- |
 | `CSP_CHAT_RATE_LIMIT`    | `10`     | 1–1000 Anfragen/Minute/IP.             |

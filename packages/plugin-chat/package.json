@@ -28,6 +28,7 @@
     "@azure/msal-browser": "^5.25.0",
     "@kieksme/csp-sdk": "workspace:^",
     "openai": "^6.3.0",
+    "undici": "^7.30.5",
     "zod": "^3.25.76"
   },
   "engines": {

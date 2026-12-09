@@ -1,0 +1,32 @@
+# Merge API ingress, customer runtime configuration and registry auth as needed.
+services:
+  api:
+    image: ${CSP_API_IMAGE:?Set an immutable customer API image}
+    environment:
+      CSP_CHAT_PROVIDER: ollama
+      CSP_CHAT_MODEL: ${CSP_CHAT_MODEL:-llama3.2}
+      CSP_CHAT_OLLAMA_URL: ${CSP_CHAT_OLLAMA_URL:?Set the private provider URL}
+      CSP_CHAT_PROXY_URL: http://tailscale:1055
+    ports:
+      - '127.0.0.1:3001:3001'
+    networks: [provider]
+    depends_on: [tailscale]
+  tailscale:
+    image: ${TAILSCALE_IMAGE:?Set a reviewed tailscale/tailscale image digest}
+    environment:
+      TS_USERSPACE: 'true'
+      TS_AUTHKEY: ${TS_AUTHKEY:?Supply from the runtime secret store}
+      TS_AUTH_ONCE: 'true'
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_HOSTNAME: ${TS_HOSTNAME:?Set a unique customer node name}
+      TS_ACCEPT_DNS: 'true'
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: 0.0.0.0:1055
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    networks: [provider]
+    restart: unless-stopped
+networks:
+  # Dedicated to these two containers; no other customer's workloads here.
+  provider: {}
+volumes:
+  tailscale-state: {}

@@ -46,3 +46,5 @@ Quellcode: [kieksme/csp](https://github.com/kieksme/csp). Lizenz: [MIT](https://
 - [Datadog: Cases, Health, Bereitschaften und OpenTelemetry APM](datadog.md)
 
 - [Swetrix analytics](analytics.md)
+
+- [Private KI-Provider über Tailscale](tailscale.md)
