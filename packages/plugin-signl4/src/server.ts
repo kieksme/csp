@@ -1,6 +1,9 @@
 import { cspPlugin } from '../package.json';
+import { signl4Messages } from './messages.js';
 import { z } from 'zod';
 import {
+  createTranslator,
+  DEFAULT_LOCALE,
   jsonRequest,
   safeTimezone,
   vCard,
@@ -9,6 +12,7 @@ import {
   type Alert,
   type ServerPlugin,
   type ServerContext,
+  type Translate,
 } from '@kieksme/csp-sdk';
 const userSchema = z.object({
   id: z.string(),
@@ -114,21 +118,25 @@ export function normalizeShifts(
   }
   return merged.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
-export function normalizeAlerts(raw: unknown): Alert[] {
+export function normalizeAlerts(
+  raw: unknown,
+  t: Translate = createTranslator(DEFAULT_LOCALE, [signl4Messages]).t,
+): Alert[] {
   return z
     .array(alertSchema)
     .parse(raw)
     .map((a) => ({
       id: a.id,
-      title: a.title ?? 'Alert',
+      title: a.title ?? t('signl4.alerts.defaultTitle'),
       description: a.text ?? '',
       status:
         (
-          { 1: 'Offen', 2: 'Bestätigt', 4: 'Geschlossen' } as Record<
-            number,
-            string
-          >
-        )[a.status.statusCode] ?? 'Unbekannt',
+          {
+            1: t('signl4.alerts.status.open'),
+            2: t('signl4.alerts.status.acknowledged'),
+            4: t('signl4.alerts.status.closed'),
+          } as Record<number, string>
+        )[a.status.statusCode] ?? t('signl4.alerts.status.unknown'),
       createdAt: a.history?.created ?? a.lastModified,
       severity: a.severity,
     }));
@@ -173,6 +181,7 @@ function demoTeam(): Person[] {
 export default {
   id: 'signl4',
   sdkVersion: cspPlugin.sdkVersion,
+  messages: signl4Messages,
   configSchema,
   setup(ctx: ServerContext) {
     const c = configSchema.parse(ctx.env);
@@ -239,10 +248,9 @@ export default {
           return [
             {
               id: 'demo-alert',
-              title: 'Erhöhte Antwortzeiten im Kundenportal',
-              description:
-                'Das Team untersucht eine erhöhte Latenz. Die Kernfunktionen sind verfügbar. Nächstes Update folgt nach der Analyse.',
-              status: 'Bestätigt',
+              title: ctx.t('signl4.demo.alertTitle'),
+              description: ctx.t('signl4.demo.alertText'),
+              status: ctx.t('signl4.alerts.status.acknowledged'),
               createdAt: new Date(Date.now() - 1200000).toISOString(),
               severity: 2,
             },
@@ -265,7 +273,7 @@ export default {
             );
           items.push(...result.results);
           if (!result.hasMore && !result.continuationToken)
-            return normalizeAlerts(items);
+            return normalizeAlerts(items, ctx.t);
           if (
             !result.continuationToken ||
             result.continuationToken === continuationToken
@@ -301,7 +309,7 @@ export default {
         if (!person)
           return reply
             .code(members.stale ? 503 : 404)
-            .send({ error: 'Kontakt nicht verfügbar' });
+            .send({ error: ctx.t('signl4.error.contactUnavailable') });
         return reply
           .type('text/vcard; charset=utf-8')
           .header('Content-Disposition', 'attachment; filename="contact.vcf"')
@@ -313,9 +321,13 @@ export default {
       async (req, reply) => {
         const members = await team();
         if (!members.data?.some((p) => p.id === req.params.id))
-          return reply.code(404).send({ error: 'Profil nicht verfügbar' });
+          return reply
+            .code(404)
+            .send({ error: ctx.t('signl4.error.profileUnavailable') });
         if (ctx.demo)
-          return reply.code(404).send({ error: 'Demo verwendet Initialen' });
+          return reply
+            .code(404)
+            .send({ error: ctx.t('signl4.error.demoInitials') });
         const image = await ctx.cache.get<{ type: string; bytes: Buffer }>(
           'avatar:' + req.params.id,
           async () => {
@@ -347,7 +359,7 @@ export default {
         if (!image.data)
           return reply
             .code(502)
-            .send({ error: 'Bild derzeit nicht verfügbar' });
+            .send({ error: ctx.t('signl4.error.imageUnavailable') });
         return reply.type(image.data.type).send(image.data.bytes);
       },
     );
@@ -360,7 +372,7 @@ export default {
       return [
         {
           id: 'team',
-          title: 'Operations-Team',
+          title: ctx.t('signl4.knowledge.team'),
           text: JSON.stringify(people.data),
           href: '#team',
           updatedAt: people.updatedAt ?? undefined,
@@ -368,7 +380,7 @@ export default {
         },
         {
           id: 'schedule',
-          title: 'Schichtplan',
+          title: ctx.t('signl4.knowledge.schedule'),
           text: JSON.stringify(plan.data),
           href: '#schedule',
           updatedAt: plan.updatedAt ?? undefined,
@@ -377,7 +389,10 @@ export default {
         ...(list.data ?? []).map((a) => ({
           id: 'alert:' + a.id,
           title: a.title,
-          text: a.description + '\nStatus: ' + a.status,
+          text:
+            a.description +
+            '\n' +
+            ctx.t('signl4.knowledge.status', { status: a.status }),
           href: '#alerts',
           updatedAt: list.updatedAt ?? undefined,
           stale: list.stale,

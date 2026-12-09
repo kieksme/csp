@@ -1,4 +1,5 @@
 import {
+  intlLocale,
   optString,
   webMcpError,
   webMcpJson,
@@ -23,15 +24,19 @@ export const kumaTools: WebMcpTool[] = [
     annotations: { readOnlyHint: true },
     execute: async (args, ctx: BrowserContext) => {
       const status = await ctx.api<LiveData<Status>>('/status');
-      if (!status.data) return webMcpError('Status derzeit nicht verfügbar.');
-      const filter = optString(args, 'monitor')?.toLocaleLowerCase('de');
+      if (!status.data) return webMcpError(ctx.t('kuma.unavailable'));
+      const filter = optString(args, 'monitor')?.toLocaleLowerCase(
+        intlLocale(ctx.locale),
+      );
       return webMcpJson({
         stale: status.stale,
         updatedAt: status.updatedAt,
         incident: status.data.incident ?? null,
         statusPage: status.data.url,
         monitors: status.data.monitors.filter(
-          (m) => !filter || m.name.toLocaleLowerCase('de').includes(filter),
+          (m) =>
+            !filter ||
+            m.name.toLocaleLowerCase(intlLocale(ctx.locale)).includes(filter),
         ),
       });
     },

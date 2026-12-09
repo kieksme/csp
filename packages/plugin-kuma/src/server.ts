@@ -1,4 +1,5 @@
 import { cspPlugin } from '../package.json';
+import { kumaMessages } from './messages.js';
 import { z } from 'zod';
 import {
   jsonRequest,
@@ -75,6 +76,7 @@ export function normalizeStatus(
 export default {
   id: 'kuma',
   sdkVersion: cspPlugin.sdkVersion,
+  messages: kumaMessages,
   configSchema,
   setup(ctx) {
     const c = configSchema.parse(ctx.env);
@@ -108,7 +110,7 @@ export default {
       return [
         {
           id: 'status',
-          title: 'Systemstatus',
+          title: ctx.t('kuma.knowledge.title'),
           text: JSON.stringify(live.data),
           href: url,
           updatedAt: live.updatedAt ?? undefined,

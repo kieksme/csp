@@ -41,16 +41,3 @@ export interface DatadogShift extends Shift {
 export interface DatadogSchedule extends Schedule {
   shifts: DatadogShift[];
 }
-export const caseLabels: Record<string, string> = {
-  OPEN: 'Offen',
-  IN_PROGRESS: 'In Bearbeitung',
-  CLOSED: 'Geschlossen',
-};
-export const monitorLabels: Record<MonitorState, string> = {
-  ok: 'OK',
-  warning: 'Warnung',
-  alert: 'Alarm',
-  maintenance: 'Wartung',
-  'no-data': 'Keine Daten',
-  unknown: 'Unbekannt',
-};
