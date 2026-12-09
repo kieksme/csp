@@ -167,6 +167,10 @@ Statusauskünfte beziehen sich ausschließlich auf einen zum Problem passenden M
 
 `ServerContext.chat` ist optional und wird vom Chat-Plugin als `ChatEngine` mit `stream(messages, signal)` bereitgestellt. Ereignisse: `responder`, `sources`, `delta`, `done`. Der Core initialisiert `requires` vor dem abhängigen Plugin und lehnt zyklische Abhängigkeiten ab. `PublicConfig.chatSupport` wählt die gespeicherte Support-UI; `ChatResponder` beschreibt weiter nur KI-Absender. Menschliche Absender werden durch Support-Nachrichten getrennt gekennzeichnet. Siehe [Teams-Support](teams-support.md).
 
+### MCP-Server und MCP Apps
+
+`@kieksme/csp-sdk` exportiert `mcpServersSchema` (Zod-Schema der Profilangabe `chat.mcpServers`, von Core und Chat-Plugin gemeinsam genutzt) und für den Build `MCP_SANDBOX_FILE`, `MCP_SANDBOX_CSP`, `MCP_SANDBOX_HEADER_CSP` sowie `mcpSandboxHtml()`. Hosts mit eigenen Antwort-Headern setzen für `/mcp-sandbox.html` den Wert `MCP_SANDBOX_HEADER_CSP` ([Hosting-Anforderungen](chat-mcp-apps.md#anforderungen-an-hosting-und-csp)). Die `ChatEngine` des Support-Plugins bleibt bei den vier Ereignissen; `tool` und `ui` sendet nur die KI-Chat-Route.
+
 ### Chat-Verlauf, Diktieren und Übergabe
 
 KI- und Support-Chat verwenden denselben Tastatur- und Scrollvertrag. Das Eingabefeld bleibt außerhalb des begrenzten Verlaufs; beim Lesen älterer Nachrichten folgt der Verlauf nicht ungefragt neuen Antworten. OpenAI-Spracheingabe ergänzt einen bearbeitbaren Entwurf. Support-Transport und SIGNL4 können über die optionalen serverseitigen `ServerContext.authenticateChat` und `ServerContext.onDuty` die vorhandene Authentifizierung sowie ausschließlich echte, frische Dienstidentitäten bereitstellen. `onDuty` liefert Dienstplan-IDs, keine Plattform-Accounts oder öffentliche Tokens. [Chat-Vertrag und API](chat.md).

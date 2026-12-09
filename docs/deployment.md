@@ -58,6 +58,10 @@ Entra-/Bot-Registrierung, PostgreSQL, Standard-Channel und Runtime-Secrets sind 
 
 Die [Infrastrukturübersicht](infrastructure.md) dokumentiert Hosting, Netzgrenzen, Releasewege und den belegten Live-Stand. Details: [Coolify](infrastructure-coolify.md), [Thinkport und Teams](infrastructure-thinkport.md), [Lieferkette und Wiederherstellung](infrastructure-operations.md).
 
+## MCP Apps im Chat: Sandbox-Seite und CSP
+
+Mit konfigurierten [MCP-Servern](chat-mcp-apps.md) bettet das Portal die Build-Datei `mcp-sandbox.html` per iframe ein. Setzt ein Host oder Gateway eine eigene Content-Security-Policy, braucht er drei Anpassungen: `frame-src 'self'` für die Portal-Seiten; für genau `/mcp-sandbox.html` die Richtlinie `MCP_SANDBOX_HEADER_CSP` aus `@kieksme/csp-sdk` statt der Portal-Richtlinie (andernfalls blockiert `frame-ancestors 'none'` das Einbetten); und Weiterleitung von `POST /api/v1/chat/ui` sowie `POST /api/v1/chat/tool`. Die Portal-Richtlinie selbst (`script-src`, `connect-src`) bleibt unverändert. Mehrere API-Instanzen benötigen dasselbe `CSP_CHAT_MCP_SECRET`.
+
 ## Suchmaschinensteuerung
 
 Alle Builds mit `portalBuild` (CLI, Kundentemplate und sämtliche Produktdemos) setzen im initialen HTML `<meta name="robots" content="noindex, nofollow">`. Der Build erzeugt `robots.txt` mit `User-agent: *` und `Disallow: /` sowie `_headers` mit `X-Robots-Tag: noindex, nofollow` für unterstützende Hosts. Dies ist ein fester Build-Default ohne Konfigurationsoption. Entwicklungs-/Preview-Server und die API setzen denselben Header; die API liefert zusätzlich `/robots.txt` als Text. Ältere Kundenpakete können bis zum Paketupgrade `scripts/search-policy.mjs` im Kundenrepo verwenden; der gemeinsame Workflow führt dieses Skript vor der Artefakterstellung aus, wenn es vorhanden ist.

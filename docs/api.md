@@ -53,14 +53,27 @@ curl --no-buffer http://localhost:3001/api/v1/chat \
 
 `messages` enthält 1–20 Nachrichten mit den Rollen `user` oder `assistant`; die letzte Nachricht muss `user` sein. Jede Nachricht enthält 1–4000 Zeichen, der gesamte Verlauf höchstens 16000. Zusätzliche Felder werden abgelehnt. Fastify begrenzt den Body auf 65536 Bytes.
 
-| SSE-Ereignis | `data`                                    | Bedeutung                                                                           |
-| ------------ | ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `sources`    | Array aus Quellenmetadaten ohne Quelltext | Verwendbarer Kontext mit ID, Titel und gegebenenfalls Link/Zeit/Veraltet-Markierung |
-| `delta`      | `{ "text": "…" }`                         | Antwortstück an bisherigen Text anhängen                                            |
-| `done`       | `{}`                                      | Antwort abgeschlossen                                                               |
-| `error`      | `{ "message": "…" }`                      | Streaming fehlgeschlagen; direkten Kontakt anbieten                                 |
+| SSE-Ereignis | `data`                                                    | Bedeutung                                                                           |
+| ------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `sources`    | Array aus Quellenmetadaten ohne Quelltext                 | Verwendbarer Kontext mit ID, Titel und gegebenenfalls Link/Zeit/Veraltet-Markierung |
+| `delta`      | `{ "text": "…" }`                                         | Antwortstück an bisherigen Text anhängen                                            |
+| `tool`       | `{ "server", "tool", "status" }`                          | Tool-Aufruf des Modells; `status` ist `running`, `done` oder `error` (nur mit MCP)  |
+| `ui`         | `{ "server", "tool", "uri", "token", "input", "result" }` | MCP App zum Tool-Ergebnis; `token` autorisiert die beiden Routen unten              |
+| `done`       | `{}`                                                      | Antwort abgeschlossen                                                               |
+| `error`      | `{ "message": "…" }`                                      | Streaming fehlgeschlagen; direkten Kontakt anbieten                                 |
 
 Ein HTTP-200-Stream kann mit `error` enden; ein Client darf HTTP 200 allein nicht als vollständige Antwort werten. Requests können mit 400 (ungültiger Verlauf), 429 (Limit; `Retry-After: 60`), 503 (Chat/Quellen vor Streaming nicht verfügbar) oder 504 (Zeitlimit vor Streaming) scheitern. Unbekannte Routen beziehungsweise IDs liefern je nach Route 404; Avatar-Providerfehler ohne Cache liefern 502.
+
+### MCP Apps: UI und Tools
+
+Nur mit konfigurierten [MCP-Servern](chat-mcp-apps.md); sonst antworten die Routen mit 404. Beide Routen verlangen das `token` aus dem `ui`-Ereignis (30 Minuten gültig), nehmen JSON per POST an und antworten mit `Cache-Control: no-store`. Zusätzliche Felder werden abgelehnt.
+
+| Route                    | Body                                | Antwort                                                                                                           |
+| ------------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/chat/ui`   | `{ "token" }`                       | `{ "html" }` der `ui://`-Ressource (MIME `text/html;profile=mcp-app`, begrenzt durch `CSP_CHAT_MCP_MAX_UI_BYTES`) |
+| `POST /api/v1/chat/tool` | `{ "token", "name", "arguments"? }` | `{ "content": [{ "type": "text", "text" }], "structuredContent"?, "isError" }`                                    |
+
+Fehler: 403 (Token fehlt, ungültig, abgelaufen oder Body ungültig), 429 (Limit `CSP_CHAT_MCP_APP_RATE_LIMIT`, `Retry-After: 60`), 502 (Tool nicht freigegeben oder MCP-Server nicht erreichbar; ohne Details).
 
 ## Header und Zugriffe
 
