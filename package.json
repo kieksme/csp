@@ -19,8 +19,7 @@
     "release": "pnpm check:versions && pnpm -r --filter \"./packages/**\" build && pnpm -r --filter \"./packages/**\" publish --access public --no-git-checks",
     "lint": "prettier --check .",
     "format": "prettier --write .",
-    "check:versions": "node scripts/check-versions.mjs",
-    "factory:dashboard": "cd factory && python3 -m http.server"
+    "check:versions": "node scripts/check-versions.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
