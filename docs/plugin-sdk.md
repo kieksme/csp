@@ -91,6 +91,10 @@ Server-Konfiguration wird für alle Plugins validiert, bevor Routen registriert 
 
 CLI-Mutationen sind für eigenständige Kundenrepos vorgesehen. Ein `pnpm-workspace.yaml` mit reinen Einstellungen ist erlaubt; ein übergeordnetes Monorepo wird abgelehnt, damit nicht dessen Lockfile verändert wird. Fehlgeschlagene Installationen stellen Paketdatei, Lockfile, pnpm-Konfiguration und Registrierungen wieder her und versuchen, den ursprünglichen Dependency-Baum erneut zu installieren.
 
+## Mehrsprachigkeit
+
+Plugins deklarieren `messages` (Katalog je Locale `de-Sie`, `de-Du`, `en`) und nutzen `ctx.t` / `ctx.locale`. Details und Beispiel: [Mehrsprachigkeit](i18n.md).
+
 ## WebMCP-Tools
 
 Browser-Plugins können optional `tools` für Browser-Agenten bereitstellen (siehe [WebMCP](webmcp.md)). Ein `WebMcpTool` hat `name`, `description`, ein JSON-Schema `inputSchema`, optional `annotations: { readOnlyHint }` und `execute(args, ctx)`. `ctx` ist der `BrowserContext` mit `api`, `config` und `request`.

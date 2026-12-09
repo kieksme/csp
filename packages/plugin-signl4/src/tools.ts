@@ -1,5 +1,6 @@
 import {
   UNTRUSTED_NOTE,
+  intlLocale,
   activeShifts,
   dutyState,
   nextShiftLabel,
@@ -19,8 +20,6 @@ import {
 
 const readOnly = { readOnlyHint: true };
 const noArgs = { type: 'object', properties: {}, additionalProperties: false };
-const UNAVAILABLE =
-  'Daten derzeit nicht verfügbar. Erreichbarkeit nicht bestätigt; bitte die Hotline nutzen.';
 
 async function live<T>(ctx: BrowserContext, path: string) {
   const result = await ctx.api<LiveData<T>>(path);
@@ -37,7 +36,7 @@ export const signl4Tools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (_args, ctx) => {
       const schedule = await live<Schedule>(ctx, '/schedule');
-      if (!schedule?.data) return webMcpError(UNAVAILABLE);
+      if (!schedule?.data) return webMcpError(ctx.t('signl4.tool.unavailable'));
       const now = Date.now();
       const { current, next } = dutyState(schedule.data.shifts, now);
       return webMcpJson({
@@ -55,7 +54,12 @@ export const signl4Tools: WebMcpTool[] = [
               name: next.name,
               start: next.start,
               end: next.end,
-              hint: nextShiftLabel(next.start, now, schedule.data.timezone),
+              hint: nextShiftLabel(
+                next.start,
+                now,
+                schedule.data.timezone,
+                ctx,
+              ),
             }
           : null,
       });
@@ -81,7 +85,7 @@ export const signl4Tools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (args, ctx) => {
       const schedule = await live<Schedule>(ctx, '/schedule');
-      if (!schedule?.data) return webMcpError(UNAVAILABLE);
+      if (!schedule?.data) return webMcpError(ctx.t('signl4.tool.unavailable'));
       const now = Date.now();
       const personId = optString(args, 'personId');
       const until = now + (optInt(args, 'horizonHours', 1, 2160) ?? 168) * 36e5;
@@ -118,20 +122,22 @@ export const signl4Tools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (args, ctx) => {
       const team = await live<Person[]>(ctx, '/team');
-      if (!team?.data) return webMcpError(UNAVAILABLE);
-      const query = optString(args, 'query')?.toLocaleLowerCase('de');
+      if (!team?.data) return webMcpError(ctx.t('signl4.tool.unavailable'));
+      const query = optString(args, 'query')?.toLocaleLowerCase(
+        intlLocale(ctx.locale),
+      );
       const people = team.data
         .filter(
           (p) =>
             !query ||
             [p.name, p.role, p.email].some((value) =>
-              value?.toLocaleLowerCase('de').includes(query),
+              value?.toLocaleLowerCase(intlLocale(ctx.locale)).includes(query),
             ),
         )
         .map(({ id, name, role, email, phones }) => ({
           id,
           name,
-          role: role ?? 'Operations',
+          role: role ?? ctx.t('signl4.team.defaultRole'),
           email,
           phones,
         }));
@@ -151,11 +157,11 @@ export const signl4Tools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (args, ctx) => {
       const id = optString(args, 'id');
-      if (!id) return webMcpError('Parameter "id" fehlt.');
+      if (!id) return webMcpError(ctx.t('signl4.tool.missingId'));
       const team = await live<Person[]>(ctx, '/team');
-      if (!team?.data) return webMcpError(UNAVAILABLE);
+      if (!team?.data) return webMcpError(ctx.t('signl4.tool.unavailable'));
       const person = team.data.find((p) => p.id === id);
-      if (!person) return webMcpError('Person nicht gefunden.');
+      if (!person) return webMcpError(ctx.t('signl4.tool.personNotFound'));
       return webMcpJson({
         id: person.id,
         name: person.name,
@@ -181,7 +187,8 @@ export const signl4Tools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (args, ctx) => {
       const alerts = await ctx.api<LiveData<Alert[]>>('/alerts');
-      if (!alerts.data) return webMcpError('Alerts derzeit nicht verfügbar.');
+      if (!alerts.data)
+        return webMcpError(ctx.t('signl4.tool.alertsUnavailable'));
       const min = optInt(args, 'minSeverity', 0, 1000) ?? 0;
       return webMcpJson({
         stale: alerts.stale,

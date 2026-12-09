@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SDK_VERSION,
+  createPortalTranslator,
+  sdkMessages,
   findModelContext,
   registerWebMcpTools,
   validatePlugins,
@@ -10,6 +12,10 @@ import {
   type WebMcpTool,
 } from '../packages/sdk/src/index.js';
 import { coreTools } from '../packages/core/src/webmcp.js';
+import { signl4Messages } from '../packages/plugin-signl4/src/messages.js';
+import { kumaMessages } from '../packages/plugin-kuma/src/messages.js';
+import { datadogMessages } from '../packages/plugin-datadog/src/messages.js';
+import { chatMessages } from '../packages/plugin-chat/src/messages.js';
 import { publicConfig } from '../packages/core/src/config.js';
 import { signl4Tools } from '../packages/plugin-signl4/src/tools.js';
 import { kumaTools } from '../packages/plugin-kuma/src/tools.js';
@@ -24,8 +30,17 @@ function context(
   routes: Record<string, unknown> = {},
   overrides: Partial<BrowserContext['config']> = {},
 ): BrowserContext {
+  const config = { ...publicConfig({}), ...overrides };
   return {
-    config: { ...publicConfig({}), ...overrides },
+    config,
+    locale: config.locale,
+    t: createPortalTranslator(config, [
+      sdkMessages,
+      signl4Messages,
+      kumaMessages,
+      datadogMessages,
+      chatMessages,
+    ]).t,
     api: async (path: string) => {
       if (!(path in routes)) throw new Error('HTTP 404');
       return routes[path] as never;

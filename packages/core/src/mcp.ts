@@ -25,9 +25,7 @@ export function registerMcp(
     content: [{ type: 'text' as const, text: JSON.stringify(data) }],
   });
   const failure = () => ({
-    content: [
-      { type: 'text' as const, text: 'Daten derzeit nicht verfügbar.' },
-    ],
+    content: [{ type: 'text' as const, text: ctx.t('core.mcp.unavailable') }],
     isError: true,
   });
   ctx.app.route({

@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { ServerContext, ChatEvent } from '@kieksme/csp-sdk';
+import {
+  createTranslator,
+  type ServerContext,
+  type ChatEvent,
+} from '@kieksme/csp-sdk';
+import { supportMessages } from './messages.js';
 import type { Store } from './store.js';
 import {
   action,
@@ -33,7 +38,7 @@ const messageSchema = z
 const idSchema = z.object({ id: z.string().uuid() });
 function validate<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
-  if (!parsed.success) throw new ChatError(400, 'Ungültige Anfrage');
+  if (!parsed.success) throw new ChatError(400, 'support.error.badRequest');
   return parsed.data;
 }
 function view(c: Conversation) {
@@ -56,6 +61,7 @@ export async function setupConversations(
   createBridge: (onTake: (id: string) => void) => Promise<SupportBridge>,
 ) {
   if (!ctx.chat) throw new Error('Support requires the chat engine');
+  const { t } = createTranslator(ctx.locale, [supportMessages]);
   ctx.authenticateChat = authenticate;
   await store.init();
   const retentionDays = z.coerce
@@ -175,10 +181,7 @@ export async function setupConversations(
       (await store.list(owner)).filter((c) => c.status !== 'closed').length >=
       10
     )
-      throw new ChatError(
-        429,
-        'Bitte schließen Sie zuerst ein laufendes Gespräch ab.',
-      );
+      throw new ChatError(429, 'support.error.closeFirst');
     const c = conversation(owner);
     await store.create(c);
     return reply.code(201).send(view(c));
@@ -200,32 +203,26 @@ export async function setupConversations(
       window.count >= Number(ctx.env.CSP_CHAT_RATE_LIMIT ?? 10) ||
       (windows.size >= 10000 && !windows.has(key))
     )
-      throw new ChatError(429, 'Bitte warten Sie eine Minute.');
+      throw new ChatError(429, 'support.error.waitMinute');
     let reserved = false;
     const generation = await store
       .change(id, (c, queue) => {
         owned(c, owner);
         if (c.messages.some((m) => m.id === body.id)) return undefined;
         if (c.status === 'closed')
-          throw new ChatError(
-            409,
-            'Gespräch abgeschlossen. Bitte starten Sie einen neuen Chat.',
-          );
+          throw new ChatError(409, 'support.error.closedStartNew');
         if (c.generation)
-          throw new ChatError(
-            409,
-            'Bitte warten Sie auf die aktuelle Antwort.',
-          );
+          throw new ChatError(409, 'support.error.waitForAnswer');
         if (
           c.messages.length >= 500 ||
           c.messages.reduce((n, m) => n + m.content.length, 0) > 200000
         )
-          throw new ChatError(409, 'Bitte starten Sie ein neues Gespräch.');
+          throw new ChatError(409, 'support.error.startNew');
         if (
           c.status === 'bot' &&
           activeGenerations >= Number(ctx.env.CSP_CHAT_CONCURRENCY ?? 2)
         )
-          throw new ChatError(429, 'Bitte versuchen Sie es gleich erneut.');
+          throw new ChatError(429, 'support.error.retryShortly');
         const message: Message = {
           id: body.id,
           kind: 'user',
@@ -277,10 +274,10 @@ export async function setupConversations(
     if (existing.status === 'bot') {
       await store.change(id, (c, queue) => {
         owned(c, owner);
-        requestSupport(c, [], queue);
+        requestSupport(c, [], queue, t);
       });
     } else if (existing.status === 'closed')
-      throw new ChatError(409, 'Gespräch bereits abgeschlossen');
+      throw new ChatError(409, 'support.error.closed');
     controllers.get(id)?.abort();
     return view(owned(await store.get(id), owner));
   });
@@ -290,7 +287,7 @@ export async function setupConversations(
     validate(z.object({}).strict(), req.body ?? {});
     const result = await store.change(id, (c, queue) => {
       owned(c, owner);
-      resolveConversation(c, { by: 'visitor', name: owner.name }, queue);
+      resolveConversation(c, { by: 'visitor', name: owner.name }, queue, t);
       return view(c);
     });
     controllers.get(id)?.abort();
@@ -306,7 +303,7 @@ export async function setupConversations(
     owned(await store.get(id), owner);
     const key = `${owner.tenantId}:${owner.userId}`;
     if ((connections.get(key) ?? 0) >= 3 || connections.size >= 1000)
-      throw new ChatError(429, 'Zu viele offene Chat-Verbindungen.');
+      throw new ChatError(429, 'support.error.tooManyStreams');
     connections.set(key, (connections.get(key) ?? 0) + 1);
     let after = query.after ?? 0;
     reply.hijack();
@@ -381,11 +378,10 @@ export async function setupConversations(
             c,
             person,
             randomUUID(),
-            body.content ??
-              'Hallo, ich bin Lena vom Support. Wie kann ich Ihnen helfen?',
+            body.content ?? t('support.demoReply'),
             queue,
           );
-        else action(c, body.action, person, queue);
+        else action(c, body.action, person, queue, t);
       });
       if (body.action === 'take' || body.action === 'resolve')
         controllers.get(id)?.abort();

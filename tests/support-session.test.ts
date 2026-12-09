@@ -1,20 +1,25 @@
 import { expect, it, vi } from 'vitest';
 import type { BrowserContext } from '../packages/sdk/src/index.js';
 import { supportSession } from '../packages/plugin-chat/src/support-session.js';
+import { chatMessages } from '../packages/plugin-chat/src/messages.js';
+import { createPortalTranslator } from '../packages/sdk/src/index.js';
 import { publicConfig } from '../packages/core/src/config.js';
 function context(request: typeof fetch): BrowserContext {
-  return {
-    config: {
-      ...publicConfig({}),
-      apiUrl: 'https://portal.example.org',
-      chatSupport: {
-        mode: 'teams',
-        auth: 'session',
-        tenantId: 'tenant',
-        clientId: 'client',
-        scope: 'api://api/Chat.Access',
-      },
+  const config = {
+    ...publicConfig({}),
+    apiUrl: 'https://portal.example.org',
+    chatSupport: {
+      mode: 'teams' as const,
+      auth: 'session' as const,
+      tenantId: 'tenant',
+      clientId: 'client',
+      scope: 'api://api/Chat.Access',
     },
+  };
+  return {
+    config,
+    locale: config.locale,
+    t: createPortalTranslator(config, [chatMessages]).t,
     request,
   } as BrowserContext;
 }

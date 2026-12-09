@@ -80,9 +80,11 @@ it('locks ownership, interrupts pending bot output and keeps other staff message
   current = (await store.get(c.id))!;
   expect(current.messages.filter((m) => m.kind === 'support')).toHaveLength(1);
   expect(() => owned(current, { ...owner, userId: 'foreign' })).toThrow(
-    'nicht gefunden',
+    'support.error.notFound',
   );
-  expect(() => action(current, 'release', other, [])).toThrow('zuständige');
+  expect(() => action(current, 'release', other, [])).toThrow(
+    'support.error.assigneeOnly',
+  );
   await store.change(c.id, (c, q) => action(c, 'release', lena, q));
   expect((await store.get(c.id))?.status).toBe('bot');
   await store.change(c.id, (c, q) => action(c, 'take', lena, q));
@@ -90,7 +92,7 @@ it('locks ownership, interrupts pending bot output and keeps other staff message
   expect((await store.get(c.id))?.status).toBe('closed');
   expect(() =>
     action((current = { ...current, status: 'closed' }), 'take', lena, []),
-  ).toThrow('abgeschlossen');
+  ).toThrow('support.error.closed');
 });
 it('validates Entra signature, tenant, audience, expiry and delegated scope', async () => {
   const tenant = randomUUID(),

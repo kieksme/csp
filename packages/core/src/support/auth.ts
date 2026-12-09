@@ -1,10 +1,13 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import type { Translate } from '@kieksme/csp-sdk';
 import { ChatError, type Identity } from './conversations.js';
+import { defaultSupportT } from './messages.js';
 export function portalAuthenticator(
   tenantId: string,
   audience: string,
   scope: string,
   key?: JWTVerifyGetKey,
+  t: Translate = defaultSupportT,
 ) {
   const issuer = `https://login.microsoftonline.com/${tenantId}/v2.0`;
   const keys =
@@ -36,17 +39,16 @@ export function portalAuthenticator(
         tenantId,
         userId: p.oid,
         name:
-          typeof p.name === 'string' ? p.name.slice(0, 200) : 'Portal-Nutzer',
+          typeof p.name === 'string'
+            ? p.name.slice(0, 200)
+            : t('support.userDefault'),
         email:
           typeof p.preferred_username === 'string'
             ? p.preferred_username.slice(0, 200)
             : undefined,
       };
     } catch {
-      throw new ChatError(
-        401,
-        'Bitte melden Sie sich erneut mit Ihrem Microsoft-Konto an.',
-      );
+      throw new ChatError(401, 'support.error.signInAgain');
     }
   };
 }

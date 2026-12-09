@@ -56,6 +56,8 @@ export const profileSchema = z
       })
       .strict()
       .optional(),
+    /** Instance language and register; fixed per build. Default `de-Sie`. */
+    locale: z.enum(['de-Sie', 'de-Du', 'en']).optional(),
     contact: z
       .object({ phone: z.string().min(1), label: z.string().optional() })
       .strict(),
@@ -154,6 +156,7 @@ export function readProfile(file: string): PortalProfile {
 }
 const overrides: Record<string, string> = {
   CSP_NAME: 'branding.name',
+  CSP_LOCALE: 'locale',
   CSP_TAGLINE: 'branding.tagline',
   CSP_DESCRIPTION: 'branding.description',
   CSP_COLOR: 'theme.tokens.accent',
@@ -185,6 +188,7 @@ export function loadProfile(file: string, env: Env = {}, production = false) {
   };
   const p = profile;
   assign('CSP_NAME', p.branding.name);
+  assign('CSP_LOCALE', p.locale);
   assign('CSP_TAGLINE', p.branding.tagline);
   assign('CSP_DESCRIPTION', p.branding.description);
   assign('CSP_COLOR', p.theme?.tokens?.accent);

@@ -1,6 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { createServer } from '../packages/core/src/server.js';
-import { LiveCache, type ServerContext } from '@kieksme/csp-sdk';
+import {
+  LiveCache,
+  createPortalTranslator,
+  sdkMessages,
+  type ServerContext,
+} from '@kieksme/csp-sdk';
+import { datadogMessages } from '../packages/plugin-datadog/src/messages.js';
 import { publicConfig } from '../packages/core/src/config.js';
 import plugin, {
   configSchema,
@@ -232,7 +238,10 @@ it('registers demo routes and chat sources without any provider traffic', async 
     plugins: [],
   });
   const fetcher = vi.fn();
+  const config = publicConfig({ CSP_DEMO: 'true' });
   const ctx: ServerContext = {
+    locale: config.locale,
+    t: createPortalTranslator(config, [sdkMessages, datadogMessages]).t,
     app: server,
     env: { CSP_DEMO: 'true' },
     config: publicConfig({ CSP_DEMO: 'true' }),
@@ -280,10 +289,13 @@ it('isolates failing providers and preserves last successful data as stale', asy
       return Response.json({ id: 1, name: 'API', overall_state: 'OK' });
     return new Response('private', { status: 403 });
   });
+  const liveConfig = publicConfig({});
   await plugin.setup({
+    locale: liveConfig.locale,
+    t: createPortalTranslator(liveConfig, [sdkMessages, datadogMessages]).t,
     app: server,
     env: liveEnv,
-    config: publicConfig({}),
+    config: liveConfig,
     fetch: fetcher as typeof fetch,
     demo: false,
     cache: new LiveCache(30, () => now),

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { Translate } from '@kieksme/csp-sdk';
 export function sendShortcut(
   event: KeyboardEvent<HTMLTextAreaElement>,
   disabled: boolean,
@@ -14,10 +15,10 @@ export function sendShortcut(
   event.preventDefault();
   if (!disabled) event.currentTarget.form?.requestSubmit();
 }
-export function Shortcut({ id }: { id: string }) {
+export function Shortcut({ id, t }: { id: string; t: Translate }) {
   return (
     <span id={id} className="chat-shortcut">
-      Enter zum Senden, Shift+Enter für neue Zeile
+      {t('chat.shortcut')}
     </span>
   );
 }
@@ -61,13 +62,15 @@ export function useChatScroll(content: unknown, conversation?: string) {
 export function NewMessages({
   visible,
   follow,
+  t,
 }: {
   visible: boolean;
   follow: () => void;
+  t: Translate;
 }) {
   return visible ? (
     <button type="button" className="chat-new-messages" onClick={follow}>
-      Neue Nachrichten ↓
+      {t('chat.newMessages')}
     </button>
   ) : null;
 }
@@ -77,7 +80,9 @@ export function ChatHeading({
   state = 'bot',
   notice,
   headingLevel = 2,
+  t,
 }: {
+  t: Translate;
   status: ReactNode;
   state?: string;
   notice?: string;
@@ -100,7 +105,7 @@ export function ChatHeading({
         </svg>
       </span>
       <div className="chat-heading-copy">
-        <Heading>Service-Chat</Heading>
+        <Heading>{t('chat.heading')}</Heading>
         <p className="chat-status" role="status">
           <span className="chat-status-dot" aria-hidden="true" />
           {status}
@@ -110,14 +115,11 @@ export function ChatHeading({
     </header>
   );
 }
-export function ChatWelcome() {
+export function ChatWelcome({ t }: { t: Translate }) {
   return (
     <div className="chat-welcome">
-      <p className="chat-welcome-title">Was können wir für Sie tun?</p>
-      <p>
-        Beschreiben Sie kurz Ihr Anliegen. Wir helfen Ihnen Schritt für Schritt
-        weiter.
-      </p>
+      <p className="chat-welcome-title">{t('chat.welcome.title')}</p>
+      <p>{t('chat.welcome.text')}</p>
     </div>
   );
 }

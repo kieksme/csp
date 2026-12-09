@@ -1,4 +1,8 @@
-import type { ServerContext, ServerPlugin } from '@kieksme/csp-sdk';
+import {
+  createTranslator,
+  type ServerContext,
+  type ServerPlugin,
+} from '@kieksme/csp-sdk';
 import {
   setupConversations as setupSupport,
   MemoryStore,
@@ -7,6 +11,7 @@ import {
   type Store,
   type Identity,
 } from '@kieksme/csp-core/support';
+import { supportMessages } from '@kieksme/csp-core/support';
 import { cspPlugin } from '../package.json';
 import { configSchema } from './config.js';
 import { createTeamsBridge } from './teams.js';
@@ -24,6 +29,7 @@ export async function setupConversations(
       configSchema.parse(ctx.env),
       ctx.fetch,
       onTake,
+      createTranslator(ctx.locale, [supportMessages]).t,
     ),
   );
 }
@@ -31,6 +37,7 @@ export default {
   id: 'teams',
   sdkVersion: cspPlugin.sdkVersion,
   requires: ['chat'],
+  messages: supportMessages,
   configSchema,
   async setup(ctx) {
     const c = configSchema.parse(ctx.env),
@@ -59,12 +66,14 @@ export default {
       ? async () => ({
           tenantId: 'demo',
           userId: 'demo-user',
-          name: 'Portal-Nutzer Demo',
+          name: ctx.t('support.demoUser'),
         })
       : portalAuthenticator(
           c.CSP_ENTRA_TENANT_ID!,
           c.CSP_ENTRA_API_AUDIENCE!,
           c.CSP_ENTRA_API_SCOPE,
+          undefined,
+          ctx.t,
         );
     try {
       await setupConversations(ctx, store, authenticate, demo);

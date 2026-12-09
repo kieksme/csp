@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cspPlugin } from '../package.json';
 import type { ServerPlugin, Source } from '@kieksme/csp-sdk';
 import { demoData } from './demo.js';
+import { datadogMessages } from './messages.js';
 import {
   loadSchedule,
   normalizeCases,
@@ -102,6 +103,7 @@ export function datadogClient(
 export default {
   id: 'datadog',
   sdkVersion: cspPlugin.sdkVersion,
+  messages: datadogMessages,
   configSchema,
   setup(ctx) {
     const c = configSchema.parse(ctx.env);
@@ -196,7 +198,9 @@ export default {
         })
         .safeParse(request.query);
       if (!query.success)
-        return reply.code(400).send({ error: 'Ungültiger Ticketfilter' });
+        return reply
+          .code(400)
+          .send({ error: ctx.t('datadog.error.invalidFilter') });
       return cases(query.data.page, query.data.status);
     });
     ctx.app.get('/api/v1/datadog/monitors', monitors);
@@ -219,12 +223,27 @@ export default {
       };
     });
     for (const [id, title, load, href] of [
-      ['datadog-cases', 'Datadog Cases', cases, '#datadog-cases'],
-      ['datadog-health', 'Datadog Health', monitors, '#datadog-health'],
-      ['datadog-slos', 'Datadog SLOs · 30 Tage', slos, '#datadog-health'],
+      [
+        'datadog-cases',
+        ctx.t('datadog.knowledge.cases'),
+        cases,
+        '#datadog-cases',
+      ],
+      [
+        'datadog-health',
+        ctx.t('datadog.knowledge.health'),
+        monitors,
+        '#datadog-health',
+      ],
+      [
+        'datadog-slos',
+        ctx.t('datadog.knowledge.slos'),
+        slos,
+        '#datadog-health',
+      ],
       [
         'datadog-schedule',
-        'Datadog Bereitschaft · 7 Tage',
+        ctx.t('datadog.knowledge.schedule'),
         schedule,
         '#datadog-schedule',
       ],
@@ -241,7 +260,8 @@ export default {
         return [
           {
             id,
-            title: title + (ctx.demo ? ' · Demo' : ''),
+            title:
+              title + (ctx.demo ? ctx.t('datadog.knowledge.demoSuffix') : ''),
             kind:
               id === 'datadog-schedule'
                 ? 'schedule'

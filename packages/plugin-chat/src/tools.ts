@@ -5,18 +5,23 @@ import {
   type BrowserContext,
   type ChatResponder,
   type Source,
+  type Translate,
   type WebMcpTool,
 } from '@kieksme/csp-sdk';
 import { sourceHref } from './answer.js';
+import { chatTranslator } from './messages.js';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 /** Same limits as the API (`POST /api/v1/chat`), reported before any request. */
-export function parseMessages(value: unknown): ChatMessage[] | string {
+export function parseMessages(
+  value: unknown,
+  t: Translate = chatTranslator().t,
+): ChatMessage[] | string {
   if (!Array.isArray(value) || value.length < 1 || value.length > 20)
-    return 'messages muss 1 bis 20 Einträge enthalten.';
+    return t('chat.tool.messagesCount');
   let total = 0;
   const messages: ChatMessage[] = [];
   for (const item of value) {
@@ -27,14 +32,12 @@ export function parseMessages(value: unknown): ChatMessage[] | string {
       content.length < 1 ||
       content.length > 4000
     )
-      return 'Jede Nachricht braucht role (user|assistant) und content (1 bis 4000 Zeichen).';
+      return t('chat.tool.messageShape');
     total += content.length;
     messages.push({ role, content });
   }
-  if (messages.at(-1)!.role !== 'user')
-    return 'Die letzte Nachricht muss von user stammen.';
-  if (total > 16000)
-    return 'Der Verlauf darf höchstens 16000 Zeichen enthalten.';
+  if (messages.at(-1)!.role !== 'user') return t('chat.tool.lastUser');
+  if (total > 16000) return t('chat.tool.totalChars');
   return messages;
 }
 
@@ -56,8 +59,8 @@ export async function askChat(
   if (!response.ok || !response.body)
     throw new Error(
       response.status === 429
-        ? 'Zu viele Anfragen. Bitte eine Minute warten.'
-        : 'Chat derzeit nicht erreichbar.',
+        ? ctx.t('chat.tool.tooMany')
+        : ctx.t('chat.error.unreachable'),
     );
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -90,10 +93,7 @@ export async function askChat(
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
-  if (!complete)
-    throw new Error(
-      'Die Verbindung wurde unterbrochen. Antwort unvollständig.',
-    );
+  if (!complete) throw new Error(ctx.t('chat.tool.interrupted'));
   return { answer, responder, sources };
 }
 
@@ -127,10 +127,8 @@ export const chatTools: WebMcpTool[] = [
     execute: async (args, ctx) => {
       // Support mode (Teams plugin) locks the public chat route with 409.
       if (ctx.config.chatSupport)
-        return webMcpError(
-          'Der Chat läuft im Supportmodus mit Anmeldung und ist per Tool nicht verfügbar. Bitte die Hotline nutzen.',
-        );
-      const messages = parseMessages(args.messages);
+        return webMcpError(ctx.t('chat.tool.supportMode'));
+      const messages = parseMessages(args.messages, ctx.t);
       if (typeof messages === 'string') return webMcpError(messages);
       try {
         const { answer, responder, sources } = await askChat(
@@ -141,7 +139,9 @@ export const chatTools: WebMcpTool[] = [
         return webMcpJson({
           notice: UNTRUSTED_NOTE,
           responder:
-            responder?.role === 'on-duty' ? responder.name : 'Service-Team',
+            responder?.role === 'on-duty'
+              ? responder.name
+              : ctx.t('chat.tool.responderTeam'),
           answer,
           sources: sources.map((s) => ({
             id: s.id,
@@ -152,7 +152,9 @@ export const chatTools: WebMcpTool[] = [
         });
       } catch (error) {
         return webMcpError(
-          error instanceof Error ? error.message : 'Chat nicht verfügbar.',
+          error instanceof Error
+            ? error.message
+            : ctx.t('chat.tool.unavailable'),
         );
       }
     },

@@ -1,5 +1,6 @@
 import {
   UNTRUSTED_NOTE,
+  intlLocale,
   activeShifts,
   dutyState,
   nextShiftLabel,
@@ -21,8 +22,6 @@ import type {
 
 const readOnly = { readOnlyHint: true };
 const noArgs = { type: 'object', properties: {}, additionalProperties: false };
-const UNAVAILABLE =
-  'Daten derzeit nicht verfügbar. Erreichbarkeit nicht bestätigt; bitte die Hotline nutzen.';
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'CLOSED'];
 
 /** Fresh data only: stale schedules must never confirm availability. */
@@ -40,7 +39,8 @@ export const datadogTools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (_args, ctx) => {
       const schedule = await fresh<DatadogSchedule>(ctx, '/datadog/schedule');
-      if (!schedule?.data) return webMcpError(UNAVAILABLE);
+      if (!schedule?.data)
+        return webMcpError(ctx.t('datadog.tool.unavailable'));
       const now = Date.now();
       const { current, next } = dutyState(schedule.data.shifts, now);
       const shifts = schedule.data.shifts;
@@ -63,7 +63,12 @@ export const datadogTools: WebMcpTool[] = [
               schedule: scheduleOf(next.userId, next.start),
               start: next.start,
               end: next.end,
-              hint: nextShiftLabel(next.start, now, schedule.data.timezone),
+              hint: nextShiftLabel(
+                next.start,
+                now,
+                schedule.data.timezone,
+                ctx,
+              ),
             }
           : null,
       });
@@ -93,7 +98,8 @@ export const datadogTools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (args, ctx) => {
       const schedule = await fresh<DatadogSchedule>(ctx, '/datadog/schedule');
-      if (!schedule?.data) return webMcpError(UNAVAILABLE);
+      if (!schedule?.data)
+        return webMcpError(ctx.t('datadog.tool.unavailable'));
       const now = Date.now();
       const personId = optString(args, 'personId');
       const scheduleId = optString(args, 'scheduleId');
@@ -144,15 +150,21 @@ export const datadogTools: WebMcpTool[] = [
     execute: async (args, ctx) => {
       const monitors =
         await ctx.api<LiveData<DatadogMonitor[]>>('/datadog/monitors');
-      if (!monitors.data) return webMcpError('Status derzeit nicht verfügbar.');
-      const query = optString(args, 'query')?.toLocaleLowerCase('de');
+      if (!monitors.data)
+        return webMcpError(ctx.t('datadog.tool.statusUnavailable'));
+      const query = optString(args, 'query')?.toLocaleLowerCase(
+        intlLocale(ctx.locale),
+      );
       const status = optString(args, 'status');
       return webMcpJson({
         stale: monitors.stale,
         updatedAt: monitors.updatedAt,
         monitors: monitors.data.filter(
           (m) =>
-            (!query || m.name.toLocaleLowerCase('de').includes(query)) &&
+            (!query ||
+              m.name
+                .toLocaleLowerCase(intlLocale(ctx.locale))
+                .includes(query)) &&
             (!status || m.status === status),
         ),
       });
@@ -166,7 +178,7 @@ export const datadogTools: WebMcpTool[] = [
     annotations: readOnly,
     execute: async (_args, ctx) => {
       const slos = await ctx.api<LiveData<DatadogSlo[]>>('/datadog/slos');
-      if (!slos.data) return webMcpError('SLOs derzeit nicht verfügbar.');
+      if (!slos.data) return webMcpError(ctx.t('datadog.tool.slosUnavailable'));
       return webMcpJson({
         stale: slos.stale,
         updatedAt: slos.updatedAt,
@@ -195,14 +207,15 @@ export const datadogTools: WebMcpTool[] = [
     execute: async (args, ctx) => {
       const status = optString(args, 'status');
       if (status && !STATUSES.includes(status))
-        return webMcpError('Ungültiger Status.');
+        return webMcpError(ctx.t('datadog.tool.invalidStatus'));
       const page = optInt(args, 'page', 0, 1000) ?? 0;
       const query = new URLSearchParams({ page: String(page) });
       if (status) query.set('status', status);
       const cases = await ctx.api<LiveData<CasePage>>(
         '/datadog/cases?' + query,
       );
-      if (!cases.data) return webMcpError('Cases derzeit nicht verfügbar.');
+      if (!cases.data)
+        return webMcpError(ctx.t('datadog.tool.casesUnavailable'));
       return webMcpJson({
         stale: cases.stale,
         updatedAt: cases.updatedAt,

@@ -1,16 +1,11 @@
 import { emitAnalytics } from '@kieksme/csp-sdk/browser';
 import { cspPlugin } from '../package.json';
 import { kumaTools } from './tools.js';
+import { kumaMessages } from './messages.js';
 import { useLive, DataState } from '@kieksme/csp-sdk/browser';
 import type { BrowserContext, BrowserPlugin, Status } from '@kieksme/csp-sdk';
 function StatusView(ctx: BrowserContext) {
   const live = useLive<Status>(ctx, '/status');
-  const labels = {
-    up: 'Verfügbar',
-    down: 'Störung',
-    maintenance: 'Wartung',
-    unknown: 'Unbekannt',
-  };
   return (
     <>
       {live.data?.incident && (
@@ -33,17 +28,20 @@ function StatusView(ctx: BrowserContext) {
             <div className="monitor-name text-[0.875rem] font-bold">
               {m.name}
               <small>
-                {live.stale ? 'Letzter bekannter Zustand: ' : ''}
-                {labels[m.status]}
+                {live.stale ? ctx.t('kuma.lastKnown') : ''}
+                {ctx.t('kuma.status.' + m.status)}
                 {m.uptime !== undefined
-                  ? ' · ' + (m.uptime * 100).toFixed(2) + ' % / 24 h'
+                  ? ' · ' +
+                    ctx.t('kuma.uptime', {
+                      percent: (m.uptime * 100).toFixed(2),
+                    })
                   : ''}
               </small>
             </div>
           </div>
         ))}
       </div>
-      <DataState {...live} />
+      <DataState ctx={ctx} {...live} />
       {live.data?.url && (
         <a
           className="status-link text-[0.75rem] inline-block mt-4"
@@ -52,7 +50,7 @@ function StatusView(ctx: BrowserContext) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Statusseite öffnen ↗
+          {ctx.t('kuma.openStatusPage')}
         </a>
       )}
     </>
@@ -62,11 +60,12 @@ export default {
   id: 'kuma',
   sdkVersion: cspPlugin.sdkVersion,
   tools: kumaTools,
+  messages: kumaMessages,
   sections: [
     {
       id: 'status',
-      label: 'Status',
-      title: 'Alles im Blick.',
+      label: 'kuma.section.label',
+      title: 'kuma.section.title',
       order: 10,
       component: StatusView,
     },

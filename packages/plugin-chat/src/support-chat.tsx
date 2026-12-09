@@ -101,7 +101,7 @@ export function SupportChat(ctx: BrowserContext) {
             },
           );
           if (!response.ok) {
-            let message = 'Verbindung derzeit nicht verfügbar.';
+            let message = ctx.t('chat.error.connection');
             try {
               message = (await response.json()).error ?? message;
             } catch {}
@@ -125,9 +125,7 @@ export function SupportChat(ctx: BrowserContext) {
         setReady(true);
       } catch (e) {
         if (alive)
-          setError(
-            e instanceof Error ? e.message : 'Anmeldung nicht verfügbar.',
-          );
+          setError(e instanceof Error ? e.message : ctx.t('chat.error.login'));
       }
     }
     void init();
@@ -181,12 +179,14 @@ export function SupportChat(ctx: BrowserContext) {
           }
         }
         if (alive) {
-          setError('Verbindung wird wiederhergestellt …');
+          setError(ctx.t('chat.error.reconnecting'));
           retry = setTimeout(() => void connect(), 1000);
         }
       } catch (e) {
         if (alive) {
-          setError(e instanceof Error ? e.message : 'Verbindung unterbrochen.');
+          setError(
+            e instanceof Error ? e.message : ctx.t('chat.error.connectionLost'),
+          );
           retry = setTimeout(() => void connect(), 3000);
         }
       }
@@ -232,7 +232,7 @@ export function SupportChat(ctx: BrowserContext) {
       ).json();
       applySnapshot(refreshed);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nachricht nicht gesendet.');
+      setError(e instanceof Error ? e.message : ctx.t('chat.error.notSent'));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -266,7 +266,7 @@ export function SupportChat(ctx: BrowserContext) {
       setError(
         error instanceof Error
           ? error.message
-          : 'Support konnte nicht angefragt werden.',
+          : ctx.t('chat.error.supportRequest'),
       );
     } finally {
       sending.current = false;
@@ -288,11 +288,7 @@ export function SupportChat(ctx: BrowserContext) {
       pending.current = null;
       setInput('');
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'Problem konnte nicht als gelöst markiert werden.',
-      );
+      setError(e instanceof Error ? e.message : ctx.t('chat.error.resolve'));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -308,43 +304,53 @@ export function SupportChat(ctx: BrowserContext) {
       setCurrent(await (await requestRef.current!(`/${current.id}`)).json());
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.');
+      setError(e instanceof Error ? e.message : ctx.t('chat.error.action'));
     }
   }
   return (
     <div className="chat-panel support-chat text-ink bg-card border border-line p-6 rounded-card compact:p-4">
       <ChatHeading
+        t={ctx.t}
         headingLevel={ctx.surface === 'hero' ? 2 : 3}
         state={current?.status ?? 'bot'}
         notice={
           demo
-            ? 'Synthetische Demo · keine Weiterleitung an den Support.'
-            : `Nachrichten werden mit dem Support in ${ctx.config.chatSupport?.mode === 'slack' ? 'Slack' : ctx.config.chatSupport?.mode === 'telegram' ? 'Telegram' : 'Microsoft Teams'} geteilt.`
+            ? ctx.t('chat.notice.demo')
+            : ctx.t('chat.notice.shared', {
+                channel:
+                  ctx.config.chatSupport?.mode === 'slack'
+                    ? 'Slack'
+                    : ctx.config.chatSupport?.mode === 'telegram'
+                      ? 'Telegram'
+                      : 'Microsoft Teams',
+              })
         }
         status={
           <>
             {current?.status === 'support'
-              ? `${current.support?.name} · Support`
+              ? ctx.t('chat.status.support', {
+                  name: current.support?.name ?? '',
+                })
               : current?.status === 'waiting'
                 ? current.supportRequest?.notification === 'sent'
-                  ? 'Support-Team informiert · KI pausiert'
+                  ? ctx.t('chat.status.waiting.sent')
                   : current.supportRequest?.notification === 'failed'
-                    ? 'Zustellung verzögert · erneuter Versuch läuft · KI pausiert'
-                    : 'Persönlicher Support angefragt · KI pausiert'
+                    ? ctx.t('chat.status.waiting.failed')
+                    : ctx.t('chat.status.waiting.pending')
                 : current?.status === 'closed'
                   ? current.resolution
-                    ? 'Problem gelöst'
-                    : 'Gespräch abgeschlossen'
-                  : 'Digitaler Assistent'}
+                    ? ctx.t('chat.status.resolved')
+                    : ctx.t('chat.status.closed')
+                  : ctx.t('chat.status.bot')}
             {auth && ready && !demo
               ? anonymous
-                ? ` · ${auth.name}`
-                : ` · Angemeldet als ${auth.name}`
+                ? ctx.t('chat.status.anonymous', { name: auth.name })
+                : ctx.t('chat.status.signedIn', { name: auth.name })
               : ''}
           </>
         }
       />
-      {!current?.messages.length && <ChatWelcome />}
+      {!current?.messages.length && <ChatWelcome t={ctx.t} />}
       <div
         ref={scroll.history}
         onScroll={scroll.onScroll}
@@ -352,7 +358,7 @@ export function SupportChat(ctx: BrowserContext) {
         role="log"
         className="chat-history grid gap-3 max-h-[min(400px,45dvh)] overflow-auto overscroll-contain mb-4"
         aria-live="polite"
-        aria-label="Gesprächsverlauf"
+        aria-label={ctx.t('chat.history.label')}
       >
         {current?.messages.map((m) => (
           <div
@@ -361,17 +367,19 @@ export function SupportChat(ctx: BrowserContext) {
           >
             <span className="chat-author">
               {m.kind === 'user'
-                ? 'Sie'
+                ? ctx.t('chat.author.you')
                 : m.kind === 'support'
-                  ? `${m.name} · Support`
+                  ? ctx.t('chat.author.support', { name: m.name ?? '' })
                   : m.kind === 'bot'
                     ? m.responder?.role === 'on-duty' && m.responder.name
-                      ? `Digitaler Assistent von ${m.responder.name}`
-                      : 'Digitaler Assistent des Service-Teams'
-                    : 'Gespräch'}
+                      ? ctx.t('chat.author.botOnDuty', {
+                          name: m.responder.name,
+                        })
+                      : ctx.t('chat.author.botTeam')
+                    : ctx.t('chat.author.conversation')}
             </span>
             {m.kind === 'bot'
-              ? answerParts(m.content, m.sources ?? [], !m.complete).map(
+              ? answerParts(m.content, m.sources ?? [], !m.complete, ctx.t).map(
                   (part, i) =>
                     part.href ? (
                       <a
@@ -388,11 +396,13 @@ export function SupportChat(ctx: BrowserContext) {
                     ),
                 )
               : m.content}
-            {!m.complete && !m.content && <span>Antwort wird erstellt …</span>}
+            {!m.complete && !m.content && (
+              <span>{ctx.t('chat.msg.creating')}</span>
+            )}
           </div>
         ))}
       </div>
-      <NewMessages visible={scroll.unread} follow={scroll.follow} />
+      <NewMessages visible={scroll.unread} follow={scroll.follow} t={ctx.t} />
       {!ready && (
         <button
           type="button"
@@ -404,17 +414,17 @@ export function SupportChat(ctx: BrowserContext) {
               .catch(() =>
                 setError(
                   anonymous
-                    ? 'Chat konnte nicht neu verbunden werden.'
-                    : 'Microsoft-Anmeldung konnte nicht gestartet werden.',
+                    ? ctx.t('chat.error.reconnect')
+                    : ctx.t('chat.error.msLogin'),
                 ),
               )
           }
         >
           {anonymous
-            ? 'Chat neu verbinden'
+            ? ctx.t('chat.action.reconnect')
             : ctx.config.chatSupport?.auth === 'session'
-              ? 'Portal-Anmeldung erneuern'
-              : 'Mit Microsoft anmelden'}
+              ? ctx.t('chat.action.renewPortal')
+              : ctx.t('chat.action.msLogin')}
         </button>
       )}
       {ready && (
@@ -434,7 +444,7 @@ export function SupportChat(ctx: BrowserContext) {
                   className="chat-form flex gap-2.5 items-end"
                 >
                   <label htmlFor="support-chat-input" className="sr-only">
-                    Ihre Nachricht
+                    {ctx.t('chat.field.message')}
                   </label>
                   <div className="chat-compose-field">
                     <textarea
@@ -450,9 +460,9 @@ export function SupportChat(ctx: BrowserContext) {
                       }
                       aria-keyshortcuts="Enter"
                       aria-describedby="support-chat-shortcut"
-                      placeholder="Wie können wir Ihnen helfen?"
+                      placeholder={ctx.t('chat.placeholder.support')}
                     />
-                    <Shortcut id="support-chat-shortcut" />
+                    <Shortcut id="support-chat-shortcut" t={ctx.t} />
                   </div>
                   <div className="chat-compose-toolbar">
                     <div className="chat-compose-actions">
@@ -462,7 +472,7 @@ export function SupportChat(ctx: BrowserContext) {
                         className="chat-send"
                         disabled={blocked || !input.trim()}
                       >
-                        Senden
+                        {ctx.t('chat.send')}
                       </button>
                     </div>
                   </div>
@@ -484,7 +494,7 @@ export function SupportChat(ctx: BrowserContext) {
           <span aria-hidden="true" className="chat-action-icon">
             ↗
           </span>
-          Ich möchte mit einer echten Person sprechen
+          {ctx.t('chat.action.human')}
         </button>
       )}
       {ready &&
@@ -497,7 +507,7 @@ export function SupportChat(ctx: BrowserContext) {
             disabled={busy}
             onClick={() => void resolve()}
           >
-            Problem gelöst
+            {ctx.t('chat.action.resolved')}
           </button>
         )}
       {ready && current?.status === 'closed' && (
@@ -508,13 +518,13 @@ export function SupportChat(ctx: BrowserContext) {
             void newConversation().catch((e) => setError(e.message))
           }
         >
-          Neuen Chat starten
+          {ctx.t('chat.action.newChat')}
         </button>
       )}
       {demo && current && (
         <div
           className="flex flex-wrap gap-3 mt-3 text-[0.75rem]"
-          aria-label="Support-Demo-Steuerung"
+          aria-label={ctx.t('chat.demo.controls')}
         >
           {current.status === 'bot' || current.status === 'waiting' ? (
             <button
@@ -522,7 +532,7 @@ export function SupportChat(ctx: BrowserContext) {
               className="underline"
               onClick={() => void simulate('take')}
             >
-              Lena übernimmt
+              {ctx.t('chat.demo.take')}
             </button>
           ) : current.status === 'support' ? (
             <>
@@ -531,21 +541,21 @@ export function SupportChat(ctx: BrowserContext) {
                 className="underline"
                 onClick={() => void simulate('reply')}
               >
-                Lena antwortet
+                {ctx.t('chat.demo.reply')}
               </button>
               <button
                 type="button"
                 className="underline"
                 onClick={() => void simulate('release')}
               >
-                Bot freigeben
+                {ctx.t('chat.demo.release')}
               </button>
               <button
                 type="button"
                 className="underline"
                 onClick={() => void simulate('close')}
               >
-                Abschließen
+                {ctx.t('chat.demo.close')}
               </button>
             </>
           ) : null}
@@ -561,17 +571,17 @@ export function SupportChat(ctx: BrowserContext) {
               .catch(() =>
                 setError(
                   anonymous
-                    ? 'Chat konnte nicht neu verbunden werden.'
-                    : 'Microsoft-Anmeldung konnte nicht gestartet werden.',
+                    ? ctx.t('chat.error.reconnect')
+                    : ctx.t('chat.error.msLogin'),
                 ),
               )
           }
         >
           {anonymous
-            ? 'Chat neu verbinden'
+            ? ctx.t('chat.action.reconnect')
             : ctx.config.chatSupport?.auth === 'session'
-              ? 'Portal-Anmeldung erneuern'
-              : 'Microsoft-Anmeldung erneuern'}
+              ? ctx.t('chat.action.renewPortal')
+              : ctx.t('chat.action.msRenew')}
         </button>
       )}
       {error && (

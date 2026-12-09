@@ -42,7 +42,11 @@
       "types": "./dist/tracing-node.d.ts",
       "import": "./dist/tracing-node.js"
     },
-    "./tracing-register": "./tracing-register.mjs"
+    "./tracing-register": "./tracing-register.mjs",
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "import": "./dist/messages.js"
+    }
   },
   "publishConfig": {
     "access": "public",

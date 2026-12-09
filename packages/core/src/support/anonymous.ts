@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
-import type { ServerContext } from '@kieksme/csp-sdk';
+import { createTranslator, type ServerContext } from '@kieksme/csp-sdk';
+import { supportMessages } from './messages.js';
 import { ChatError, type Identity } from './conversations.js';
 
 const issuer = 'csp:anonymous-support';
@@ -13,6 +14,7 @@ export function setupAnonymousSessions(ctx: ServerContext, secret: string) {
       'Anonymous support requires a random 32-byte session secret',
     );
   const key = Buffer.from(secret, 'hex');
+  const { t } = createTranslator(ctx.locale, [supportMessages]);
   const issued = new Map<string, { count: number; until: number }>();
   const requests = new Map<string, { count: number; until: number }>();
   function limit(
@@ -25,7 +27,7 @@ export function setupAnonymousSessions(ctx: ServerContext, secret: string) {
     for (const [id, w] of windows) if (w.until <= now) windows.delete(id);
     const w = windows.get(ip) ?? { count: 0, until: now + duration };
     if (w.count >= max || (windows.size >= 10000 && !windows.has(ip)))
-      throw new ChatError(429, 'Bitte versuchen Sie es später erneut.');
+      throw new ChatError(429, 'support.error.tryLater');
     w.count++;
     windows.set(ip, w);
   }
@@ -51,7 +53,7 @@ export function setupAnonymousSessions(ctx: ServerContext, secret: string) {
     return reply.header('Cache-Control', 'no-store, private').send({
       token,
       expiresAt: expires * 1000,
-      name: `Besucher ${id.slice(0, 8)}`,
+      name: t('support.visitor', { id: id.slice(0, 8) }),
     });
   });
   return async (authorization?: string): Promise<Identity> => {
@@ -72,13 +74,10 @@ export function setupAnonymousSessions(ctx: ServerContext, secret: string) {
       return {
         tenantId: 'anonymous',
         userId: payload.sub,
-        name: `Besucher ${payload.sub.slice(0, 8)}`,
+        name: t('support.visitor', { id: payload.sub.slice(0, 8) }),
       };
     } catch {
-      throw new ChatError(
-        401,
-        'Chat-Sitzung abgelaufen. Bitte verbinden Sie den Chat neu.',
-      );
+      throw new ChatError(401, 'support.error.sessionExpired');
     }
   };
 }
