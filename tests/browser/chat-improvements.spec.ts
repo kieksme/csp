@@ -14,29 +14,22 @@ async function freshSupport(page: Page) {
   if (await start.isVisible()) await start.click();
   await expect(page.locator('#support-chat-input')).toBeEnabled();
 }
-for (const platform of ['Win32', 'MacIntel']) {
-  test(`shows ${platform} shortcut and submits without losing line breaks`, async ({
-    page,
-  }) => {
-    await page.addInitScript(
-      (platform) =>
-        Object.defineProperty(navigator, 'platform', { get: () => platform }),
-      platform,
-    );
-    await freshSupport(page);
-    await expect(page.locator('#support-chat-shortcut')).toHaveText(
-      platform === 'MacIntel' ? '⌘ Enter zum Senden' : 'Strg Enter zum Senden',
-    );
-    const input = page.locator('#support-chat-input');
-    await input.fill('Erste Zeile');
-    await input.press('Enter');
-    await input.press('Z');
-    await expect(input).toHaveValue('Erste Zeile\nZ');
-    await input.press(platform === 'MacIntel' ? 'Meta+Enter' : 'Control+Enter');
-    await expect(page.locator('.chat-history')).toContainText('Erste Zeile\nZ');
-    await expect(input).toHaveValue('');
-  });
-}
+test('shows the Enter shortcut, breaks lines with Shift+Enter and submits with Enter', async ({
+  page,
+}) => {
+  await freshSupport(page);
+  await expect(page.locator('#support-chat-shortcut')).toHaveText(
+    'Enter zum Senden, Shift+Enter für neue Zeile',
+  );
+  const input = page.locator('#support-chat-input');
+  await input.fill('Erste Zeile');
+  await input.press('Shift+Enter');
+  await input.press('Z');
+  await expect(input).toHaveValue('Erste Zeile\nZ');
+  await input.press('Enter');
+  await expect(page.locator('.chat-history')).toContainText('Erste Zeile\nZ');
+  await expect(input).toHaveValue('');
+});
 test('requests a human before the first message, pauses the bot and preserves waiting after reload', async ({
   page,
 }) => {
@@ -53,7 +46,7 @@ test('requests a human before the first message, pauses the bot and preserves wa
   await page
     .locator('#support-chat-input')
     .fill('Weitere Details für den Support');
-  await page.locator('#support-chat-input').press('Control+Enter');
+  await page.locator('#support-chat-input').press('Enter');
   await expect(page.locator('.chat-history')).toContainText(
     'Weitere Details für den Support',
   );
