@@ -253,6 +253,45 @@ export interface AdminModule {
   /** Receives an encapsulated instance prefixed with `/admin/api/v1/<id>`. */
   routes: (scope: FastifyInstance) => void | Promise<void>;
 }
+/** One forward-only SQL migration of an admin module. */
+export interface AdminMigration {
+  /** Positive integer, strictly ascending within a module. */
+  version: number;
+  name: string;
+  sql: string;
+}
+/** Query access shared by the pool and a transaction client. Structural, so the SDK needs no `pg`. */
+export interface AdminDbClient {
+  query<R = Record<string, unknown>>(
+    text: string,
+    params?: unknown[],
+  ): Promise<{ rows: R[]; rowCount: number | null }>;
+}
+/** PostgreSQL access of the admin plugin; only present with `CSP_ADMIN_DATABASE_URL`. */
+export interface AdminDatabase extends AdminDbClient {
+  /** Runs `fn` in one transaction: commit on success, rollback on error. */
+  transaction<T>(fn: (client: AdminDbClient) => Promise<T>): Promise<T>;
+  /** Applies pending migrations of `module` immediately; call it once per module during `setup`. */
+  migrate(module: string, migrations: AdminMigration[]): Promise<void>;
+  /** Never throws and never carries an error text. */
+  health(): Promise<{ ok: boolean }>;
+}
+/** Thrown by `AdminContext.requireDb`; the admin plugin answers it with HTTP 503. */
+export class StorageNotConfiguredError extends Error {
+  readonly code = 'storage_not_configured';
+  constructor(readonly module: string) {
+    super(`Admin module ${module} needs CSP_ADMIN_DATABASE_URL`);
+    this.name = 'StorageNotConfiguredError';
+  }
+}
+/** Checks `code` instead of `instanceof`, because packages can bundle their own SDK copy. */
+export function isStorageNotConfigured(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: unknown }).code === 'storage_not_configured'
+  );
+}
 /** Contract of the admin plugin, available as `ServerContext.admin`. */
 export interface AdminContext {
   /** Only possible during plugin `setup`. Throws on an invalid or duplicate id. */
@@ -262,6 +301,12 @@ export interface AdminContext {
   identity(request: FastifyRequest): AdminIdentity;
   /** Publishes an admin event. A no-op until a realtime transport replaces it. */
   publish: (topic: string, payload: unknown) => void | Promise<void>;
+  /** `undefined` without `CSP_ADMIN_DATABASE_URL` and in demo mode. */
+  db?: AdminDatabase;
+  /** `true` in demo mode (`CSP_DEMO=true`); the database stays off then. */
+  demo: boolean;
+  /** Returns `db` or throws `StorageNotConfiguredError` for `module`. */
+  requireDb(module: string): AdminDatabase;
 }
 export interface ServerContext {
   locale: Locale;
