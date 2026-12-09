@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.0](https://github.com/kieksme/csp/compare/v0.21.0...v1.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* relicense from MIT to GPL-3.0-only ([#99](https://github.com/kieksme/csp/issues/99))
+
+### Reverts
+
+* **release:** npmjs-Releases per Trusted Publishing (OIDC) zurücknehmen ([#97](https://github.com/kieksme/csp/issues/97)) ([8ed1c82](https://github.com/kieksme/csp/commit/8ed1c82d656ebd2d8e7919ba7c6af5c996a348da))
+
+
+### Miscellaneous Chores
+
+* relicense from MIT to GPL-3.0-only ([#99](https://github.com/kieksme/csp/issues/99)) ([26dcb7b](https://github.com/kieksme/csp/commit/26dcb7b426207a5455b64f3f99bc7f03f6594729))
+
 ## [0.21.0](https://github.com/kieksme/csp/compare/v0.20.0...v0.21.0) (2026-12-09)
 
 
