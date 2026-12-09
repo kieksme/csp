@@ -102,7 +102,19 @@ jobs:
           NODE
       - name: Publish to npmjs
         if: matrix.target == 'npmjs'
-        run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
+        run: |
+          set -o pipefail
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if pnpm -r --filter "./packages/**" publish --access public --no-git-checks 2>&1 | tee "$log"; then
+            exit 0
+          else
+            status=$?
+            if grep -q 'ERR_PNPM_OTP_NON_INTERACTIVE' "$log"; then
+              echo '::error::npm requires non-interactive publishing credentials. Configure NPM_AUTH_TOKEN with bypass 2FA and package write access, or configure npm trusted publishing for every package. See Contribute.md.'
+            fi
+            exit "$status"
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
       - name: Publish to GitHub Packages

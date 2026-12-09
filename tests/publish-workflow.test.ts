@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdtemp,
   mkdir,
@@ -44,6 +44,41 @@ it('publishes independently with credentials for each registry', () => {
   );
   expect(credentialCheck.if).toBe(npm.if);
 });
+
+it.each([
+  ['success', 0, 'published', false],
+  ['OTP failure', 7, 'ERR_PNPM_OTP_NON_INTERACTIVE', true],
+  ['other failure', 3, 'registry unavailable', false],
+])(
+  'preserves the npm publish result and diagnoses %s',
+  async (_name, status, message, diagnostic) => {
+    const temp = await mkdtemp(join(tmpdir(), 'csp-publish-test-'));
+    try {
+      await writeFile(
+        join(temp, 'pnpm'),
+        `#!/bin/sh\nprintf '%s\\n' "$PUBLISH_MESSAGE"\nexit "$PUBLISH_STATUS"\n`,
+        { mode: 0o755 },
+      );
+      const npm = publish.steps.find(
+        (step: { name?: string }) => step.name === 'Publish to npmjs',
+      );
+      const result = spawnSync('bash', ['-e', '-c', npm.run], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${temp}:${process.env.PATH}`,
+          PUBLISH_MESSAGE: message,
+          PUBLISH_STATUS: String(status),
+        },
+      });
+      expect(result.status).toBe(status);
+      expect(result.stdout).toContain(message);
+      expect(result.stdout.includes('::error::npm requires')).toBe(diagnostic);
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  },
+);
 
 it.each(['https://registry.npmjs.org', 'https://npm.pkg.github.com'])(
   'packs the selected registry %s without changing names or versions',
