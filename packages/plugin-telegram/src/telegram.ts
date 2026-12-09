@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { Translate } from '@kieksme/csp-sdk';
+import { defaultSupportT } from '@kieksme/csp-core/support';
 import {
   action,
   supportReply,
@@ -136,19 +138,19 @@ function chunks(text: string, limit: number) {
   if (part) result.push(part);
   return result;
 }
-export function card(c: Conversation) {
+export function card(c: Conversation, t: Translate = defaultSupportT) {
   const status =
     c.status === 'bot' || c.status === 'waiting'
       ? c.status === 'waiting'
-        ? 'Persönlicher Support angefragt · KI pausiert'
-        : 'Digitaler Assistent'
+        ? t('support.status.waiting')
+        : t('support.status.bot')
       : c.status === 'closed'
         ? c.resolution
-          ? 'Problem gelöst'
-          : 'Abgeschlossen'
-        : `Support: ${c.support?.name}`;
+          ? t('support.status.resolved')
+          : t('support.status.closed')
+        : t('support.status.support', { name: c.support?.name ?? '' });
   return {
-    text: `Portal-Support\nPortal-Nutzer: ${c.owner.name}\nGespräch: ${c.id}\nStatus: ${status}`,
+    text: `${t('support.card.title')}\n${t('support.card.user', { name: c.owner.name })}\n${t('support.card.conversation', { id: c.id })}\n${t('support.card.status', { status })}`,
     reply_markup: {
       inline_keyboard:
         c.status === 'closed'
@@ -156,13 +158,13 @@ export function card(c: Conversation) {
           : [
               (c.status === 'bot' || c.status === 'waiting'
                 ? [
-                    ['take', 'Übernehmen'],
-                    ['resolve', 'Problem gelöst'],
+                    ['take', t('support.action.take')],
+                    ['resolve', t('support.action.resolve')],
                   ]
                 : [
-                    ['release', 'An Bot zurückgeben'],
-                    ['close', 'Abschließen'],
-                    ['resolve', 'Problem gelöst'],
+                    ['release', t('support.action.release')],
+                    ['close', t('support.action.close')],
+                    ['resolve', t('support.action.resolve')],
                   ]
               ).map(([id, text]) => ({ text, callback_data: `${id}:${c.id}` })),
             ],
@@ -213,6 +215,7 @@ export async function createTelegramBridge(
   fetcher: typeof fetch = fetch,
   onTake: (id: string) => void = () => {},
   inbox: Inbox = inboxFor(store),
+  t: Translate = defaultSupportT,
 ) {
   const api = telegramApi(config, fetcher),
     authorize = supportAuthorizer(config, api),
@@ -292,15 +295,12 @@ export async function createTelegramBridge(
             !['close', 'resolve'].includes(job.action) &&
             c.messages.length >= 500
           )
-            throw new ChatError(
-              409,
-              'Gesprächslimit erreicht. Bitte abschließen.',
-            );
+            throw new ChatError(409, 'support.error.limitShort');
           const transition =
             (job.action === 'take' &&
               (c.status === 'bot' || c.status === 'waiting')) ||
             (job.action === 'resolve' && c.status !== 'closed');
-          action(c, job.action, person, queue);
+          action(c, job.action, person, queue, t);
           c.supportActionAt = job.timestamp;
           if (job.action === 'take' && transition)
             c.supportSince = job.timestamp;
@@ -312,15 +312,17 @@ export async function createTelegramBridge(
         return false;
       });
       if (taken) onTake(job.conversationId);
-      await answer(job, 'Support-Aktion verarbeitet.');
+      await answer(job, t('support.actionDone'));
     } catch (error) {
       if (!(error instanceof ChatError)) throw error;
-      await answer(job, error.message);
+      await answer(job, t(error.message, error.params));
       if (!job.callbackId && job.text)
         await api('sendMessage', {
           chat_id: config.CSP_TELEGRAM_CHAT_ID,
           message_thread_id: Number(job.rootId),
-          text: `Support-Antwort nicht weitergeleitet: ${error.message}`,
+          text: t('support.replyNotForwarded', {
+            reason: t(error.message, error.params),
+          }),
           link_preview_options: { is_disabled: true },
         }).catch(() => {});
     }
@@ -348,14 +350,14 @@ export async function createTelegramBridge(
             req.headers['x-telegram-bot-api-secret-token'],
           )
         )
-          throw new ChatError(401, 'Ungültiges Telegram-Webhook-Secret');
+          throw new ChatError(401, 'support.error.invalidTelegramSecret');
       },
     },
     async (req, reply) => {
       reply.header('Cache-Control', 'no-store');
       const parsed = updateSchema.safeParse(req.body);
       if (!parsed.success)
-        throw new ChatError(400, 'Ungültiges Telegram-Update');
+        throw new ChatError(400, 'support.error.invalidTelegramUpdate');
       const p = parsed.data,
         callback = p.callback_query,
         m = callback?.message ?? p.message,
@@ -447,9 +449,7 @@ export async function createTelegramBridge(
         }
         const names = targets.map((p) => p.name).join(', ');
         const text =
-          names +
-          (names ? ': ' : '') +
-          'Persönlicher Support angefragt. Bitte übernehmen.';
+          names + (names ? ': ' : '') + t('support.notice.requested');
         let offset = 0;
         const entities = targets.map((p) => {
           const entity = {
@@ -466,7 +466,7 @@ export async function createTelegramBridge(
             ...base,
             text,
             entities,
-            reply_markup: card(c).reply_markup,
+            reply_markup: card(c, t).reply_markup,
             link_preview_options: { is_disabled: true },
           }),
         );
@@ -479,12 +479,12 @@ export async function createTelegramBridge(
           await api('editMessageText', {
             chat_id: base.chat_id,
             message_id: Number(c.thread.serviceUrl),
-            ...card(c),
+            ...card(c, t),
           });
         } else {
           const result = z
             .object({ message_id: integer.positive() })
-            .parse(await api('sendMessage', { ...base, ...card(c) }));
+            .parse(await api('sendMessage', { ...base, ...card(c, t) }));
           await store.change(c.id, (current) => {
             current.thread!.serviceUrl = String(result.message_id);
           });
@@ -493,12 +493,12 @@ export async function createTelegramBridge(
           await api('editMessageText', {
             chat_id: base.chat_id,
             message_id: Number(c.supportRequest.messageId),
-            text: requestNotice(c),
+            text: requestNotice(c, t),
             reply_markup: { inline_keyboard: [] },
           });
       } else if (job.message) {
         const m = job.message,
-          text = `${m.kind === 'user' ? c.owner.name : m.kind === 'bot' ? 'Digitaler Assistent' : (m.name ?? 'Support')}\n${m.content}`;
+          text = `${m.kind === 'user' ? c.owner.name : m.kind === 'bot' ? t('support.status.bot') : (m.name ?? t('support.supportName'))}\n${m.content}`;
         // Plain text only; do not enable Markdown/HTML or link previews for visitor input.
         for (const part of chunks(text, 3500))
           await api('sendMessage', {

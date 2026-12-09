@@ -53,7 +53,7 @@ it('allows support resolution in bot mode, but protects the assigned conversatio
   action(c, 'take', lena, queue);
   expect(() =>
     action(c, 'resolve', { id: 'other', name: 'Andere' }, queue),
-  ).toThrow('zuständige');
+  ).toThrow('support.error.assigneeOnly');
   action(c, 'resolve', lena, queue);
   expect(c.resolution).toMatchObject({ by: 'support', name: 'Lena' });
   const bot = conversation(owner);
@@ -65,7 +65,7 @@ it('allows support resolution in bot mode, but protects the assigned conversatio
   expect(closed.resolution).toBeUndefined();
   expect(() =>
     resolveConversation(closed, { by: 'visitor', name: 'V' }, []),
-  ).toThrow('bereits abgeschlossen');
+  ).toThrow('support.error.closed');
 });
 it('offers Problem gelöst in all channel cards before and after takeover and removes actions after resolution', () => {
   const c = conversation(owner);

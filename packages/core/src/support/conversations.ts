@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { Translate } from '@kieksme/csp-sdk';
+import { defaultSupportT } from './messages.js';
 import type { ChatResponder, Source } from '@kieksme/csp-sdk';
 export interface Identity {
   tenantId: string;
@@ -64,10 +66,12 @@ export interface Delivery {
   kind: 'create' | 'message' | 'card' | 'request';
   targets?: string[];
 }
+/** `message` is a `support.error.*` key; translate it where it is shown. */
 export class ChatError extends Error {
   constructor(
     public statusCode: number,
     message: string,
+    public params?: Record<string, string | number>,
   ) {
     super(message);
   }
@@ -134,9 +138,9 @@ export function requestSupport(
   c: Conversation,
   targets: string[],
   queue: Delivery[],
+  t: Translate = defaultSupportT,
 ) {
-  if (c.status === 'closed')
-    throw new ChatError(409, 'Gespräch bereits abgeschlossen');
+  if (c.status === 'closed') throw new ChatError(409, 'support.error.closed');
   if (c.status !== 'bot') return;
   interrupt(c, queue);
   c.status = 'waiting';
@@ -148,8 +152,7 @@ export function requestSupport(
     id: randomUUID(),
     kind: 'system',
     complete: true,
-    content:
-      'Sie haben persönlichen Support angefragt. Der digitale Assistent pausiert. Sie können weitere Informationen schreiben.',
+    content: t('support.msg.requested'),
   });
   queue.push(job, delivery(c, 'card'));
 }
@@ -157,10 +160,10 @@ export function resolveConversation(
   c: Conversation,
   actor: { by: 'visitor' | 'support'; name: string },
   queue: Delivery[],
+  t: Translate = defaultSupportT,
 ) {
   if (c.resolution) return;
-  if (c.status === 'closed')
-    throw new ChatError(409, 'Gespräch bereits abgeschlossen');
+  if (c.status === 'closed') throw new ChatError(409, 'support.error.closed');
   interrupt(c, queue);
   c.status = 'closed';
   delete c.support;
@@ -170,7 +173,10 @@ export function resolveConversation(
     id: randomUUID(),
     kind: 'system',
     complete: true,
-    content: `${actor.by === 'visitor' ? 'Der Besucher' : actor.name + ' vom Support'} hat das Problem als gelöst markiert.`,
+    content:
+      actor.by === 'visitor'
+        ? t('support.msg.resolvedVisitor')
+        : t('support.msg.resolvedSupport', { name: actor.name }),
   };
   append(c, message);
   queue.push(delivery(c, 'message', message), delivery(c, 'card'));
@@ -180,32 +186,26 @@ export function action(
   name: 'take' | 'release' | 'close' | 'resolve',
   person: SupportPerson,
   queue: Delivery[],
+  t: Translate = defaultSupportT,
 ) {
   if (name === 'resolve') {
     if (c.status === 'support' && c.support?.id !== person.id)
-      throw new ChatError(
-        403,
-        'Nur die zuständige Supportperson darf diese Aktion ausführen.',
-      );
-    resolveConversation(c, { by: 'support', name: person.name }, queue);
+      throw new ChatError(403, 'support.error.assigneeOnly');
+    resolveConversation(c, { by: 'support', name: person.name }, queue, t);
     return;
   }
-  if (c.status === 'closed')
-    throw new ChatError(409, 'Gespräch bereits abgeschlossen');
+  if (c.status === 'closed') throw new ChatError(409, 'support.error.closed');
   if (name === 'take') {
     if (c.status === 'support') {
       if (c.support?.id === person.id) return;
-      throw new ChatError(409, 'Das Gespräch wurde bereits übernommen.');
+      throw new ChatError(409, 'support.error.alreadyTaken');
     }
     interrupt(c, queue);
     c.status = 'support';
     c.support = person;
   } else {
     if (c.status !== 'support' || c.support?.id !== person.id)
-      throw new ChatError(
-        403,
-        'Nur die zuständige Supportperson darf diese Aktion ausführen.',
-      );
+      throw new ChatError(403, 'support.error.assigneeOnly');
     c.status = name === 'release' ? 'bot' : 'closed';
     delete c.support;
   }
@@ -216,10 +216,10 @@ export function action(
     complete: true,
     content:
       name === 'take'
-        ? `${person.name} hat übernommen. Sie chatten jetzt mit einem echten Menschen.`
+        ? t('support.msg.taken', { name: person.name })
         : name === 'release'
-          ? `${person.name} hat das Gespräch an den digitalen Assistenten zurückgegeben.`
-          : `${person.name} hat das Gespräch abgeschlossen.`,
+          ? t('support.msg.released', { name: person.name })
+          : t('support.msg.closed', { name: person.name }),
   };
   append(c, message);
   queue.push(delivery(c, 'message', message), delivery(c, 'card'));
@@ -234,15 +234,12 @@ export function supportReply(
   if (c.seen.includes(id)) return;
   if (c.status !== 'support' || c.support?.id !== person.id) return;
   if (!text.trim() || text.length > 4000)
-    throw new ChatError(400, 'Antwort muss 1 bis 4000 Zeichen enthalten.');
+    throw new ChatError(400, 'support.error.replyLength');
   if (
     c.messages.length >= 500 ||
     c.messages.reduce((n, m) => n + m.content.length, 0) + text.length > 200000
   )
-    throw new ChatError(
-      409,
-      'Gesprächslimit erreicht. Bitte abschließen und einen neuen Chat starten.',
-    );
+    throw new ChatError(409, 'support.error.limitReached');
   c.seen.push(id);
   append(c, {
     id: randomUUID(),
@@ -262,21 +259,25 @@ export function owned(
     c.owner.tenantId !== owner.tenantId ||
     c.owner.userId !== owner.userId
   )
-    throw new ChatError(404, 'Gespräch nicht gefunden');
+    throw new ChatError(404, 'support.error.notFound');
   return c;
 }
 
-export function requestNotice(c: Conversation) {
+export function requestNotice(c: Conversation, t: Translate = defaultSupportT) {
   return c.status === 'support'
-    ? `Persönlicher Support übernommen · ${c.support?.name ?? 'Support'}.`
+    ? t('support.notice.taken', {
+        name: c.support?.name ?? t('support.supportName'),
+      })
     : c.status === 'closed'
       ? c.resolution
-        ? 'Problem gelöst.'
-        : 'Gespräch abgeschlossen.'
+        ? t('support.notice.resolved')
+        : t('support.notice.closed')
       : c.status === 'bot'
-        ? 'Das Gespräch wurde an den digitalen Assistenten zurückgegeben.'
-        : 'Persönlicher Support angefragt. Bitte übernehmen.';
+        ? t('support.notice.released')
+        : t('support.notice.requested');
 }
-export function visitorLabel(name: string) {
-  return /^Besucher [a-f0-9]{8}$/.test(name) ? name : 'Besucher · ' + name;
+export function visitorLabel(name: string, t: Translate = defaultSupportT) {
+  return /^(Besucher|Visitor) [a-f0-9]{8}$/.test(name)
+    ? name
+    : t('support.visitorLabel', { name });
 }

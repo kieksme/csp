@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { Translate } from '@kieksme/csp-sdk';
+import { defaultSupportT } from '@kieksme/csp-core/support';
 import {
   action,
   supportReply,
@@ -79,23 +81,23 @@ const actionSchema = z.object({
   ]),
 });
 const plain = (text: string) => ({ type: 'plain_text', text, emoji: false });
-export function card(c: Conversation) {
+export function card(c: Conversation, t: Translate = defaultSupportT) {
   const status =
     c.status === 'bot' || c.status === 'waiting'
       ? c.status === 'waiting'
-        ? 'Persönlicher Support angefragt · KI pausiert'
-        : 'Digitaler Assistent'
+        ? t('support.status.waiting')
+        : t('support.status.bot')
       : c.status === 'closed'
         ? c.resolution
-          ? 'Problem gelöst'
-          : 'Abgeschlossen'
-        : `Support: ${c.support?.name}`;
+          ? t('support.status.resolved')
+          : t('support.status.closed')
+        : t('support.status.support', { name: c.support?.name ?? '' });
   return [
-    { type: 'header', text: plain('Portal-Support') },
+    { type: 'header', text: plain(t('support.card.title')) },
     {
       type: 'section',
       text: plain(
-        `Portal-Nutzer: ${c.owner.name}\n${c.owner.email ?? ''}\nGespräch: ${c.id}\nStatus: ${status}`,
+        `${t('support.card.user', { name: c.owner.name })}\n${c.owner.email ?? ''}\n${t('support.card.conversation', { id: c.id })}\n${t('support.card.status', { status })}`,
       ),
     },
     ...(c.status === 'closed'
@@ -105,13 +107,13 @@ export function card(c: Conversation) {
             type: 'actions',
             elements: (c.status === 'bot' || c.status === 'waiting'
               ? [
-                  ['take', 'Übernehmen'],
-                  ['resolve', 'Problem gelöst'],
+                  ['take', t('support.action.take')],
+                  ['resolve', t('support.action.resolve')],
                 ]
               : [
-                  ['release', 'An Bot zurückgeben'],
-                  ['close', 'Abschließen'],
-                  ['resolve', 'Problem gelöst'],
+                  ['release', t('support.action.release')],
+                  ['close', t('support.action.close')],
+                  ['resolve', t('support.action.resolve')],
                 ]
             ).map(([id, label]) => ({
               type: 'button',
@@ -255,6 +257,7 @@ export async function createSlackBridge(
   fetcher: typeof fetch = fetch,
   onTake: (id: string) => void = () => {},
   inbox: Inbox = inboxFor(store),
+  t: Translate = defaultSupportT,
 ) {
   const api = slackApi(config, fetcher),
     authorize = supportAuthorizer(config, api);
@@ -302,15 +305,12 @@ export async function createSlackBridge(
             !['close', 'resolve'].includes(job.action) &&
             c.messages.length >= 500
           )
-            throw new ChatError(
-              409,
-              'Gesprächslimit erreicht. Bitte abschließen und einen neuen Chat starten.',
-            );
+            throw new ChatError(409, 'support.error.limitReached');
           const transition =
             (job.action === 'take' &&
               (c.status === 'bot' || c.status === 'waiting')) ||
             (job.action === 'resolve' && c.status !== 'closed');
-          action(c, job.action, person, queue);
+          action(c, job.action, person, queue, t);
           c.supportActionAt = job.timestamp;
           if (job.action === 'take' && transition)
             c.supportSince = job.timestamp;
@@ -327,7 +327,7 @@ export async function createSlackBridge(
       await api('chat.postEphemeral', {
         channel: config.CSP_SLACK_CHANNEL_ID,
         user: job.user,
-        text: error.message,
+        text: t(error.message, error.params),
       }).catch(() => {});
     }
   };
@@ -360,7 +360,7 @@ export async function createSlackBridge(
             : raw.toString('utf8'),
         );
       } catch {
-        throw new ChatError(400, 'Ungültige Slack-Anfrage');
+        throw new ChatError(400, 'support.error.invalidSlackRequest');
       }
       if (!actions) {
         const challenge = z
@@ -374,7 +374,8 @@ export async function createSlackBridge(
       let job: Incoming, channel: string;
       if (actions) {
         const parsed = actionSchema.safeParse(body);
-        if (!parsed.success) throw new ChatError(400, 'Ungültige Slack-Aktion');
+        if (!parsed.success)
+          throw new ChatError(400, 'support.error.invalidSlackAction');
         const p = parsed.data,
           a = p.actions[0];
         if (
@@ -383,7 +384,7 @@ export async function createSlackBridge(
           p.channel.id !== config.CSP_SLACK_CHANNEL_ID ||
           p.container.channel_id !== p.channel.id
         )
-          throw new ChatError(403, 'Falscher Slack-Kontext');
+          throw new ChatError(403, 'support.error.wrongContext');
         channel = p.channel.id;
         job = {
           id: `action:${p.user.id}:${a.value}:${a.action_ts}:${a.action_id}`,
@@ -403,7 +404,7 @@ export async function createSlackBridge(
           p.api_app_id !== config.CSP_SLACK_APP_ID ||
           p.is_ext_shared_channel
         )
-          throw new ChatError(403, 'Falscher Slack-Kontext');
+          throw new ChatError(403, 'support.error.wrongContext');
         if (
           e.type !== 'message' ||
           e.subtype ||
@@ -436,11 +437,11 @@ export async function createSlackBridge(
           (job.rootId !== c.thread.rootId &&
             job.rootId !== c.supportRequest?.messageId)
         )
-          throw new ChatError(404, 'Gespräch nicht gefunden');
+          throw new ChatError(404, 'support.error.notFound');
         job.rootId = c.thread.rootId;
       }
       if (!c || (actions && job.conversationId !== c.id)) {
-        if (actions) throw new ChatError(404, 'Gespräch nicht gefunden');
+        if (actions) throw new ChatError(404, 'support.error.notFound');
         return {};
       }
       job.conversationId = c.id;
@@ -461,7 +462,7 @@ export async function createSlackBridge(
             req.headers['x-slack-signature'],
           )
         )
-          throw new ChatError(401, 'Ungültige Slack-Signatur');
+          throw new ChatError(401, 'support.error.invalidSlackSignature');
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           // Persist first. If storage exceeds Slack's deadline, return 503 so Slack retries.
@@ -469,8 +470,7 @@ export async function createSlackBridge(
             receive(req.body, actions),
             new Promise<never>((_resolve, reject) => {
               timer = setTimeout(
-                () =>
-                  reject(new ChatError(503, 'Slack-Anfrage bitte wiederholen')),
+                () => reject(new ChatError(503, 'support.error.retrySlack')),
                 2200,
               );
             }),
@@ -480,7 +480,7 @@ export async function createSlackBridge(
             return reply
               .code(503)
               .header('Retry-After', '1')
-              .send({ error: 'Slack-Anfrage bitte wiederholen' });
+              .send({ error: 'support.error.retrySlack' });
           throw error;
         } finally {
           clearTimeout(timer);
@@ -499,8 +499,8 @@ export async function createSlackBridge(
         if (c.thread) return;
         const result = await api('chat.postMessage', {
           channel: config.CSP_SLACK_CHANNEL_ID,
-          text: escape(`Portal-Support: ${c.owner.name}`),
-          blocks: card(c),
+          text: escape(t('support.card.slackUpdate', { name: c.owner.name })),
+          blocks: card(c, t),
           client_msg_id: job.id,
           mrkdwn: false,
           parse: 'none',
@@ -534,7 +534,8 @@ export async function createSlackBridge(
           if (await authorize(id)) targets.push(id);
         const text =
           targets.map((id) => `<@${id}>`).join(' ') +
-          ' Persönlicher Support angefragt. Bitte übernehmen.';
+          ' ' +
+          t('support.notice.requested');
         const result = await api('chat.postMessage', {
           channel: c.thread.conversationId,
           thread_ts: c.thread.rootId,
@@ -546,7 +547,7 @@ export async function createSlackBridge(
               elements: [
                 {
                   type: 'button',
-                  text: plain('Übernehmen'),
+                  text: plain(t('support.action.take')),
                   action_id: 'take',
                   value: c.id,
                 },
@@ -571,18 +572,18 @@ export async function createSlackBridge(
           channel: c.thread.conversationId,
           ts: c.thread.rootId,
           text: escape(`Portal-Support: ${c.owner.name}`),
-          blocks: card(c),
+          blocks: card(c, t),
         });
         if (c.supportRequest?.messageId && c.status !== 'waiting')
           await api('chat.update', {
             channel: c.thread.conversationId,
             ts: c.supportRequest.messageId,
-            text: escape(requestNotice(c)),
-            blocks: [{ type: 'section', text: plain(requestNotice(c)) }],
+            text: escape(requestNotice(c, t)),
+            blocks: [{ type: 'section', text: plain(requestNotice(c, t)) }],
           });
       } else if (job.message) {
         const m = job.message,
-          text = `${m.kind === 'user' ? visitorLabel(c.owner.name) : m.kind === 'bot' ? '🤖' : (m.name ?? 'Support')}\n${m.content}`;
+          text = `${m.kind === 'user' ? visitorLabel(c.owner.name, t) : m.kind === 'bot' ? '🤖' : (m.name ?? t('support.supportName'))}\n${m.content}`;
         await api('chat.postMessage', {
           channel: c.thread.conversationId,
           thread_ts: c.thread.rootId,
@@ -592,7 +593,7 @@ export async function createSlackBridge(
               ? [
                   {
                     type: 'section',
-                    text: plain(visitorLabel(c.owner.name)),
+                    text: plain(visitorLabel(c.owner.name, t)),
                   },
                   ...messageBlocks(m.content).map((block) => ({
                     type: 'rich_text',
