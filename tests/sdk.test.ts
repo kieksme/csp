@@ -26,6 +26,18 @@ describe('SDK contracts', () => {
       ]),
     ).toThrow('requires');
   });
+  it('accepts unknown optionalRequires ids and rejects malformed values', () => {
+    const base = { id: 'x', sdkVersion: `^${SDK_VERSION}` };
+    expect(() =>
+      validatePlugins([{ ...base, optionalRequires: ['missing', 'a-b'] }]),
+    ).not.toThrow();
+    for (const optionalRequires of ['admin', [1], ['Bad'], ['a b'], [''], null])
+      expect(() =>
+        validatePlugins([
+          { ...base, optionalRequires: optionalRequires as never },
+        ]),
+      ).toThrow('optionalRequires');
+  });
   it('handles exact shift boundaries, overlap and invalid timestamps', () => {
     const shifts = [
       {

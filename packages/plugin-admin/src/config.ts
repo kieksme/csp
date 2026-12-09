@@ -1,0 +1,173 @@
+import { z } from 'zod';
+import type { Env } from '@kieksme/csp-sdk';
+
+export type Preset = 'entra' | 'keycloak' | 'generic';
+export const GUID = /^[a-f0-9-]{36}$/i;
+const FORBIDDEN_SEGMENTS = ['__proto__', 'constructor', 'prototype'];
+const OIDC_KEYS = [
+  'CSP_ADMIN_OIDC_PRESET',
+  'CSP_ADMIN_OIDC_TENANT_ID',
+  'CSP_ADMIN_OIDC_ISSUER',
+  'CSP_ADMIN_OIDC_CLIENT_ID',
+  'CSP_ADMIN_OIDC_AUDIENCE',
+  'CSP_ADMIN_OIDC_SCOPE',
+  'CSP_ADMIN_OIDC_ROLES_CLAIM',
+] as const;
+// Empty strings count as unset.
+const text = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.string().optional(),
+);
+export const configSchema = z
+  .object({
+    CSP_DEMO: text,
+    CSP_ADMIN_OIDC_PRESET: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.enum(['entra', 'keycloak', 'generic']).optional(),
+    ),
+    CSP_ADMIN_OIDC_TENANT_ID: text,
+    CSP_ADMIN_OIDC_ISSUER: text,
+    CSP_ADMIN_OIDC_CLIENT_ID: text,
+    CSP_ADMIN_OIDC_AUDIENCE: text,
+    CSP_ADMIN_OIDC_SCOPE: text,
+    CSP_ADMIN_OIDC_ROLES_CLAIM: text,
+    CSP_ADMIN_REQUIRED_ROLE: text,
+    CSP_ADMIN_ALLOWED_SUBJECTS: text,
+    CSP_ADMIN_RATE_LIMIT_PER_MINUTE: text,
+  })
+  .superRefine((e, ctx) => {
+    const issue = (path: keyof typeof e, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    const preset = e.CSP_ADMIN_OIDC_PRESET;
+    if (
+      e.CSP_ADMIN_OIDC_TENANT_ID !== undefined &&
+      !GUID.test(e.CSP_ADMIN_OIDC_TENANT_ID)
+    )
+      issue('CSP_ADMIN_OIDC_TENANT_ID', 'Must be a GUID');
+    if (e.CSP_ADMIN_OIDC_ISSUER !== undefined) {
+      try {
+        const u = new URL(e.CSP_ADMIN_OIDC_ISSUER);
+        if (
+          u.protocol !== 'https:' ||
+          u.username ||
+          u.password ||
+          /[?#]/.test(e.CSP_ADMIN_OIDC_ISSUER)
+        )
+          throw new Error('invalid');
+      } catch {
+        issue(
+          'CSP_ADMIN_OIDC_ISSUER',
+          'Must be an https URL without credentials, query or fragment',
+        );
+      }
+    }
+    if (
+      e.CSP_ADMIN_OIDC_SCOPE !== undefined &&
+      !/^\S+$/.test(e.CSP_ADMIN_OIDC_SCOPE)
+    )
+      issue('CSP_ADMIN_OIDC_SCOPE', 'Must be a single scope without spaces');
+    if (e.CSP_ADMIN_OIDC_ROLES_CLAIM !== undefined) {
+      const segments = e.CSP_ADMIN_OIDC_ROLES_CLAIM.split('.');
+      if (segments.some((s) => !s || FORBIDDEN_SEGMENTS.includes(s)))
+        issue(
+          'CSP_ADMIN_OIDC_ROLES_CLAIM',
+          'Must be a dot-separated path without empty or forbidden segments',
+        );
+    }
+    if (e.CSP_ADMIN_ALLOWED_SUBJECTS !== undefined) {
+      const subjects = e.CSP_ADMIN_ALLOWED_SUBJECTS.split(',').map((s) =>
+        s.trim(),
+      );
+      if (subjects.some((s) => !s))
+        issue('CSP_ADMIN_ALLOWED_SUBJECTS', 'Entries must not be empty');
+      else if (preset === 'entra' && subjects.some((s) => !GUID.test(s)))
+        issue('CSP_ADMIN_ALLOWED_SUBJECTS', 'Entra entries must be GUIDs');
+    }
+    const limit = e.CSP_ADMIN_RATE_LIMIT_PER_MINUTE;
+    if (
+      limit !== undefined &&
+      (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 10000)
+    )
+      issue(
+        'CSP_ADMIN_RATE_LIMIT_PER_MINUTE',
+        'Must be an integer from 1 to 10000',
+      );
+    const idpSet = OIDC_KEYS.some((k) => e[k] !== undefined);
+    if (e.CSP_DEMO === 'true' && !idpSet) return;
+    if (!preset)
+      issue(
+        'CSP_ADMIN_OIDC_PRESET',
+        'Required: entra, keycloak or generic (set CSP_DEMO=true without any CSP_ADMIN_OIDC_* value for the demo login)',
+      );
+    if (preset === 'entra') {
+      if (!e.CSP_ADMIN_OIDC_TENANT_ID)
+        issue('CSP_ADMIN_OIDC_TENANT_ID', 'Required for preset entra');
+      if (e.CSP_ADMIN_OIDC_ISSUER)
+        issue('CSP_ADMIN_OIDC_ISSUER', 'Not allowed for preset entra');
+    } else if (preset) {
+      if (!e.CSP_ADMIN_OIDC_ISSUER)
+        issue('CSP_ADMIN_OIDC_ISSUER', `Required for preset ${preset}`);
+      if (e.CSP_ADMIN_OIDC_TENANT_ID)
+        issue('CSP_ADMIN_OIDC_TENANT_ID', 'Only allowed for preset entra');
+    }
+    if (!e.CSP_ADMIN_OIDC_CLIENT_ID)
+      issue('CSP_ADMIN_OIDC_CLIENT_ID', 'Required');
+    if (!e.CSP_ADMIN_REQUIRED_ROLE && !e.CSP_ADMIN_ALLOWED_SUBJECTS)
+      issue(
+        'CSP_ADMIN_REQUIRED_ROLE',
+        'Set CSP_ADMIN_REQUIRED_ROLE and/or CSP_ADMIN_ALLOWED_SUBJECTS',
+      );
+  });
+
+export interface OidcSettings {
+  preset: Preset;
+  issuer: string;
+  tenantId?: string;
+  audience: string;
+  scope?: string;
+  rolesClaim: string[];
+  requiredRole?: string;
+  allowedSubjects: Set<string>;
+}
+export interface AdminSettings {
+  /** `undefined` means demo mode: no IdP, no authorization rule. */
+  oidc?: OidcSettings;
+  rateLimitPerMinute: number;
+}
+const DEFAULT_ROLES_CLAIM: Record<Preset, string> = {
+  entra: 'roles',
+  keycloak: 'realm_access.roles',
+  generic: 'roles',
+};
+export function adminSettings(env: Env): AdminSettings {
+  const e = configSchema.parse(env);
+  const rateLimitPerMinute = Number(e.CSP_ADMIN_RATE_LIMIT_PER_MINUTE ?? 120);
+  const preset = e.CSP_ADMIN_OIDC_PRESET;
+  if (!preset) return { rateLimitPerMinute };
+  return {
+    rateLimitPerMinute,
+    oidc: {
+      preset,
+      issuer:
+        preset === 'entra'
+          ? `https://login.microsoftonline.com/${e.CSP_ADMIN_OIDC_TENANT_ID}/v2.0`
+          : e.CSP_ADMIN_OIDC_ISSUER!,
+      tenantId: e.CSP_ADMIN_OIDC_TENANT_ID,
+      audience: e.CSP_ADMIN_OIDC_AUDIENCE ?? e.CSP_ADMIN_OIDC_CLIENT_ID!,
+      scope:
+        e.CSP_ADMIN_OIDC_SCOPE ??
+        (preset === 'entra' ? 'Admin.Access' : undefined),
+      rolesClaim: (
+        e.CSP_ADMIN_OIDC_ROLES_CLAIM ?? DEFAULT_ROLES_CLAIM[preset]
+      ).split('.'),
+      requiredRole: e.CSP_ADMIN_REQUIRED_ROLE,
+      allowedSubjects: new Set(
+        (e.CSP_ADMIN_ALLOWED_SUBJECTS ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => (preset === 'entra' ? s.toLowerCase() : s)),
+      ),
+    },
+  };
+}

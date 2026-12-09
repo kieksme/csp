@@ -91,6 +91,19 @@ Server-Konfiguration wird für alle Plugins validiert, bevor Routen registriert 
 
 CLI-Mutationen sind für eigenständige Kundenrepos vorgesehen. Ein `pnpm-workspace.yaml` mit reinen Einstellungen ist erlaubt; ein übergeordnetes Monorepo wird abgelehnt, damit nicht dessen Lockfile verändert wird. Fehlgeschlagene Installationen stellen Paketdatei, Lockfile, pnpm-Konfiguration und Registrierungen wieder her und versuchen, den ursprünglichen Dependency-Baum erneut zu installieren.
 
+## Optionale Abhängigkeiten und Admin-Vertrag
+
+`optionalRequires` (Liste von Plugin-IDs, in Manifest und Exporten identisch wie `requires`) beeinflusst nur die Ladereihenfolge: Ist eine dieser IDs in der Plugin-Liste, wird dieses Plugin zuerst eingerichtet; fehlende IDs werden ignoriert. `validatePlugins` verlangt ein Array wohlgeformter IDs, prüft sonst aber nichts. Zyklen über optionale Kanten enden wie bisher in `Circular plugin dependencies`.
+
+Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale Feld `ServerContext.admin` (`AdminContext`); ohne das Plugin ist es `undefined`. Rein serverseitig:
+
+- `AdminContext.registerModule({ id, routes })` registriert ein `AdminModule`. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` sein und muss eindeutig sein. Nur während `setup` möglich.
+- `AdminContext.modules.has(id)` prüft, ob ein Modul registriert ist.
+- `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen.
+- `AdminContext.publish(topic, payload)` ist eine beschreibbare Eigenschaft und vorerst ein Platzhalter ohne Wirkung.
+
+Ein Paket kann im Manifest optional `"admin": "./admin"` deklarieren und `./admin` exportieren. Die CLI lehnt andere Werte oder einen fehlenden Export ab, importiert `./admin` aber nicht in `portal.browser.ts` oder `portal.server.ts`.
+
 ## Mehrsprachigkeit
 
 Plugins deklarieren `messages` (Katalog je Locale `de-Sie`, `de-Du`, `en`) und nutzen `ctx.t` / `ctx.locale`. Details und Beispiel: [Mehrsprachigkeit](i18n.md).

@@ -83,6 +83,7 @@ Alle acht Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identische
 | `@kieksme/csp-plugin-kuma`    | Öffentlicher Systemstatus aus Uptime Kuma                    |
 | `@kieksme/csp-plugin-content` | Prozesse, Ticketlinks/-vorlagen und FAQ                      |
 | `@kieksme/csp-plugin-chat`    | Öffentlicher Chat: OpenAI, Azure OpenAI, Ollama              |
+| `@kieksme/csp-plugin-admin`   | Geschützte Admin-API mit OIDC-Anmeldung und Modulvertrag     |
 
 Vollständige Kontaktinformationen und Alert-Beschreibungen sind öffentlich. Provider-Schlüssel bleiben im API-Service. Der Chat liest statische Inhalte und die Live-Daten **seiner eigenen Instanz**, führt aber keine Aktionen aus. Die Plugins contact, signl4, kuma, content, chat und datadog stellen zusätzlich lesende [WebMCP](docs/webmcp.md)-Tools für Browser-Agenten bereit (Dienst und Schichten, Team, Alerts, Status, Hotline, FAQ, Ticketvorlagen, Datadog, Chat); standardmäßig an, mit `public.webmcp: false` abschaltbar. Gesprächsverläufe werden weder in einer Datenbank noch im Browser-Storage gespeichert.
 
