@@ -14,6 +14,7 @@ import {
 } from '../packages/sdk/src/index.js';
 import { coreMessages } from '../packages/core/src/messages.js';
 import { contentMessages } from '../packages/plugin-content/src/messages.js';
+import { adminMessages } from '../packages/plugin-admin/src/messages.js';
 import { contactMessages } from '../packages/plugin-contact/src/messages.js';
 import { resolveContent } from '../packages/plugin-content/src/resolve.js';
 import { publicConfig } from '../packages/core/src/config.js';
@@ -23,6 +24,7 @@ export const catalogs: Record<string, Catalogs> = {
   core: coreMessages,
   content: contentMessages,
   contact: contactMessages,
+  admin: adminMessages,
 };
 
 /** Every key exists in every locale with the same placeholders and non-empty text. */

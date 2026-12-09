@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, expect } from 'vitest';
-import { managePlugin } from '../packages/cli/src/index.js';
+import { generateRegistry, managePlugin } from '../packages/cli/src/index.js';
 it('installs, registers and removes an external plugin, updating package and lock', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'csp-cli-test-'));
   const pkg = join(cwd, 'package.json');
@@ -144,6 +144,82 @@ it('updates a profile without generating customer entrypoints and rolls it back 
     ).rejects.toThrow('needs SDK');
     expect(await readFile(join(cwd, 'portal.config.json'), 'utf8')).toBe(
       before,
+    );
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+it('accepts cspPlugin.admin "./admin" with a matching export and keeps it out of the registries', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'csp-cli-admin-'));
+  const output = join(cwd, 'generated');
+  const install = async (cspPlugin: object, exports: object) => {
+    await writeFile(
+      join(cwd, 'package.json'),
+      JSON.stringify({ dependencies: { 'admin-plugin': '1.0.0' } }),
+    );
+    await mkdir(join(cwd, 'node_modules/admin-plugin'), { recursive: true });
+    await writeFile(
+      join(cwd, 'node_modules/admin-plugin/package.json'),
+      JSON.stringify({
+        exports: { './browser': './b.js', './server': './s.js', ...exports },
+        cspPlugin: {
+          id: 'adminish',
+          sdkVersion: `^${SDK_VERSION}`,
+          browser: './browser',
+          server: './server',
+          ...cspPlugin,
+        },
+      }),
+    );
+  };
+  try {
+    await install({ admin: './admin' }, { './admin': './a.js' });
+    await generateRegistry(cwd, ['admin-plugin'], output);
+    for (const side of ['browser', 'server'])
+      expect(
+        await readFile(join(output, `portal.${side}.ts`), 'utf8'),
+      ).not.toMatch(/\/admin['"]/);
+    await install({ admin: './other' }, { './admin': './a.js' });
+    await expect(generateRegistry(cwd, ['admin-plugin'])).rejects.toThrow(
+      'cspPlugin.admin',
+    );
+    await install({ admin: './admin' }, {});
+    await expect(generateRegistry(cwd, ['admin-plugin'])).rejects.toThrow(
+      'cspPlugin.admin',
+    );
+    await install({}, {});
+    await generateRegistry(cwd, ['admin-plugin']);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+it('passes optionalRequires from the manifest to plugin validation', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'csp-cli-optional-'));
+  try {
+    await writeFile(
+      join(cwd, 'package.json'),
+      JSON.stringify({ dependencies: { 'optional-plugin': '1.0.0' } }),
+    );
+    await mkdir(join(cwd, 'node_modules/optional-plugin'), { recursive: true });
+    const install = (optionalRequires: unknown) =>
+      writeFile(
+        join(cwd, 'node_modules/optional-plugin/package.json'),
+        JSON.stringify({
+          exports: { './browser': './b.js', './server': './s.js' },
+          cspPlugin: {
+            id: 'optional',
+            sdkVersion: `^${SDK_VERSION}`,
+            browser: './browser',
+            server: './server',
+            optionalRequires,
+          },
+        }),
+      );
+    await install(['admin']);
+    await generateRegistry(cwd, ['optional-plugin']);
+    await install('admin');
+    await expect(generateRegistry(cwd, ['optional-plugin'])).rejects.toThrow(
+      'optionalRequires',
     );
   } finally {
     await rm(cwd, { recursive: true, force: true });
