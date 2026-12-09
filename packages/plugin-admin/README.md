@@ -1,0 +1,13 @@
+# @kieksme/csp-plugin-admin
+
+Part of the Customer Service Portal. Server plugin (id `admin`) that exposes a bearer-protected JSON API under `/admin/api/v1` on the existing API host, with `GET /admin/api/v1/me`. Sign-in is OIDC only (presets `entra`, `keycloak`, `generic`); tokens are verified server-side, there is no local password. This release has the API only: no UI, no browser login.
+
+Configuration (`CSP_ADMIN_*`), identity provider setup, the demo login and the reverse-proxy note are in [docs/admin.md](../../docs/admin.md). Without an identity provider the API host refuses to start, except in demo mode (`CSP_DEMO=true` without any `CSP_ADMIN_OIDC_*` value; never in production).
+
+## Module contract
+
+Other plugins read `ctx.admin` (`AdminContext` from `@kieksme/csp-sdk`) in `setup`:
+
+- `registerModule({ id, routes })`: routes live below `/admin/api/v1/<id>` and are always behind the authentication guard.
+- `modules.has(id)`, `identity(request)` and a no-op `publish(topic, payload)`.
+- Declare `requires: ['admin']`, or `optionalRequires: ['admin']` when the admin part is optional.

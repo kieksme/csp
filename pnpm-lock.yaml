@@ -443,6 +443,18 @@ importers:
         specifier: ^3.4.19
         version: 3.4.19(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/plugin-admin:
+    dependencies:
+      '@kieksme/csp-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      jose:
+        specifier: ^6.1.0
+        version: 6.2.12
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+
   packages/plugin-chat:
     dependencies:
       '@azure/msal-browser':
