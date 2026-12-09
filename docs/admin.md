@@ -1,6 +1,6 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module bereit. Dieser Release enthält **nur die API**: keine Oberfläche, keine statischen Dateien und keine Browser-Anmeldung. Die Admin-SPA und die Anmeldung im Browser folgen mit separaten Änderungen.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module bereit. Dieser Release enthält **nur die API** (mit optionalem Datenbankzugriff für Module): keine Oberfläche, keine statischen Dateien und keine Browser-Anmeldung. Die Admin-SPA und die Anmeldung im Browser folgen mit separaten Änderungen.
 
 ## Architektur und Pfade
 
@@ -69,24 +69,26 @@ Antwort 200 mit genau diesen Feldern:
 
 Alle Variablen werden zur Laufzeit am API-Host gelesen und sind rein serverseitig. Sie gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Die Werte werden beim Start in `createServer` geprüft, bevor Routen entstehen.
 
-| Variable                          | Zweck                                                                          | Pflicht                                               | Standard                                                               | Grenzen und Regeln                                                         | Zuordnung       |
-| --------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------- |
-| `CSP_ADMIN_OIDC_PRESET`           | Anbieter-Preset                                                                | ja, sobald ein Identitätsanbieter konfiguriert wird   | keiner                                                                 | `entra`, `keycloak` oder `generic`                                         | Runtime, Server |
-| `CSP_ADMIN_OIDC_TENANT_ID`        | Entra-Tenant; Issuer wird zu `https://login.microsoftonline.com/<tenant>/v2.0` | ja bei `entra`                                        | keiner                                                                 | GUID; bei `keycloak` und `generic` verboten                                | Runtime, Server |
-| `CSP_ADMIN_OIDC_ISSUER`           | Issuer-URL, zum Beispiel die Keycloak-Realm-URL                                | ja bei `keycloak` und `generic`                       | keiner                                                                 | nur `https:`, ohne Zugangsdaten, Query und Fragment; bei `entra` verboten  | Runtime, Server |
-| `CSP_ADMIN_OIDC_CLIENT_ID`        | OIDC-Client-ID                                                                 | ja                                                    | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_AUDIENCE`         | erwarteter `aud`-Wert                                                          | nein                                                  | Client-ID                                                              | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_SCOPE`            | Scope, den das Token tragen muss                                               | nein                                                  | `entra`: `Admin.Access`; andere Presets: keiner (keine Scope-Prüfung)  | ein Scope ohne Leerzeichen                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_ROLES_CLAIM`      | Punkt-getrennter Pfad zum Rollen- oder Gruppen-Claim                           | nein                                                  | `entra`: `roles`; `keycloak`: `realm_access.roles`; `generic`: `roles` | keine leeren Segmente; `__proto__`, `constructor` und `prototype` verboten | Runtime, Server |
-| `CSP_ADMIN_REQUIRED_ROLE`         | Rollen- oder Gruppenwert, den der Benutzer tragen muss                         | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_ALLOWED_SUBJECTS`      | Kommagetrennte Liste stabiler Benutzer-IDs (Entra: `oid`, sonst `sub`)         | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | Einträge nicht leer; bei Entra GUIDs                                       | Runtime, Server |
-| `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                             | nein                                                  | `120`                                                                  | ganze Zahl von 1 bis 10000                                                 | Runtime, Server |
+| Variable                          | Zweck                                                                                            | Pflicht                                               | Standard                                                               | Grenzen und Regeln                                                         | Zuordnung       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_OIDC_PRESET`           | Anbieter-Preset                                                                                  | ja, sobald ein Identitätsanbieter konfiguriert wird   | keiner                                                                 | `entra`, `keycloak` oder `generic`                                         | Runtime, Server |
+| `CSP_ADMIN_OIDC_TENANT_ID`        | Entra-Tenant; Issuer wird zu `https://login.microsoftonline.com/<tenant>/v2.0`                   | ja bei `entra`                                        | keiner                                                                 | GUID; bei `keycloak` und `generic` verboten                                | Runtime, Server |
+| `CSP_ADMIN_OIDC_ISSUER`           | Issuer-URL, zum Beispiel die Keycloak-Realm-URL                                                  | ja bei `keycloak` und `generic`                       | keiner                                                                 | nur `https:`, ohne Zugangsdaten, Query und Fragment; bei `entra` verboten  | Runtime, Server |
+| `CSP_ADMIN_OIDC_CLIENT_ID`        | OIDC-Client-ID                                                                                   | ja                                                    | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_AUDIENCE`         | erwarteter `aud`-Wert                                                                            | nein                                                  | Client-ID                                                              | nicht leer                                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_SCOPE`            | Scope, den das Token tragen muss                                                                 | nein                                                  | `entra`: `Admin.Access`; andere Presets: keiner (keine Scope-Prüfung)  | ein Scope ohne Leerzeichen                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_ROLES_CLAIM`      | Punkt-getrennter Pfad zum Rollen- oder Gruppen-Claim                                             | nein                                                  | `entra`: `roles`; `keycloak`: `realm_access.roles`; `generic`: `roles` | keine leeren Segmente; `__proto__`, `constructor` und `prototype` verboten | Runtime, Server |
+| `CSP_ADMIN_REQUIRED_ROLE`         | Rollen- oder Gruppenwert, den der Benutzer tragen muss                                           | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
+| `CSP_ADMIN_ALLOWED_SUBJECTS`      | Kommagetrennte Liste stabiler Benutzer-IDs (Entra: `oid`, sonst `sub`)                           | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | Einträge nicht leer; bei Entra GUIDs                                       | Runtime, Server |
+| `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                                               | nein                                                  | `120`                                                                  | ganze Zahl von 1 bis 10000                                                 | Runtime, Server |
+| `CSP_ADMIN_DATABASE_URL`          | PostgreSQL-Verbindung für Admin-Module ([Datenbank und Migrationen](#datenbank-und-migrationen)) | nein                                                  | keiner (kein Datenbankzugriff)                                         | URL mit Schema `postgres://` oder `postgresql://`; Runtime-Secret          | Runtime, Server |
 
 ### Startregeln
 
 - Der Demo-Modus ist nur aktiv, wenn `CSP_DEMO=true` gilt **und** keine Variable `CSP_ADMIN_OIDC_*` gesetzt ist. Er braucht keine weitere Admin-Variable.
 - In jedem anderen Fall ist die vollständige Konfiguration Pflicht: Preset, das passende Tenant oder Issuer, Client-ID und mindestens eine der Variablen `CSP_ADMIN_REQUIRED_ROLE` und `CSP_ADMIN_ALLOWED_SUBJECTS`. Fehlt der Identitätsanbieter oder die Berechtigungsregel, bricht der Start des API-Hosts mit einer Fehlermeldung ab, die die Variable nennt (fail closed).
 - Demo plus irgendein Wert in `CSP_ADMIN_OIDC_*` verlangt ebenfalls die vollständige Konfiguration.
+- `CSP_ADMIN_DATABASE_URL` ist immer optional. Ein gesetzter Wert wird auch im Demo-Modus geprüft: eine URL ohne Schema `postgres:` oder `postgresql:` (oder ein Wert, der keine URL ist) bricht den Start ab. Die Fehlermeldung nennt nur den Variablennamen und die Regel, nie den Wert.
 
 Beispiel (Keycloak, synthetische Werte):
 
@@ -98,6 +100,89 @@ CSP_ADMIN_REQUIRED_ROLE=portal-admin
 # optional
 CSP_ADMIN_RATE_LIMIT_PER_MINUTE=120
 ```
+
+## Datenbank und Migrationen
+
+Admin-Module, die Daten speichern, nutzen eine eigene PostgreSQL-Datenbank. Der Zugriff ist optional und kommt aus `CSP_ADMIN_DATABASE_URL`. Er ist unabhängig vom Support-Speicher (`CSP_CHAT_DATABASE_URL`): eigener Pool, eigener Advisory-Lock, keine gemeinsame Verbindung. Die URL ist ein Runtime-Secret; Benutzer, Schema und Rechte stehen in [Sicherheit und Daten](security.md#admin-api), der Betrieb in [Deployment](deployment.md#admin-datenbank-betreiben).
+
+### Verhalten
+
+| Zustand                                 | `ctx.admin.db` | `ctx.admin.demo` | Verhalten                                                                                                                                 |
+| --------------------------------------- | -------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| URL gesetzt, kein Demo-Modus            | Objekt         | `false`          | Pool mit höchstens 5 Verbindungen (Verbindungs-Timeout 10 s, Statement-Timeout 15 s); beim Start prüft `SELECT 1` die Verbindung.         |
+| URL nicht gesetzt                       | `undefined`    | je nach Modus    | Kein Pool, kein Verbindungsversuch. Das Portal startet unverändert.                                                                       |
+| `CSP_DEMO=true`, auch mit gesetzter URL | `undefined`    | `true`           | Die URL wird ignoriert (Warnung ohne Wert), damit ein Demo-Server nie an eine echte Datenbank gelangt. Module liefern synthetische Daten. |
+
+- **Startfehler:** Eine nicht erreichbare Datenbank oder eine fehlgeschlagene Migration bricht den Start ab. Die Meldung ist generisch („Admin database is not reachable“, „Admin migration `<modul>/<version>` failed“), optional mit Fehlercode (`ECONNREFUSED`, `28P01`). Weder Meldung noch Log noch `cause` enthalten URL, Host oder Passwort; der ursprüngliche Fehler wird nicht durchgereicht.
+- **Beenden:** Beim Schließen des Servers (`onClose`) wird der Pool beendet. Scheitert die Prüfung beim Start, wird der Pool vor dem Fehler beendet.
+
+### Zugriff über `AdminDatabase`
+
+- `db.query(text, params?)` führt eine parametrisierte Abfrage aus und liefert `{ rows, rowCount }`. Werte immer als Parameter (`$1`, `$2`) übergeben, nie in den SQL-Text einsetzen.
+- `db.transaction(fn)` holt einen Client, führt `BEGIN` aus und ruft `fn(client)` auf. Bei Erfolg folgt `COMMIT`, bei einem Fehler `ROLLBACK`; der ursprüngliche Fehler wird weitergeworfen. Der Client wird immer freigegeben (nach einem fehlgeschlagenen Rollback verworfen).
+- `db.health()` führt `SELECT 1` mit einer Frist von 2 Sekunden aus und liefert `{ ok: true }` oder `{ ok: false }`. Der Aufruf wirft nie und enthält weder Fehlertext noch Host noch Zugangsdaten. Es gibt keinen HTTP-Endpunkt dafür.
+- `ctx.admin.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError` (`code = 'storage_not_configured'`). Der Typwächter `isStorageNotConfigured(err)` prüft den `code` und nicht `instanceof`, weil Pakete eigene SDK-Kopien haben können.
+
+### Kein Speicher: HTTP 503
+
+Wirft eine Route eines Admin-Moduls `StorageNotConfiguredError`, antwortet das Admin-Plugin mit **503** und `{ "error": "…" }`. Der Text ist lokalisiert: „Speicher nicht konfiguriert. …“ (`de-Sie`, `de-Du`) beziehungsweise „Storage not configured. …“ (`en`). Der Fehlerbehandler gilt nur im Scope des Moduls; alle anderen Fehler laufen wie bisher durch den Core-Fehlerbehandler. Wächter, Antwort-Header und `GET /admin/api/v1/me` bleiben unverändert, andere Module sind nicht betroffen.
+
+### Migrationen
+
+Ein Modul übergibt seine Migrationen in `setup` an `db.migrate(module, migrations)`:
+
+```ts
+import type { AdminMigration, ServerPlugin } from '@kieksme/csp-sdk';
+
+// Vorwärts-Migrationen: Version positiv und aufsteigend, nie nachträglich ändern.
+const migrations: AdminMigration[] = [
+  {
+    version: 1,
+    name: 'create notes',
+    sql: 'CREATE TABLE admin_notes (id uuid PRIMARY KEY, body text NOT NULL)',
+  },
+  {
+    version: 2,
+    name: 'add author',
+    sql: 'ALTER TABLE admin_notes ADD COLUMN author text',
+  },
+];
+
+export default {
+  id: 'admin-notes',
+  sdkVersion: cspPlugin.sdkVersion,
+  requires: ['admin'],
+  configSchema,
+  async setup(ctx) {
+    // Ohne URL und im Demo-Modus ist db undefined: keine Migration, das Portal startet trotzdem.
+    // Die Route ruft requireDb erst bei einer Anfrage auf und antwortet dann mit 503.
+    const db = ctx.admin!.db;
+    if (db) await db.migrate('notes', migrations);
+    await ctx.admin!.registerModule({
+      id: 'notes',
+      routes(scope) {
+        scope.get('/', async () => {
+          const { rows } = await ctx
+            .admin!.requireDb('notes')
+            .query('SELECT id, body FROM admin_notes ORDER BY id');
+          return { notes: rows };
+        });
+      },
+    });
+  },
+} satisfies ServerPlugin;
+```
+
+Regeln des Migrationsrunners:
+
+- **Eingabe:** `module` entspricht `^[a-z][a-z0-9-]*$`; `version` ist eine positive ganze Zahl, innerhalb der Liste streng aufsteigend; `name` und `sql` sind nicht leer. Sonst wirft `migrate` vor jedem Datenbankzugriff.
+- **Zeitpunkt und Reihenfolge:** Migrationen werden sofort beim Aufruf angewendet. Die Reihenfolge ergibt sich aus der Reihenfolge der `migrate`-Aufrufe (Plugin-Einrichtungsreihenfolge) und innerhalb eines Moduls aus der Version. Ein zweiter Aufruf für denselben Modulnamen im selben Prozess wirft einen Fehler.
+- **Versionstabelle:** `csp_admin_migrations` mit `module`, `version`, `name`, `checksum` (SHA-256 hex von `sql`), `applied_at`; Primärschlüssel `(module, version)`. Sie wird per `CREATE TABLE IF NOT EXISTS` angelegt und liegt unqualifiziert im ersten Schema des `search_path` des Datenbankbenutzers. Der Code legt weder Schemas noch Benutzer an.
+- **Idempotenz:** Bereits angewendete Versionen werden übersprungen, ein zweiter Start ändert nichts. Ausstehende Versionen werden aufsteigend angewendet, auch wenn sie unter der höchsten angewendeten liegen. In der Datenbank vorhandene, im Code nicht mehr bekannte Versionen werden ignoriert; ein Rollback des Codes wird nicht blockiert.
+- **Prüfsumme:** Weicht das `sql` einer bereits angewendeten Version von der gespeicherten Prüfsumme ab, wirft `migrate` einen Fehler mit Modul und Version („changed after it was applied“) und wendet für das Modul nichts weiter an. Angewendete Migrationen nie ändern, sondern eine neue Version anlegen.
+- **Atomarität:** Alle ausstehenden Migrationen eines Moduls laufen zusammen mit ihren Einträgen in der Versionstabelle in einer Transaktion. Schlägt eine fehl, bleibt weder eine Tabelle noch ein Eintrag zurück und der Start bricht ab. Das SQL darf deshalb keine eigenen Transaktionsbefehle und keine Anweisungen enthalten, die nicht in einer Transaktion laufen (zum Beispiel `CREATE INDEX CONCURRENTLY`).
+- **Advisory-Lock:** Der Runner hält während der Prüfung und Anwendung den transaktionsgebundenen Lock `pg_advisory_xact_lock(724190347, 1)`. Er wartet, statt zu scheitern, und wird mit Commit oder Rollback frei. Nach Erhalt des Locks liest der Runner die Versionstabelle neu; parallele Starts mehrerer Replikas wenden nichts doppelt an. Der Schlüssel unterscheidet sich vom Lock des Support-Speichers.
+- **Timeout:** Migrationen laufen mit `statement_timeout` von 120 Sekunden (`SET LOCAL`), der Pool-Standard von 15 Sekunden gilt nicht für sie.
 
 ## Identitätsanbieter einrichten
 
@@ -159,6 +244,7 @@ export default {
 - `ctx.admin.registerModule({ id, routes })` ist nur während `setup` möglich. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` sein und muss eindeutig sein, sonst wird ein Fehler geworfen. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`; ein Modul kann nur Routen unterhalb seines Präfixes anlegen.
 - `ctx.admin.modules.has(id)` ist wahr, sobald das Modul registriert ist.
 - `ctx.admin.identity(request)` liefert die Identität des Wächters; außerhalb einer geschützten Anfrage wirft der Aufruf einen Fehler.
+- `ctx.admin.db` ist der optionale Datenbankzugriff (`AdminDatabase`), `ctx.admin.demo` zeigt den Demo-Modus an und `ctx.admin.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError`. Details: [Datenbank und Migrationen](#datenbank-und-migrationen).
 - `ctx.admin.publish(topic, payload)` ist vorerst ein Platzhalter ohne Wirkung und wirft nie. Eine Echtzeit-Übertragung kann die Eigenschaft später ersetzen.
 - `AdminContext` bietet weder die rohe Fastify-Instanz noch eine Möglichkeit, den Wächter zu entfernen oder zu umgehen. Jede Route unter `/admin/api/` ist unabhängig vom Modul geschützt.
 - Der Wächter wirkt auf Routen, die nach dem Einrichten des Admin-Plugins entstehen. Module deshalb über `requires` oder `optionalRequires` nach `admin` laden.
@@ -171,6 +257,6 @@ Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` (später auch `/a
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag, Ratenbegrenzung und Antwort-Header. Nicht enthalten sind die Admin-Oberfläche, statische Dateien, die Anmeldung im Browser, Datenbankzugriff, `/admin/ws`, eine echte `publish`-Implementierung und die Einbindung in die Beispiel-Instanzen.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag, Ratenbegrenzung, Antwort-Header sowie der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`). Nicht enthalten sind die Fachmodule (Chats, Tickets, Themen) und deren Tabellen, Aufbewahrungsfristen für Chat-Inhalte, die Admin-Oberfläche, statische Dateien, die Anmeldung im Browser, `/admin/ws`, eine echte `publish`-Implementierung und die Einbindung in die Beispiel-Instanzen.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

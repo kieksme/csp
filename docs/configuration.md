@@ -355,8 +355,11 @@ Das Plugin `@kieksme/csp-plugin-admin` ([Admin-Plugin](admin.md)) liest diese Va
 | `CSP_ADMIN_REQUIRED_ROLE`         | Rolle oder Gruppe, die der Benutzer tragen muss                                 | mindestens eine der beiden Berechtigungsregeln      | keiner                                                                 | nicht leer                                                              | Runtime, Server |
 | `CSP_ADMIN_ALLOWED_SUBJECTS`      | Kommagetrennte Erlaubnisliste stabiler Benutzer-IDs (Entra: `oid`, sonst `sub`) | mindestens eine der beiden Berechtigungsregeln      | keiner                                                                 | Einträge nicht leer; bei Entra GUIDs                                    | Runtime, Server |
 | `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                              | nein                                                | `120`                                                                  | ganze Zahl von 1 bis 10000                                              | Runtime, Server |
+| `CSP_ADMIN_DATABASE_URL`          | PostgreSQL-Verbindung für Admin-Module und deren Migrationen                    | nein                                                | keiner (kein Datenbankzugriff)                                         | URL mit Schema `postgres://` oder `postgresql://`; Runtime-Secret       | Runtime, Server |
 
 Beide Berechtigungsregeln zusammen: eine genügt. Mit `CSP_DEMO=true` und ohne jede `CSP_ADMIN_OIDC_*`-Variable entfällt die Pflichtkonfiguration (synthetischer Demo-Login); in allen anderen Fällen bricht der Start ohne vollständige Konfiguration ab. Der Demo-Modus gehört nie in die Produktion. Die Entra-Werte sind unabhängig von `CSP_ENTRA_*`.
+
+`CSP_ADMIN_DATABASE_URL` ist ein Runtime-Secret: nie in `publicConfig`, Browser-Bundle, Logs oder Fehlermeldungen. Ohne Wert startet das Portal unverändert, speicherabhängige Admin-Module antworten mit 503 „Speicher nicht konfiguriert“. Mit `CSP_DEMO=true` wird der Wert ignoriert. Ein ungültiger Wert bricht den Start ab, auch im Demo-Modus. Die Datenbank ist unabhängig von `CSP_CHAT_DATABASE_URL`. Details: [Datenbank und Migrationen](admin.md#datenbank-und-migrationen).
 
 ## Datadog
 

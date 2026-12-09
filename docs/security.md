@@ -39,8 +39,28 @@ Das optionale Plugin `admin` schützt `/admin/api/v1` mit OIDC (Entra, Keycloak 
 - **Ratenbegrenzung:** je Client-IP und je Prozess im Speicher (Standard 120 pro Minute). Bei mehreren API-Replikas zusätzlich am Gateway limitieren; ohne `CSP_TRUST_PROXY=true` teilen sich Clients hinter einem Proxy einen Zähler.
 - **Protokollierung:** Tokens und der `Authorization`-Header werden nie protokolliert; Fehler beim Anbieter erscheinen ohne Token-Inhalt als Warnung.
 - **Header:** Antworten unter `/admin` sind nicht einbettbar, nicht cachebar und von Suchmaschinen ausgeschlossen.
+- **Datenbank (`CSP_ADMIN_DATABASE_URL`):** Die URL wird nur als Runtime-Secret gesetzt (Hosting-Secret-Verwaltung) und erscheint nie in Logs, Fehlermeldungen, `publicConfig` oder im Browser-Bundle. Startfehler sind generisch und tragen weder URL noch Host noch Passwort; `db.health()` liefert nur `ok`. Die Datenbank ist getrennt vom Support-Speicher (`CSP_CHAT_DATABASE_URL`) mit eigenem Benutzer. Im Demo-Modus wird die URL ignoriert.
+- **Verschlüsselung:** TLS zur Datenbank über die URL erzwingen, zum Beispiel `?sslmode=verify-full` (Zertifikat und Host prüfen), und den Datenbankport nur aus dem Netz des API-Hosts erreichbar machen.
+- **Least Privilege:** Eigener Benutzer ohne Superuser-, `CREATEDB`- und `CREATEROLE`-Rechte, mit einem eigenen Schema und ohne Rechte auf andere Schemas. Der Code legt Schema und Benutzer nicht an; das erledigt ein Administrator vorab (Beispiel mit synthetischen Namen):
 
-Konfiguration, Anbieter-Einrichtung und Modulvertrag: [Admin-Plugin](admin.md).
+```sql
+-- Als Datenbank-Administrator, einmalig. Platzhalter-Passwort ersetzen.
+CREATE ROLE csp_admin LOGIN PASSWORD 'change-me-placeholder' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE SCHEMA csp_admin AUTHORIZATION csp_admin;
+-- Die Versionstabelle csp_admin_migrations und alle Modul-Tabellen landen im ersten Schema des search_path.
+ALTER ROLE csp_admin SET search_path = csp_admin;
+-- Kein Zugriff auf andere Schemas, insbesondere nicht auf den Support-Speicher.
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON DATABASE portal FROM PUBLIC;
+GRANT CONNECT ON DATABASE portal TO csp_admin;
+```
+
+```sh
+# Runtime-Secret, nie einchecken oder protokollieren (synthetisches Beispiel).
+CSP_ADMIN_DATABASE_URL=postgres://csp_admin:change-me-placeholder@db.example.invalid:5432/portal?sslmode=verify-full
+```
+
+Konfiguration, Anbieter-Einrichtung, Datenbank und Modulvertrag: [Admin-Plugin](admin.md).
 
 ## Speicherung und Betriebsgrenzen
 

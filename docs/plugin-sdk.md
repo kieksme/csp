@@ -101,6 +101,10 @@ Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale
 - `AdminContext.modules.has(id)` prüft, ob ein Modul registriert ist.
 - `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen.
 - `AdminContext.publish(topic, payload)` ist eine beschreibbare Eigenschaft und vorerst ein Platzhalter ohne Wirkung.
+- `AdminContext.db` (`AdminDatabase`) ist der optionale PostgreSQL-Zugriff aus `CSP_ADMIN_DATABASE_URL` mit `query`, `transaction`, `migrate(module, migrations)` und `health`. Er fehlt (`undefined`) ohne URL und im Demo-Modus. Das SDK importiert `pg` nicht; `AdminDbClient` und `AdminDatabase` sind strukturelle Typen.
+- `AdminContext.demo` ist `true` im Demo-Modus (`CSP_DEMO=true`); `db` ist dann `undefined`.
+- `AdminContext.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError` (`code = 'storage_not_configured'`, Feld `module`). Das Admin-Plugin beantwortet ihn in Modulrouten mit 503 „Speicher nicht konfiguriert“. `isStorageNotConfigured(err)` prüft den `code` statt `instanceof`.
+- `AdminMigration` (`{ version, name, sql }`) beschreibt eine Vorwärts-Migration für `db.migrate`. Format, Reihenfolge, Prüfsumme und Lock: [Datenbank und Migrationen](admin.md#datenbank-und-migrationen).
 
 Ein Paket kann im Manifest optional `"admin": "./admin"` deklarieren und `./admin` exportieren. Die CLI lehnt andere Werte oder einen fehlenden Export ab, importiert `./admin` aber nicht in `portal.browser.ts` oder `portal.server.ts`.
 
