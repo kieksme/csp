@@ -78,6 +78,8 @@ export function createAdminChatsPlugin(
       });
       if (!store) return;
       const active = store;
+      // The hub drops unregistered topics; no `authorize`: every admin may subscribe.
+      admin.registerTopic(MODULE_ID);
 
       // Read `admin.publish` at call time: a realtime plugin may replace it later.
       const publish = (payload: Record<string, unknown>) => {

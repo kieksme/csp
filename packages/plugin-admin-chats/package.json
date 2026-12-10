@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-admin-chats",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [
@@ -33,7 +33,7 @@
   },
   "cspPlugin": {
     "id": "admin-chats",
-    "sdkVersion": "^1.1.0",
+    "sdkVersion": "^1.2.0",
     "browser": "./browser",
     "server": "./server",
     "requires": [

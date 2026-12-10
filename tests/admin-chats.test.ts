@@ -406,6 +406,20 @@ describe('demo mode', () => {
     expect((await get(app, '?limit=100')).json().items).toHaveLength(7);
   });
 
+  it('registers the chats topic without authorize or snapshot', async () => {
+    let seen: AdminContext | undefined;
+    const spy: ServerPlugin = {
+      ...base,
+      id: 'spy',
+      requires: ['admin', 'admin-chats'],
+      setup(ctx) {
+        seen = ctx.admin;
+      },
+    };
+    await start({ CSP_DEMO: 'true' }, [...demo(), spy]);
+    expect(seen!.topic('chats')).toEqual({});
+  });
+
   it('publishes without message text, reading publish at call time', async () => {
     const calls: [string, Record<string, unknown>][] = [];
     let seen: AdminContext | undefined;
