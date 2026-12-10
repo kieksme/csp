@@ -20,7 +20,7 @@ Vor Browsertests `pnpm exec playwright install chromium` ausführen. In CI insta
 
 ## Admin-Oberfläche lokal
 
-Die Admin-SPA des Plugins `@kieksme/csp-plugin-admin` ist ein Build-Artefakt und läuft im API-Prozess, nicht im Vite-Dev-Server. Zuerst `pnpm build` (erzeugt `packages/plugin-admin/dist/spa/`), dann `pnpm dev:api` und `http://localhost:3001/admin` öffnen (Demo-Anmeldung, `CSP_DEMO=true` ist in `apps/demo/.env.development` gesetzt). Auf Port 5173 ist `/admin` nicht erreichbar. Nach Änderungen an der SPA erneut `pnpm build` ausführen. Details: [Admin-Plugin](admin.md#entwicklungsmodus).
+Die Admin-SPA des Plugins `@kieksme/csp-plugin-admin` ist ein Build-Artefakt und läuft im API-Prozess, nicht im Vite-Dev-Server. Zuerst `pnpm build` (erzeugt `packages/plugin-admin/dist/spa/`), dann `pnpm dev:api` und `http://localhost:3001/admin/` öffnen (Demo-Anmeldung, `CSP_DEMO=true` ist in `apps/demo/.env.development` gesetzt; Redirect-URI eines echten Anbieters im Entwicklungsmodus: `http://localhost:3001/admin/auth/callback`). Auf Port 5173 ist `/admin` nicht erreichbar. Nach Änderungen an der SPA erneut `pnpm build` ausführen und die API neu starten (der Index wird beim Start gelesen). Die Playwright-Tests der Admin-SPA starten zusätzlich einen Mock-Identitätsanbieter (`tests/helpers/admin-idp.ts`, Port 3020) und eine OIDC-API (`tests/helpers/admin-oidc-server.ts`, Port 3019); beide Ports sind damit belegt. Details: [Admin-Plugin](admin.md#entwicklungsmodus).
 
 ## Mehrere Instanzen parallel betreiben
 
