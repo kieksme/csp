@@ -226,6 +226,9 @@ importers:
       '@kieksme/csp-core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@kieksme/csp-plugin-admin':
+        specifier: workspace:^
+        version: link:../../packages/plugin-admin
       '@kieksme/csp-plugin-chat':
         specifier: workspace:^
         version: link:../../packages/plugin-chat
