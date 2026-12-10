@@ -3,6 +3,7 @@ import {
   DEFAULT_LOCALE,
   htmlLang,
   type AdminApiClient,
+  type AdminBrowserContext,
   type Locale,
 } from '@kieksme/csp-sdk';
 import loaders from 'csp-admin-modules';
@@ -24,6 +25,7 @@ import {
   type ClientConfig,
 } from './client-config.js';
 import { I18nContext, translatorFor, useT } from './i18n.js';
+import { createRealtime } from './realtime.js';
 import {
   loadModules,
   routeOf,
@@ -98,6 +100,7 @@ export function App() {
   const [path, setPath] = useState(location.pathname);
   const auth = useRef<AuthClient>(undefined);
   const moduleApi = useRef<AdminApiClient>(undefined);
+  const realtime = useRef<AdminBrowserContext['subscribe']>(undefined);
   const started = useRef(false);
 
   const loadSession = useCallback(async () => {
@@ -157,6 +160,10 @@ export function App() {
         );
       },
     });
+    // The socket fetches its token like the API client and never hands it out.
+    realtime.current = createRealtime({
+      token: () => client.accessToken(),
+    }).subscribe;
     // A renewal that fails in the background ends the session.
     client.onSessionLost((state) =>
       setView((current) =>
@@ -234,6 +241,7 @@ export function App() {
         config={config}
         locale={locale}
         api={moduleApi.current}
+        subscribe={realtime.current}
         path={path}
         onRetryConfig={loadConfig}
         onRetrySession={loadSession}
@@ -250,6 +258,7 @@ function Screen({
   config,
   locale,
   api,
+  subscribe,
   path,
   onRetryConfig,
   onRetrySession,
@@ -261,6 +270,7 @@ function Screen({
   config?: ClientConfig;
   locale: Locale;
   api?: AdminApiClient;
+  subscribe?: AdminBrowserContext['subscribe'];
   path: string;
   onRetryConfig: () => void;
   onRetrySession: () => void;
@@ -398,6 +408,7 @@ function Screen({
           me={view.me}
           locale={locale}
           api={api!}
+          subscribe={subscribe!}
         />
       ) : (
         <Page key="not-found" title={t('admin.ui.notFound.title')}>
@@ -419,18 +430,20 @@ function SectionView({
   me,
   locale,
   api,
+  subscribe,
 }: {
   section: LoadedSection;
   registered: string[];
   me: Me;
   locale: Locale;
   api: AdminApiClient;
+  subscribe: AdminBrowserContext['subscribe'];
 }) {
   const t = useT();
   const { name, provider, demo } = me;
   const context = useMemo(
-    () => ({ locale, t, identity: { name, provider, demo }, api }),
-    [locale, t, name, provider, demo, api],
+    () => ({ locale, t, identity: { name, provider, demo }, api, subscribe }),
+    [locale, t, name, provider, demo, api, subscribe],
   );
   if (section.module && !registered.includes(section.module))
     return (
