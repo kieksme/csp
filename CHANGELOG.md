@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.0](https://github.com/kieksme/csp/compare/v1.1.0...v1.2.0) (2026-12-10)
+
+
+### Features
+
+* **admin:** Admin-SPA unter /admin mit OIDC-Login (Code Flow + PKCE) und minimaler Shell ([#126](https://github.com/kieksme/csp/issues/126)) ([f25f3d2](https://github.com/kieksme/csp/commit/f25f3d2ed18c082822be560bd69021ff15e486c5))
+* **admin:** AdminContext-Datenbank mit PostgreSQL-Pool und Migrationsrunner ([#124](https://github.com/kieksme/csp/issues/124)) ([f3d3d92](https://github.com/kieksme/csp/commit/f3d3d92c4ce933ff74e3de3bffdf3b26e8eafc4f))
+* **admin:** Plugin admin-realtime mit WebSocket-Hub unter /admin/ws ([#127](https://github.com/kieksme/csp/issues/127)) ([aec9688](https://github.com/kieksme/csp/commit/aec96881b92a2139cd1338d20d649a67857ffaa3))
+* **admin:** Plugin csp-plugin-admin mit geschützter API unter /admin/api/v1 ([#120](https://github.com/kieksme/csp/issues/120)) ([4a805ab](https://github.com/kieksme/csp/commit/4a805ab066c6520155f4313a732bb0a0c6b4b460))
+
 ## [1.1.0](https://github.com/kieksme/csp/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
