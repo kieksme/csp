@@ -179,6 +179,14 @@ export interface ChatFinishedEvent {
 }
 export type ChatObserverEvent = ChatRequestEvent | ChatFinishedEvent;
 export type ChatObserver = (event: ChatObserverEvent) => void | Promise<void>;
+/** Input of `ChatEngine.complete`. */
+export interface ChatCompletionInput {
+  messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+  /** Overrides the model of the chat plugin (`CSP_CHAT_MODEL`). */
+  model?: string;
+  maxTokens: number;
+  signal: AbortSignal;
+}
 export interface ChatEngine {
   stream(
     messages: { role: 'user' | 'assistant'; content: string }[],
@@ -190,6 +198,13 @@ export interface ChatEngine {
    * Returns the unsubscribe function.
    */
   observe?(observer: ChatObserver): () => void;
+  /**
+   * One-shot completion without tools, with the provider of the chat plugin.
+   * Resolves with the text only; rejects with a generic `Error` that carries no
+   * key, URL or provider text. Not counted against the chat limits and not
+   * observed. Missing when the chat plugin runs without a provider (demo).
+   */
+  complete?(input: ChatCompletionInput): Promise<string>;
 }
 export interface SwetrixConfig {
   projectId: string;
@@ -416,6 +431,33 @@ export interface AdminTopicOptions {
 export interface AdminTransport {
   publish(topic: string, payload: unknown): void;
 }
+/** Read interface of `admin-chats` (`admin.service('chats')`) for classification plugins. */
+export interface AdminChatsReaderV1 {
+  version: 1;
+  /** `false`: no message text is stored, `listForClassification` returns nothing. */
+  contentStored: boolean;
+  retentionDays: number;
+  /**
+   * Conversations with `lastActivityAt` in `[lastActivityFrom, lastActivityTo]`,
+   * ascending by `(lastActivityAt, id)`. Only user messages (at most 5 per
+   * conversation, each cut to 1000 characters); conversations without user text
+   * are left out. Times are epoch ms.
+   */
+  listForClassification(query: {
+    lastActivityFrom: number;
+    lastActivityTo: number;
+    limit: number;
+    after?: { at: number; id: string };
+  }): Promise<{
+    items: {
+      id: string;
+      startedAt: number;
+      lastActivityAt: number;
+      userMessages: string[];
+    }[];
+    next: { at: number; id: string } | null;
+  }>;
+}
 /** Contract of the admin plugin, available as `ServerContext.admin`. */
 export interface AdminContext {
   /** Only possible during plugin `setup`. Throws on an invalid or duplicate id. */
@@ -445,6 +487,10 @@ export interface AdminContext {
   demo: boolean;
   /** Returns `db` or throws `StorageNotConfiguredError` for `module`. */
   requireDb(module: string): AdminDatabase;
+  /** Offers a service to other admin plugins; `name` matches `^[a-z][a-z0-9-]*$`. Throws on an invalid or duplicate name. */
+  provideService(name: string, service: unknown): void;
+  /** The service of that name, `undefined` if nobody provides it (yet). */
+  service<T>(name: string): T | undefined;
 }
 export interface ServerContext {
   locale: Locale;
