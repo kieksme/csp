@@ -391,6 +391,16 @@ Das optionale Plugin `@kieksme/csp-plugin-admin-realtime` ([Echtzeit-Updates](ad
 
 Feste Werte ohne Konfiguration: Ereignisgrenze 256 KiB, Snapshot-Timeout 5 Sekunden, Themenformat und höchstens 64 Zeichen je Thema. Der eigene Origin folgt `CSP_TRUST_PROXY`; hinter einem TLS-terminierenden Proxy daher `CSP_TRUST_PROXY=true` oder den öffentlichen Origin in `CSP_ADMIN_WS_ALLOWED_ORIGINS` setzen. Der Hub läuft im API-Prozess: ein Replikat mit der Strategie `Recreate`.
 
+## Admin-Teil von Kuma
+
+Der Admin-Teil von `@kieksme/csp-plugin-kuma` ([Admin-Teil von Kuma](admin.md#admin-teil-von-kuma)) ist nur wirksam, wenn das Plugin `admin` installiert ist. Die Variable wird erst dann geprüft (nicht im öffentlichen `configSchema`); ohne `admin` hat jeder Wert keine Wirkung und verhindert den Start nicht. Sie gehört nie zu `publicConfig` oder zum Browser-Bundle. Ein leerer String zählt als nicht gesetzt. Ein ungültiger Wert bricht den Start ab; die Fehlermeldung nennt die Variable und die Regel, nie den Wert.
+
+| Variable                            | Zweck                                                                          | Pflicht | Standard | Grenzen                                   | Build/Runtime   |
+| ----------------------------------- | ------------------------------------------------------------------------------ | ------- | -------- | ----------------------------------------- | --------------- |
+| `CSP_ADMIN_STATUS_INTERVAL_SECONDS` | Abstand der Abrufe der Statusseite durch den Poller des Admin-Teils (Sekunden) | nein    | `30`     | ganze Zahl von 5 bis 300; nur mit `admin` | Runtime, Server |
+
+Der Poller läuft einmal je Prozess, unabhängig von der Zahl der Admin-Clients, und umgeht den 30-Sekunden-Cache des öffentlichen Plugins. Kuma sieht damit höchstens einen Abruf je Intervall (je ein Aufruf der beiden Statusseiten-Endpunkte) vom Poller plus höchstens einen je 30 Sekunden vom öffentlichen Portal; beides sind lesende Abrufe der öffentlichen Statusseite. Ein kürzeres Intervall erhöht die Last auf Kuma, ein längeres macht „live“ weniger aktuell. `CSP_KUMA_URL` und `CSP_KUMA_SLUG` gelten unverändert (siehe [SIGNL4 und Uptime Kuma](#signl4-und-uptime-kuma)); es gibt keinen zweiten Kuma-Zugang.
+
 ## Datadog
 
 Optionales Plugin: `@kieksme/csp-plugin-datadog`. Alle nachfolgenden Optionen sind **Server-Runtime** und werden beim API-Start geprüft. Sie gehören nicht in `public`, `VITE_*` oder das Browser-Bundle. [Einrichtung und Betriebsgrenzen](datadog.md).

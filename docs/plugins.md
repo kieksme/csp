@@ -2,16 +2,16 @@
 
 ## Mitgelieferte Plugins
 
-| Paket                                | ID               | Funktionen                                                                | Produktionskonfiguration                                 |
-| ------------------------------------ | ---------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `@kieksme/csp-plugin-contact`        | `contact`        | Notfall-Hotline und Kontakt-Wissensquelle                                 | `CSP_CONTACT_PHONE`                                      |
-| `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Bilder, vCards, Schichten und Alerts                         | API-Key und Team-ID                                      |
-| `@kieksme/csp-plugin-kuma`           | `kuma`           | Monitorstatus und Vorfall der veröffentlichten Statusseite                | URL und Statusseiten-Slug                                |
-| `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks/-vorlagen, FAQ und Chat-Quellen                     | `CSP_CONTENT_PATH`                                       |
-| `@kieksme/csp-plugin-chat`           | `chat`           | Gestreamte Antworten aus statischen und Live-Quellen                      | Provider, Modell und gegebenenfalls API-Key              |
-| `@kieksme/csp-plugin-admin`          | `admin`          | Geschützte Admin-API unter `/admin/api/v1` mit OIDC-Anmeldung             | `CSP_ADMIN_OIDC_*`, Berechtigungsregel                   |
-| `@kieksme/csp-plugin-admin-chats`    | `admin-chats`    | KI-Chats aufzeichnen, schreibgeschützt unter `/admin/api/v1/chats`        | `CSP_ADMIN_DATABASE_URL`, `CSP_ADMIN_CHATS_*` (optional) |
-| `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (optional, nach `admin`) | optional `CSP_ADMIN_WS_*`                                |
+| Paket                                | ID               | Funktionen                                                                                            | Produktionskonfiguration                                                |
+| ------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `@kieksme/csp-plugin-contact`        | `contact`        | Notfall-Hotline und Kontakt-Wissensquelle                                                             | `CSP_CONTACT_PHONE`                                                     |
+| `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Bilder, vCards, Schichten und Alerts                                                     | API-Key und Team-ID                                                     |
+| `@kieksme/csp-plugin-kuma`           | `kuma`           | Monitorstatus und Vorfall der veröffentlichten Statusseite; mit `admin` Statusmonitor im Admin-Portal | URL und Statusseiten-Slug; optional `CSP_ADMIN_STATUS_INTERVAL_SECONDS` |
+| `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks/-vorlagen, FAQ und Chat-Quellen                                                 | `CSP_CONTENT_PATH`                                                      |
+| `@kieksme/csp-plugin-chat`           | `chat`           | Gestreamte Antworten aus statischen und Live-Quellen                                                  | Provider, Modell und gegebenenfalls API-Key                             |
+| `@kieksme/csp-plugin-admin`          | `admin`          | Geschützte Admin-API unter `/admin/api/v1` mit OIDC-Anmeldung                                         | `CSP_ADMIN_OIDC_*`, Berechtigungsregel                                  |
+| `@kieksme/csp-plugin-admin-chats`    | `admin-chats`    | KI-Chats aufzeichnen, schreibgeschützt unter `/admin/api/v1/chats`                                    | `CSP_ADMIN_DATABASE_URL`, `CSP_ADMIN_CHATS_*` (optional)                |
+| `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (optional, nach `admin`)                             | optional `CSP_ADMIN_WS_*`                                               |
 
 Die Plugins `contact`, `signl4`, `kuma`, `content`, `chat` und `datadog` stellen zusätzlich WebMCP-Tools für Browser-Agenten bereit: `signl4_*` (Dienst, Schichtplan, Team, vCard, Alerts), `kuma_get_status`, `contact_get_hotline`, `content_*` (FAQ, Prozesse, Ticketvorlagen), `datadog_*` (Bereitschaft, Monitore, SLOs, Cases) und `chat_ask`; die Teams-, Slack- und Telegram-Plugins sowie `swetrix` stellen keine Tools bereit. Die Liste mit Parametern steht unter [WebMCP](webmcp.md). Mit dem Hinzufügen oder Entfernen eines Plugins ändern sich die Tools automatisch; `public.webmcp: false` schaltet sie ab.
 
@@ -52,6 +52,8 @@ Weiter: [Plugin-SDK](plugin-sdk.md), [Konfiguration](configuration.md), [API](ap
 ## Admin-Chats
 
 `@kieksme/csp-plugin-admin-chats` benötigt `chat` (harte Abhängigkeit) und lädt nach `admin` (`optionalRequires`). Es zeichnet jede KI-Anfrage von `POST /api/v1/chat` über `ctx.chat.observe` auf und liefert sie schreibgeschützt als Admin-Modul `chats` (`/admin/api/v1/chats`). Ohne `admin` bleibt es ohne Wirkung, ohne Datenbank antworten die Routen mit 503, im Demo-Modus zeigt es synthetische Daten. Es hat keine Browser-Oberfläche und ist in `apps/demo` registriert, nicht in `apps/northstar` und der Kunden-Vorlage. Chat-Inhalt ist personenbezogene Daten: Aufbewahrung (`CSP_ADMIN_CHATS_RETENTION_DAYS`, Standard 30 Tage) und `CSP_ADMIN_CHATS_STORE_CONTENT` in [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung). [Aktivierung, Routen und Tabellen](admin.md#modul-chats).
+
+`@kieksme/csp-plugin-kuma` (ID `kuma`) hat zusätzlich einen Admin-Teil im selben Paket (`cspPlugin.admin: "./admin"`, `optionalRequires: ['admin']`): Mit `admin` registriert es das Modul `kuma` (`GET /admin/api/v1/kuma/status`), das Thema `kuma.status` und einen Poller, und die Admin-Oberfläche zeigt den Abschnitt „Status“ live (mit `admin-realtime`) oder per Abfrage. Ohne `admin` ändert sich nichts. Aktivierung gemeinsam mit `admin`; die Variable `CSP_ADMIN_STATUS_INTERVAL_SECONDS` ist nur dann wirksam. [Admin-Teil von Kuma](admin.md#admin-teil-von-kuma).
 
 `@kieksme/csp-plugin-admin-realtime` (ID `admin-realtime`) ist optional und lädt nach `admin` (`optionalRequires`); ohne `admin` richtet es nichts ein. Es ergänzt `GET /admin/ws` (WebSocket) und lässt `ctx.admin.publish` Ereignisse an angemeldete Admin-Clients verteilen. Es ist in `apps/demo`, `apps/northstar` und der Kunden-Vorlage nicht registriert und erzeugt keine sichtbaren Texte. [Protokoll, Close-Codes und Betriebsgrenzen](admin.md#echtzeit-updates-adminws).
 
