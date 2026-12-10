@@ -10,6 +10,7 @@ import { build, createServer as createViteServer, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { build as bundle } from 'esbuild';
 import { htmlLang, type Env } from '@kieksme/csp-sdk';
+import { buildAdminSpa } from './admin.js';
 import { generateRegistry } from './index.js';
 import * as ui from './ui.js';
 import { resolveWebPort } from './web-port.js';
@@ -238,10 +239,15 @@ for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>void app.close
     outfile: join(directory, 'dist-api/server.js'),
   });
   await cp(file, join(directory, 'dist-api/portal.config.json'));
+  // Admin parts go into their own SPA below dist-api/, never into the public dist/.
+  const admin = await buildAdminSpa(directory, loaded.profile.plugins);
   console.log(
     ui.success(
       `Build abgeschlossen in ${ui.duration(performance.now() - started)} ` +
-        ui.colors.dim('→ dist/ (Frontend), dist-api/ (API)'),
+        ui.colors.dim(
+          '→ dist/ (Frontend), dist-api/ (API)' +
+            (admin ? ', dist-api/admin/ (Admin)' : ''),
+        ),
     ),
   );
 }

@@ -1,17 +1,17 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Den Modulvertrag im Browser, die Browser-Anbindung an `/admin/ws` (Hook, Statusanzeige, Polling-Rückfall) und einen Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Module liefern ihre Navigationsabschnitte über den [Browser-Modulvertrag](#browser-modulvertrag) und werden pro Instanz in die SPA gebaut ([Instanz-Build](#instanz-build)). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Die Browser-Anbindung an `/admin/ws` (Hook, Statusanzeige, Polling-Rückfall) und ein Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
 
 ## Architektur und Pfade
 
 - Das Plugin läuft im bestehenden Fastify-Host der Instanz. Es gibt keinen zusätzlichen Prozess und keinen zusätzlichen Port.
-- Alle Routen liegen unter `/admin/api/v1`. Das Plugin selbst liefert `GET /admin/api/v1/me`; weitere Routen kommen von Admin-Modulen unter `/admin/api/v1/<modul-id>/…`.
+- Alle Routen liegen unter `/admin/api/v1`. Das Plugin selbst liefert `GET /admin/api/v1/me` und `GET /admin/api/v1/modules`; weitere Routen kommen von Admin-Modulen unter `/admin/api/v1/<modul-id>/…`.
 - `GET /admin`, `GET /admin/client-config.json` und die statischen Dateien der Oberfläche liegen außerhalb von `/admin/api` (siehe [Oberfläche](#oberfläche)). Ohne das Plugin antwortet jeder `/admin*`-Pfad mit 404 und keine bestehende Route ändert sich.
-- Das Plugin ist in `apps/demo` eingetragen (siehe [Demo-Modus](#demo-modus)). In `apps/northstar` und in der Kunden-Vorlage ist es nicht enthalten; es gehört wie jedes andere Plugin über `csp plugin add @kieksme/csp-plugin-admin` in die Instanz.
+- Das Plugin ist in `apps/demo` eingetragen (siehe [Demo-Modus](#demo-modus)). In `apps/northstar` und in der Kunden-Vorlage ist es nicht eingetragen; es gehört wie jedes andere Plugin über `csp plugin add @kieksme/csp-plugin-admin` in die Instanz.
 
 ## Oberfläche
 
-Die Admin-SPA ist ein eigener Vite-Build im Paket (Quellen `packages/plugin-admin/spa/`, Ausgabe `dist/spa/`), der mit dem Paket veröffentlicht wird. Der Server des Plugins liest `dist/spa` beim Start einmal in einen In-Memory-Index (relativer Pfad zu Datei und Content-Type) und liefert sie im API-Prozess aus; es gibt keinen zusätzlichen Prozess, keine zusätzliche Server-Abhängigkeit und kein Dateisystem-Lookup pro Anfrage, sodass Pfad-Traversal ausgeschlossen ist. Änderungen an der SPA brauchen deshalb einen Neustart der API (nur in der Entwicklung relevant). Der Content-Type richtet sich nach einer Allowlist der Endungen (`html`, `js`, `css`, `svg`, `png`, `json`, `woff2`, `txt`, sonst `application/octet-stream`). Der Browser-Export (`./browser`) importiert keinen Code der SPA, sie gelangt also nie in das öffentliche Portal-Bundle. Der Browser-Export (`./browser`) importiert keinen Code der SPA, sie gelangt also nie in das öffentliche Portal-Bundle.
+Die Admin-SPA ist ein eigener Vite-Build (Quellen `packages/plugin-admin/spa/`). Im Paket liegt die Ausgabe in `dist/spa/` (ohne Module), eine Instanz baut sie mit ihren Modulen nach `dist-api/admin/` ([Instanz-Build](#instanz-build)). Der Server des Plugins sucht beim Start in dieser Reihenfolge: `options.assetsDir` von `createAdminPlugin`, wenn gesetzt; sonst `<Arbeitsverzeichnis>/dist-api/admin/`, wenn dort eine `index.html` liegt; sonst das mitgelieferte `dist/spa/`. Es gibt dafür keine Umgebungsvariable. Er liest das gewählte Verzeichnis beim Start einmal in einen In-Memory-Index (relativer Pfad zu Datei und Content-Type) und liefert sie im API-Prozess aus; es gibt keinen zusätzlichen Prozess, keine zusätzliche Server-Abhängigkeit und kein Dateisystem-Lookup pro Anfrage, sodass Pfad-Traversal ausgeschlossen ist. Änderungen an der SPA brauchen deshalb einen Neustart der API (nur in der Entwicklung relevant). Der Content-Type richtet sich nach einer Allowlist der Endungen (`html`, `js`, `css`, `svg`, `png`, `json`, `woff2`, `txt`, sonst `application/octet-stream`). Der öffentliche Browser-Export (`./browser`) des Plugins importiert keinen Code der SPA, sie gelangt also nie in das öffentliche Portal-Bundle ([Bundle-Trennung](#bundle-trennung)).
 
 | Pfad                                                | Antwort                                                                                                         |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -22,9 +22,9 @@ Die Admin-SPA ist ein eigener Vite-Build im Paket (Quellen `packages/plugin-admi
 | `/admin/client-config.json`                         | Konfiguration für die SPA, siehe unten                                                                          |
 | `/admin/api/…`                                      | nie vom Fallback beantwortet; unbekannte Pfade bleiben 404 hinter dem Wächter                                   |
 
-Andere Methoden als `GET` und `HEAD` auf Nicht-API-Pfaden ergeben 404. Pfad-Traversal (`..`, kodiert, mit Backslash oder NUL) liefert nie Dateien außerhalb des Index, sondern 404 oder `index.html`. Ist das Paket nicht gebaut und fehlt `dist/spa/index.html`, startet der Host trotzdem, schreibt beim Start eine `warn`-Meldung mit dem Hinweis, die SPA zu bauen, und `/admin` sowie Pfade darunter außerhalb der API antworten 404; die API und `client-config.json` bleiben unberührt.
+Andere Methoden als `GET` und `HEAD` auf Nicht-API-Pfaden ergeben 404. Pfad-Traversal (`..`, kodiert, mit Backslash oder NUL) liefert nie Dateien außerhalb des Index, sondern 404 oder `index.html`. Fehlt in allen Verzeichnissen der Suche eine `index.html` (Paket nicht gebaut), startet der Host trotzdem, schreibt beim Start eine `warn`-Meldung mit dem Hinweis, die SPA zu bauen, und `/admin` sowie Pfade darunter außerhalb der API antworten 404; die API und `client-config.json` bleiben unberührt.
 
-Die Oberfläche zeigt im angemeldeten Zustand eine Kopfzeile mit Titel „Administration“ plus Instanzname, im Demo-Modus mit der Kennzeichnung „Demo, synthetische Daten“, und dem Konto-Menü (Menü-Button mit dem Namen aus `/admin/api/v1/me`; das Menü enthält Name, Anbieter und „Abmelden“), die Navigation (unter 768 px Breite hinter einem Menü-Button) mit dem Eintrag „Startseite“ und eine Startseite mit dem Leerzustand „Noch keine Module installiert“. Texte, `lang` und Dokumenttitel folgen der Instanz-Locale (`de-Sie`, `de-Du`, `en`, siehe [Mehrsprachigkeit](i18n.md)); die Texte stehen im Katalog des Plugins unter `admin.ui.*`. Bedienung per Tastatur, Skip-Link, Fokusführung und ein responsives Layout ab 320 px Breite sind Teil der Oberfläche. Es gibt nur ein helles Theme.
+Die Oberfläche zeigt im angemeldeten Zustand eine Kopfzeile mit Titel „Administration“ plus Instanzname, im Demo-Modus mit der Kennzeichnung „Demo, synthetische Daten“, und dem Konto-Menü (Menü-Button mit dem Namen aus `/admin/api/v1/me`; das Menü enthält Name, Anbieter und „Abmelden“), die Navigation (unter 768 px Breite hinter einem Menü-Button) mit dem Eintrag „Startseite“ und den Abschnitten der Module und eine Startseite. Ohne Module und ohne Ladefehler zeigt sie den Leerzustand „Noch keine Module installiert“, mit Abschnitten den Satz „Wählen Sie einen Bereich in der Navigation.“. Texte, `lang` und Dokumenttitel folgen der Instanz-Locale (`de-Sie`, `de-Du`, `en`, siehe [Mehrsprachigkeit](i18n.md)); die Texte stehen im Katalog des Plugins unter `admin.ui.*`. Bedienung per Tastatur, Skip-Link, Fokusführung und ein responsives Layout ab 320 px Breite sind Teil der Oberfläche. Es gibt nur ein helles Theme.
 
 Die SPA hat ein eigenes, schmales Stylesheet mit festen Farben und folgt nicht `theme.tokens` des Portals: Akzent `--accent` (Blau, `#0b5cad`) und Fehlerfarbe `--danger` (Rot, `#b42318`, im Portal heißt `--danger` ebenfalls so, ist dort aber orange). Der Demo-Hinweis ist eine Information mit Akzentbalken; `--danger` ist Fehlern, dem Hinweis „Sitzung abgelaufen“ und der Demo-Kennzeichnung in der Kopfzeile vorbehalten.
 
@@ -270,9 +270,19 @@ Die Entra-Werte dieses Plugins sind unabhängig von `CSP_ENTRA_*` des Support-Pr
 
 `CSP_ADMIN_OIDC_PRESET=generic` mit Issuer-URL und Client-ID genügt für jeden Anbieter mit Discovery-Dokument und signierten JWT-Access-Tokens (`RS256`, `PS256` oder `ES256`). Rollen oder Gruppen werden über `CSP_ADMIN_OIDC_ROLES_CLAIM` (Standard `roles`) gelesen. Claim-Namen, die selbst Punkte oder URLs enthalten, werden nicht unterstützt. Opake Tokens und Introspektion sind nicht Teil des Plugins. Für die Admin-SPA muss der Anbieter einen öffentlichen Client mit Authorization Code Flow und PKCE `S256` anbieten. Als Redirect-URI `https://<host>/admin/auth/callback` und als Abmelde-Weiterleitung `https://<host>/admin/` eintragen; Discovery und Token-Endpoint müssen dieselbe Origin wie der Issuer haben. Ein `end_session_endpoint` ist optional (ohne ihn meldet die SPA nur lokal ab).
 
+## `GET /admin/api/v1/modules`
+
+Antwort 200 mit den IDs der registrierten Server-Module (`AdminContext.registerModule`), in Registrierungsreihenfolge, hinter dem Wächter:
+
+```json
+{ "modules": ["example"] }
+```
+
+Die SPA fragt die Liste nach `/me` ab und markiert damit Abschnitte, deren Server-Modul fehlt („Modul nicht konfiguriert“). Schlägt die Abfrage fehl, gilt dieselbe Fehlerbehandlung wie bei `/me`. `modules` ist wie `me` eine reservierte Modul-ID.
+
 ## Entwicklungsmodus
 
-Die SPA ist ein Build-Artefakt ohne eigenen Dev-Server. Lokal zuerst `pnpm build` ausführen (erzeugt `packages/plugin-admin/dist/spa/`), dann `pnpm dev:api` starten und `http://localhost:3001/admin/` öffnen. Die Oberfläche läuft im API-Prozess; der Vite-Dev-Server auf Port 5173 kennt `/admin` nicht. Nach Änderungen an der SPA ist erneut `pnpm build` und ein Neustart der API nötig (der Index wird beim Start gelesen). Die Redirect-URI im Entwicklungsmodus ist `http://localhost:3001/admin/auth/callback`; als Demo-Login braucht es keinen Anbieter.
+Die SPA ist ein Build-Artefakt ohne eigenen Dev-Server. Lokal zuerst `pnpm build` ausführen (erzeugt `packages/plugin-admin/dist/spa/` und `apps/demo/dist-api/admin/`), dann `pnpm dev:api` starten und `http://localhost:3001/admin/` öffnen. Die Oberfläche läuft im API-Prozess; der Vite-Dev-Server auf Port 5173 kennt `/admin` nicht. Nach Änderungen an der SPA ist erneut `pnpm build` und ein Neustart der API nötig (der Index wird beim Start gelesen); für `apps/demo` genügt `pnpm --filter csp-demo build` (baut `dist-api/admin/` neu). Die Redirect-URI im Entwicklungsmodus ist `http://localhost:3001/admin/auth/callback`; als Demo-Login braucht es keinen Anbieter.
 
 ## Demo-Modus
 
@@ -284,7 +294,7 @@ Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` startet das Plugin ohne Identit�
 
 ## Modulvertrag
 
-Module sind eigene Pakete (`csp-plugin-admin-*`) oder Admin-Teile bestehender Plugins. Der Vertrag liegt im SDK (`@kieksme/csp-sdk`) und ist rein serverseitig.
+Module sind eigene Pakete (`csp-plugin-admin-*`) oder Admin-Teile bestehender Plugins. Der Vertrag liegt im SDK (`@kieksme/csp-sdk`); dieser Abschnitt beschreibt die Serverseite, der Browser-Teil steht unter [Browser-Modulvertrag](#browser-modulvertrag).
 
 ```ts
 import type { ServerPlugin } from '@kieksme/csp-sdk';
@@ -309,7 +319,7 @@ export default {
 
 - `requires: ['admin']` erzwingt das Admin-Plugin. Mit `optionalRequires: ['admin']` ist es nur eine Ladereihenfolge: ist `admin` in der Plugin-Liste, wird es zuerst eingerichtet; fehlt es, wird die ID ignoriert und `ctx.admin` ist `undefined`. `optionalRequires` muss in Manifest und Exporten übereinstimmen, wie `requires`.
 - Plugins mit optionalem Admin-Teil prüfen in `setup` `if (ctx.admin)`; erst dann registrieren sie ein Modul.
-- `ctx.admin.registerModule({ id, routes })` ist nur während `setup` möglich. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` sein und muss eindeutig sein, sonst wird ein Fehler geworfen. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`; ein Modul kann nur Routen unterhalb seines Präfixes anlegen.
+- `ctx.admin.registerModule({ id, routes })` ist nur während `setup` möglich. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` oder `modules` sein und muss eindeutig sein, sonst wird ein Fehler geworfen. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`; ein Modul kann nur Routen unterhalb seines Präfixes anlegen.
 - `ctx.admin.modules.has(id)` ist wahr, sobald das Modul registriert ist.
 - `ctx.admin.identity(request)` liefert die Identität des Wächters; außerhalb einer geschützten Anfrage wirft der Aufruf einen Fehler.
 - `ctx.admin.db` ist der optionale Datenbankzugriff (`AdminDatabase`), `ctx.admin.demo` zeigt den Demo-Modus an und `ctx.admin.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError`. Details: [Datenbank und Migrationen](#datenbank-und-migrationen).
@@ -320,7 +330,83 @@ export default {
 - `AdminContext` bietet weder die rohe Fastify-Instanz noch eine Möglichkeit, den Wächter zu entfernen oder zu umgehen. Jede Route unter `/admin/api/` ist unabhängig vom Modul geschützt.
 - Der Wächter wirkt auf Routen, die nach dem Einrichten des Admin-Plugins entstehen. Module deshalb über `requires` oder `optionalRequires` nach `admin` laden.
 
-Der CORS-Schutz des Cores erlaubt nur `GET` und `POST`; Module sollten sich darauf beschränken. Ein optionales Manifestfeld `cspPlugin.admin` (`"./admin"`, mit Export `./admin` im Paket) ist für künftige Admin-Oberflächen vorgesehen. Die CLI prüft es, die erzeugten Registrierungen importieren es nicht, damit Admin-Code nicht in das öffentliche Portal-Bundle gelangt.
+Der CORS-Schutz des Cores erlaubt nur `GET` und `POST`; Module sollten sich darauf beschränken. Ein optionales Manifestfeld `cspPlugin.admin` (`"./admin"`, mit Export `./admin` im Paket) kennzeichnet den Admin-Teil eines bestehenden Plugins. Die CLI prüft es; die erzeugten Registrierungen `portal.browser.ts` und `portal.server.ts` importieren `./admin` nie, damit Admin-Code nicht in das öffentliche Portal-Bundle gelangt. Stattdessen baut `csp build-admin` den Admin-Teil in die Admin-SPA ([Instanz-Build](#instanz-build)).
+
+## Browser-Modulvertrag
+
+Der Browser-Teil eines Moduls beschreibt seine Navigationsabschnitte. Die Typen liegen im SDK (`@kieksme/csp-sdk`, nur Typen plus `AdminApiError`):
+
+```ts
+import type { AdminBrowserPlugin } from '@kieksme/csp-sdk';
+
+export default {
+  id: 'admin-example',
+  sdkVersion: cspPlugin.sdkVersion,
+  // ID des serverseitigen AdminModule; ohne `module` gilt das Modul als immer konfiguriert.
+  module: 'example',
+  messages, // optional, Schlüssel `<plugin-id>.<schlüssel>` in de-Sie, de-Du und en
+  sections: [
+    {
+      id: 'example', // ^[a-z][a-z0-9-]*$, Route /admin/example
+      label: 'admin-example.nav', // Message-Key oder Klartext
+      order: 10,
+      component: ExampleSection, // ComponentType<AdminBrowserContext>
+    },
+  ],
+} satisfies AdminBrowserPlugin;
+```
+
+| Typ                   | Inhalt                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AdminBrowserPlugin`  | `PluginMeta` plus `module?: string`, `sections: AdminSection[]`, `messages?: Catalogs`                                                         |
+| `AdminSection`        | `id`, `label` (Message-Key oder Klartext), `order: number`, `component`                                                                        |
+| `AdminBrowserContext` | Props der Komponente: `locale`, `t` (Katalog der SPA plus `messages` aller Module), `identity` (`name`, `provider`, `demo`; kein Token), `api` |
+| `AdminApiClient`      | `api<T>(path, { method?: 'GET' \| 'POST', body?, signal? }) => Promise<T>`; wirft `AdminApiError` (Feld `status`) bei einem Fehlerstatus       |
+
+`AdminApiError` wird wie `StorageNotConfiguredError` über das Feld `code` geprüft (`isAdminApiError(err)`), nicht über `instanceof`, weil Pakete eine eigene SDK-Kopie bündeln können.
+
+**Zwei Wege, ein Modul einzubinden.**
+
+- Eigenes Paket `csp-plugin-admin-<name>` (Plugin-ID `admin-<name>`): Der `./browser`-Export ist der Admin-Teil. Die CLI erkennt das am Paketnamen, lässt das Paket deshalb in `portal.browser.ts` weg und nimmt es nur in `portal.server.ts` auf.
+- Bestehendes Plugin mit `cspPlugin.admin: "./admin"`: Der `./admin`-Export ist der Admin-Teil, sein `./browser`-Export bleibt der öffentliche Teil des Portals.
+
+In beiden Fällen ist der Default-Export des Moduls ein `AdminBrowserPlugin`.
+
+**Navigation und Routen.** Die Shell zeigt „Startseite“ zuerst, danach die Abschnitte aller Module nach `order`, bei Gleichstand nach `id`. Jeder Abschnitt ist ein Link auf `/admin/<id>` (`aria-current="page"` auf der aktiven Seite); ein Reload auf dieser URL zeigt dieselbe Seite. Die Shell setzt die Überschrift (`h1`, aus `label`) und rendert darunter die `component`; Modulcode beginnt deshalb mit `h2`. Jeder Abschnitt läuft in einer React-Fehlergrenze: ein werfendes Modul zeigt einen lokalisierten Fehlerhinweis, Navigation und Konto-Menü bleiben nutzbar.
+
+**Prüfung und Zustände.** Die SPA prüft jedes geladene Modul defensiv. Abschnitts-IDs müssen dem Muster entsprechen, dürfen nicht `auth`, `assets`, `api` oder `ws` sein und müssen über alle Module eindeutig sein (der erste Abschnitt in Plugin-Reihenfolge gewinnt); ungültige Abschnitte werden übersprungen. Ein Modul mit ungültiger Form gilt wie ein nicht ladbares.
+
+| Zustand                                                         | Anzeige                                                                                                     |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `module` fehlt in `GET /admin/api/v1/modules`                   | Der Abschnitt bleibt in der Navigation und zeigt statt der Komponente „Modul nicht konfiguriert“            |
+| Das Modul lässt sich nicht laden (Import wirft, ungültige Form) | Die Startseite nennt den Paketnamen des Moduls; die übrigen Abschnitte bleiben nutzbar, nie ein Startfehler |
+| Keine Abschnitte, keine Ladefehler                              | „Noch keine Module installiert“                                                                             |
+| Abschnitte vorhanden                                            | „Wählen Sie einen Bereich in der Navigation.“                                                               |
+
+## Instanz-Build
+
+Admin-Teile werden zur Build-Zeit pro Instanz in die SPA gebaut, nicht zur Laufzeit geladen. Der Befehl
+
+```sh
+csp build-admin [--config <datei>]
+```
+
+liest die Plugin-Namen wie `csp plugin list` (`plugins` in `portal.config.json` bzw. `portal.plugins.json`), sammelt je Plugin den Admin-Teil (`csp-plugin-admin-*` über `<paket>/browser`, Plugins mit `cspPlugin.admin` über `<paket>/admin`; das Plugin `admin` selbst und Plugins ohne Admin-Teil tragen nichts bei), schreibt `.csp/admin-modules.ts` und baut die SPA mit Vite nach `dist-api/admin/`. Die Datei enthält je Modul einen dynamischen `import()`, damit ein Modul, das beim Laden wirft, die Shell nicht blockiert. Ohne das Plugin `admin` wird nichts gebaut. Es entstehen keine Dateien in `dist/`.
+
+`csp build` ruft den Schritt nach dem Portal-Build mit auf, sobald das Plugin `admin` installiert ist. `apps/demo` hängt ihn an sein `build`-Skript (`pnpm --filter csp-demo build`). `csp start` und `apps/demo` starten mit dem Instanzverzeichnis als Arbeitsverzeichnis, daher findet der Server `dist-api/admin/` ohne Konfiguration ([Suchreihenfolge](#oberfläche)). Eine Instanz ohne Build, oder ein Start aus einem anderen Verzeichnis, liefert die SPA aus dem Paket (`dist/spa/`) ohne Module. Der Build löst React wie `csp build` über `@kieksme/csp-core` auf, es gibt also eine Kopie; `oidc-client-ts` ist eine Abhängigkeit des Plugin-Pakets, die Quellen der SPA (`spa/`, `src/messages.ts`, `src/demo-token.ts`) werden mit dem Paket veröffentlicht. `dist-api/` und `.csp/` sind in Git ignoriert.
+
+## Sicherheit der Browser-Module
+
+- Der API-Client sendet das Token nur an `/admin/api/v1/…` desselben Origins. Er löst `'/admin/api/v1' + path` mit `new URL` auf und lehnt (ohne Netzaufruf) Pfade ab, die nicht mit `/` beginnen, den Origin ändern, `//` enthalten oder nach der Normalisierung (auch `..`, `%2e%2e`) nicht unter `/admin/api/v1/` liegen. Er sendet `credentials: 'omit'` und `cache: 'no-store'`, erlaubt nur `GET` und `POST` und holt das Token bei jedem Aufruf frisch aus dem Auth-Client. Bei 401 wechselt die Shell wie bei `/me` in „Sitzung abgelaufen“.
+- Modulcode erhält weder den Token-Speicher noch den OIDC-Client noch das Token selbst, nur `identity` ohne Token und den API-Client.
+- **Modulcode läuft im selben Dokument wie die Shell.** Er ist damit vertrauenswürdiger Code und kommt nur aus installierten Paketen der Instanz; der Vertrag begrenzt Token und Pfade, ist aber keine Sandbox (keine Iframes). Ein Modul könnte etwa selbst `sessionStorage` lesen. Pakete deshalb wie jede andere Abhängigkeit prüfen.
+- Die strenge CSP der SPA gilt unverändert (`script-src 'self'`, `style-src 'self'`): kein Inline-Skript und kein Inline-Style. Zusätzliche Chunks der Module kommen von `'self'`.
+
+## Bundle-Trennung
+
+Admin-Code darf nie im öffentlichen Bundle einer Instanz liegen. Dafür sorgen drei Regeln: Der öffentliche Browser-Export des Plugins `admin` ist ein Stub ohne Admin-Code; `./admin` und `csp-plugin-admin-*`-Browser-Exporte stehen nie in `portal.browser.ts`; die Admin-SPA liegt in `dist-api/admin/` statt in `dist/`. `pnpm test:bundle` (Teil von `pnpm check`, läuft nach `pnpm build`) prüft das: Der Node-Test durchsucht alle `.js`, `.css`, `.html` und `.map` in `apps/demo/dist`, `apps/northstar/dist` und `templates/customer/dist` nach Admin-Markern (`/admin/api/v1`, `admin.ui.`, `csp-admin-spa` und den Markern der Testmodule) und schlägt fehl, wenn einer vorkommt. Fehlt ein Verzeichnis, verweist der Test auf `pnpm build`. Kontrollen stellen sicher, dass er nicht leer läuft: Dieselbe Suche findet die Marker in `packages/plugin-admin/dist/spa` und in einem Verzeichnis mit eingeschleustem Marker.
+
+Zum Testen des Vertrags liegen Testmodule in `tests/fixtures/admin-modules/` (Form `./browser`, Form `./admin`, nicht konfiguriert, defekt). `tests/browser/admin-modules.spec.ts` prüft sie gegen den Host `tests/helpers/admin-modules-server.ts` (Port 3021).
 
 ## Echtzeit-Updates (`/admin/ws`)
 
@@ -441,6 +527,6 @@ Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der sta
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server, Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Nicht enthalten sind die Fachmodule (Chats, Tickets, Themen) und deren Tabellen, Aufbewahrungsfristen für Chat-Inhalte, der Modulvertrag im Browser (Navigationsabschnitte aus Modulen, Browser-API-Client) und ein Hell/Dunkel-Umschalter. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite (Hook für Themen, Verbindungsstatus in der Shell, Polling-Rückfall, Playwright-Test) folgt in einer eigenen Änderung und ist noch nicht enthalten. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server und im Browser (Navigationsabschnitte, API-Client, Instanz-Build), Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Nicht Teil dieser Version sind die Fachmodule (Chats, Tickets, Themen) und deren Tabellen, Aufbewahrungsfristen für Chat-Inhalte, das Laden von Modulen zur Laufzeit und ein Hell/Dunkel-Umschalter. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite (Hook für Themen, Verbindungsstatus in der Shell, Polling-Rückfall, Playwright-Test) folgt in einer eigenen Änderung und ist noch nicht enthalten. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from 'jose';
@@ -788,14 +789,34 @@ describe('module contract', () => {
       async setup(ctx) {
         const routes = () => {};
         await ctx.admin!.registerModule({ id: 'a', routes });
-        for (const id of ['a', 'me', 'A', '1a', 'a_b', '', '../x', 'a/b'])
+        for (const id of [
+          'a',
+          'me',
+          'modules',
+          'A',
+          '1a',
+          'a_b',
+          '',
+          '../x',
+          'a/b',
+        ])
           await ctx
             .admin!.registerModule({ id, routes })
             .catch(() => results.push(id));
       },
     };
     await start(env, undefined, [mod, admin]);
-    expect(results).toEqual(['a', 'me', 'A', '1a', 'a_b', '', '../x', 'a/b']);
+    expect(results).toEqual([
+      'a',
+      'me',
+      'modules',
+      'A',
+      '1a',
+      'a_b',
+      '',
+      '../x',
+      'a/b',
+    ]);
   });
   it('lets a plugin with optionalRequires see ctx.admin, listed before admin', async () => {
     let seen: unknown;
@@ -862,5 +883,113 @@ describe('module contract', () => {
     await start(env, undefined, [mod, admin]);
     expect(await ctxAdmin!.publish('topic', { a: 1 })).toBeUndefined();
     expect(() => ctxAdmin!.identity({} as never)).toThrow('No admin identity');
+  });
+});
+
+describe('GET /admin/api/v1/modules', () => {
+  const env = { CSP_DEMO: 'true' };
+  const base = {
+    sdkVersion: `^${SDK_VERSION}`,
+    configSchema: { parse: () => {} } as never,
+  };
+  const module = (id: string): ServerPlugin => ({
+    ...base,
+    id,
+    requires: ['admin'],
+    async setup(ctx) {
+      await ctx.admin!.registerModule({ id, routes: () => {} });
+    },
+  });
+  it('answers 401 without a token and lists the registered module ids with one', async () => {
+    const app = await start(env, undefined, [
+      module('first'),
+      module('second'),
+      admin,
+    ]);
+    expect(
+      (await app.inject({ url: '/admin/api/v1/modules' })).statusCode,
+    ).toBe(401);
+    const res = await app.inject({
+      url: '/admin/api/v1/modules',
+      headers: bearer(ADMIN_DEMO_TOKEN),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ modules: ['first', 'second'] });
+  });
+  it('is empty without modules', async () => {
+    const app = await start(env);
+    const res = await app.inject({
+      url: '/admin/api/v1/modules',
+      headers: bearer(ADMIN_DEMO_TOKEN),
+    });
+    expect(res.json()).toEqual({ modules: [] });
+  });
+  it('reserves the id `modules`, like `me`', async () => {
+    let error: unknown;
+    const mod: ServerPlugin = {
+      ...base,
+      id: 'probe',
+      requires: ['admin'],
+      async setup(ctx) {
+        await ctx
+          .admin!.registerModule({ id: 'modules', routes: () => {} })
+          .catch((e) => (error = e));
+      },
+    };
+    await start(env, undefined, [mod, admin]);
+    expect(String(error)).toContain('Invalid or duplicate admin module');
+  });
+});
+
+describe('default SPA directory', () => {
+  const env = { CSP_DEMO: 'true' };
+  const packaged = new URL(
+    '../packages/plugin-admin/dist/spa/index.html',
+    import.meta.url,
+  );
+  let dir: string;
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const inCwd = async (build: boolean) => {
+    dir = await mkdtemp(join(tmpdir(), 'csp-admin-cwd-'));
+    if (build) {
+      await mkdir(join(dir, 'dist-api', 'admin'), { recursive: true });
+      await writeFile(
+        join(dir, 'dist-api', 'admin', 'index.html'),
+        '<!doctype html>instance',
+      );
+    }
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    return start(env, undefined, [createAdminPlugin()]);
+  };
+  it('prefers <cwd>/dist-api/admin when it holds an index.html', async () => {
+    const app = await inCwd(true);
+    const res = await app.inject({ url: '/admin/' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('<!doctype html>instance');
+  });
+  it('serves the packaged SPA without an instance build', async () => {
+    const app = await inCwd(false);
+    const res = await app.inject({ url: '/admin/' });
+    // Unit tests run before the build; without a packaged SPA there is nothing to serve.
+    if (existsSync(packaged)) {
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBe(await readFile(packaged, 'utf8'));
+    } else expect(res.statusCode).toBe(404);
+  });
+  it('lets options.assetsDir win over the instance build', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'csp-admin-cwd-'));
+    const other = join(dir, 'other');
+    await mkdir(join(dir, 'dist-api', 'admin'), { recursive: true });
+    await mkdir(other);
+    await writeFile(join(dir, 'dist-api', 'admin', 'index.html'), 'instance');
+    await writeFile(join(other, 'index.html'), 'explicit');
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const app = await start(env, undefined, [
+      createAdminPlugin({ assetsDir: other }),
+    ]);
+    expect((await app.inject({ url: '/admin/' })).body).toBe('explicit');
   });
 });

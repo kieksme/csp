@@ -68,6 +68,7 @@ export function help(c: Colors = colors, version = cliVersion()): string {
     section(c, 'Entwicklung & Betrieb'),
     row(c, 'dev', 'Frontend und API lokal starten'),
     row(c, 'build', 'Frontend (dist/) und API (dist-api/) bauen'),
+    row(c, 'build-admin', 'Admin-Oberfläche (dist-api/admin/) bauen'),
     row(c, 'start', 'Gebaute API starten'),
     section(c, 'Plugins'),
     row(c, 'plugin list', 'Registrierte Plugins auflisten'),

@@ -59,6 +59,15 @@ export const adminMessages = defineMessages({
     'admin.ui.error.title': 'Etwas ist schiefgelaufen',
     'admin.ui.error.text':
       'Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.',
+    'admin.ui.home.select': 'Wählen Sie einen Bereich in der Navigation.',
+    'admin.ui.module.notConfigured.title': 'Modul nicht konfiguriert',
+    'admin.ui.module.notConfigured.text':
+      'Für diesen Bereich ist auf dem Server kein Modul eingerichtet. Bitte wenden Sie sich an Ihr Betriebsteam.',
+    'admin.ui.module.error.title': 'Bereich nicht darstellbar',
+    'admin.ui.module.error.text':
+      'Dieser Bereich konnte nicht angezeigt werden. Die übrige Administration ist weiterhin nutzbar.',
+    'admin.ui.module.loadFailed':
+      'Das Modul „{name}“ konnte nicht geladen werden. Die übrigen Bereiche sind weiterhin verfügbar.',
   },
   'de-Du': {
     'admin.error.unauthorized': 'Bitte melde dich erneut an.',
@@ -118,6 +127,15 @@ export const adminMessages = defineMessages({
     'admin.ui.error.title': 'Etwas ist schiefgelaufen',
     'admin.ui.error.text':
       'Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es erneut.',
+    'admin.ui.home.select': 'Wähle einen Bereich in der Navigation.',
+    'admin.ui.module.notConfigured.title': 'Modul nicht konfiguriert',
+    'admin.ui.module.notConfigured.text':
+      'Für diesen Bereich ist auf dem Server kein Modul eingerichtet. Bitte wende dich an dein Betriebsteam.',
+    'admin.ui.module.error.title': 'Bereich nicht darstellbar',
+    'admin.ui.module.error.text':
+      'Dieser Bereich konnte nicht angezeigt werden. Die übrige Administration ist weiterhin nutzbar.',
+    'admin.ui.module.loadFailed':
+      'Das Modul „{name}“ konnte nicht geladen werden. Die übrigen Bereiche sind weiterhin verfügbar.',
   },
   en: {
     'admin.error.unauthorized': 'Please sign in again.',
@@ -174,5 +192,14 @@ export const adminMessages = defineMessages({
     'admin.ui.error.title': 'Something went wrong',
     'admin.ui.error.text':
       'The request could not be processed. Please try again.',
+    'admin.ui.home.select': 'Choose an area in the navigation.',
+    'admin.ui.module.notConfigured.title': 'Module not configured',
+    'admin.ui.module.notConfigured.text':
+      'No module is set up on the server for this area. Please contact your operations team.',
+    'admin.ui.module.error.title': 'Area cannot be displayed',
+    'admin.ui.module.error.text':
+      'This area could not be displayed. The rest of the administration is still usable.',
+    'admin.ui.module.loadFailed':
+      'The module “{name}” could not be loaded. The other areas are still available.',
   },
 });

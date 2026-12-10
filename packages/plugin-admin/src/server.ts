@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { cspPlugin } from '../package.json';
 import { adminMessages } from './messages.js';
 import { ADMIN_DEMO_TOKEN } from './demo-token.js';
@@ -24,6 +25,8 @@ export { configSchema } from './config.js';
 export { ADMIN_DEMO_TOKEN };
 
 const MODULE_ID = /^[a-z][a-z0-9-]*$/;
+// Routes of the admin plugin itself below `/admin/api/v1`.
+const RESERVED_MODULES = new Set(['me', 'modules']);
 const BEARER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
 const ADMIN_HEADERS = {
   'X-Frame-Options': 'DENY',
@@ -47,7 +50,11 @@ const under = (path: string, prefix: string) =>
   path === prefix || path.startsWith(prefix + '/');
 
 export interface AdminPluginOptions {
-  /** Directory with the built SPA; defaults to `../dist/spa/` relative to the built `server.js`. */
+  /**
+   * Directory with the built SPA. Defaults to `<cwd>/dist-api/admin/` (the
+   * instance build of `csp build-admin`) when it holds an `index.html`, else
+   * to `../dist/spa/` relative to the built `server.js`.
+   */
   assetsDir?: string | URL;
 }
 
@@ -181,7 +188,7 @@ export function createAdminPlugin(
         async registerModule(module) {
           if (
             !MODULE_ID.test(module.id) ||
-            module.id === 'me' ||
+            RESERVED_MODULES.has(module.id) ||
             claimed.has(module.id)
           )
             throw new Error(`Invalid or duplicate admin module: ${module.id}`);
@@ -251,9 +258,11 @@ export function createAdminPlugin(
             .send({ error: ctx.t('admin.error.rateLimited') });
         return config;
       });
-      const spaFiles = await loadSpa(
-        options.assetsDir ?? new URL('../dist/spa/', import.meta.url),
+      let spaFiles = await loadSpa(
+        options.assetsDir ?? join(process.cwd(), 'dist-api', 'admin'),
       );
+      if (!options.assetsDir && !spaFiles.has('index.html'))
+        spaFiles = await loadSpa(new URL('../dist/spa/', import.meta.url));
       if (!spaFiles.has('index.html'))
         // At startup of the host (not during setup): no built SPA is no failure.
         ctx.app.addHook('onReady', async () => {
@@ -279,6 +288,7 @@ export function createAdminPlugin(
 
       await ctx.app.register(
         async (scope) => {
+          scope.get('/modules', async () => ({ modules: [...registered] }));
           scope.get('/me', async (request) => {
             const { id, name, provider, oid, demo } = admin.identity(request);
             return {

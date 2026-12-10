@@ -4,23 +4,24 @@
 
 Node.js 22.12+ und pnpm 12.8.1 verwenden. Nach `pnpm install --frozen-lockfile` zunächst `pnpm build`, damit Workspace-Exporte verfügbar sind. Die Demo dient zur lokalen Produktentwicklung; Kundenanpassungen gehören in eigenständige Kundenrepos.
 
-| Befehl                | Prüfung / Zweck                                                                   |
-| --------------------- | --------------------------------------------------------------------------------- |
-| `pnpm check:versions` | Gemeinsame Version, Release-Konfiguration, Plugin-Kompatibilität und Paketnamen   |
-| `pnpm lint`           | Prettier für Quellcode, Workflows und Dokumentation                               |
-| `pnpm typecheck`      | TypeScript ohne Ausgabe                                                           |
-| `pnpm test`           | Vitest-Unit-/Integrationstests für SDK, Server, Provider, CLI und Releases        |
-| `pnpm test:docs`      | Wiki-Abgleich einschließlich Links, Header, Löschungen und Wiederholung           |
-| `pnpm build`          | Alle Pakete, Demo, Northstar und Kunden-Vorlage                                   |
-| `pnpm check`          | Versionsprüfung, Formatierung, Typen, Tests, Dokumentationsprüfung und Builds     |
-| `pnpm test:packages`  | Gepackte npm-Pakete in frischer Kundeninstanz und externes Plugin add/remove      |
-| `pnpm test:browser`   | Playwright für Desktop/Mobile, zwei Instanzen, Offline, Fehlerfälle und Admin-SPA |
+| Befehl                | Prüfung / Zweck                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm check:versions` | Gemeinsame Version, Release-Konfiguration, Plugin-Kompatibilität und Paketnamen      |
+| `pnpm lint`           | Prettier für Quellcode, Workflows und Dokumentation                                  |
+| `pnpm typecheck`      | TypeScript ohne Ausgabe                                                              |
+| `pnpm test`           | Vitest-Unit-/Integrationstests für SDK, Server, Provider, CLI und Releases           |
+| `pnpm test:docs`      | Wiki-Abgleich einschließlich Links, Header, Löschungen und Wiederholung              |
+| `pnpm build`          | Alle Pakete, Demo (einschließlich Admin-SPA in `dist-api/admin`), Northstar, Vorlage |
+| `pnpm test:bundle`    | Prüft nach `pnpm build`, dass kein Admin-Code im öffentlichen Bundle liegt           |
+| `pnpm check`          | Versionsprüfung, Formatierung, Typen, Tests, Dokumentationsprüfung und Builds        |
+| `pnpm test:packages`  | Gepackte npm-Pakete in frischer Kundeninstanz und externes Plugin add/remove         |
+| `pnpm test:browser`   | Playwright für Desktop/Mobile, zwei Instanzen, Offline, Fehlerfälle und Admin-SPA    |
 
 Vor Browsertests `pnpm exec playwright install chromium` ausführen. In CI installiert Playwright zusätzlich die Systemabhängigkeiten. `pnpm format` formatiert die Dateien; generiertes `CHANGELOG.md` ist von der allgemeinen Prüfung ausgenommen.
 
 ## Admin-Oberfläche lokal
 
-Die Admin-SPA des Plugins `@kieksme/csp-plugin-admin` ist ein Build-Artefakt und läuft im API-Prozess, nicht im Vite-Dev-Server. Zuerst `pnpm build` (erzeugt `packages/plugin-admin/dist/spa/`), dann `pnpm dev:api` und `http://localhost:3001/admin/` öffnen (Demo-Anmeldung, `CSP_DEMO=true` ist in `apps/demo/.env.development` gesetzt; Redirect-URI eines echten Anbieters im Entwicklungsmodus: `http://localhost:3001/admin/auth/callback`). Auf Port 5173 ist `/admin` nicht erreichbar. Nach Änderungen an der SPA erneut `pnpm build` ausführen und die API neu starten (der Index wird beim Start gelesen). Die Playwright-Tests der Admin-SPA starten zusätzlich einen Mock-Identitätsanbieter (`tests/helpers/admin-idp.ts`, Port 3020) und eine OIDC-API (`tests/helpers/admin-oidc-server.ts`, Port 3019); beide Ports sind damit belegt. Details: [Admin-Plugin](admin.md#entwicklungsmodus).
+Die Admin-SPA des Plugins `@kieksme/csp-plugin-admin` ist ein Build-Artefakt und läuft im API-Prozess, nicht im Vite-Dev-Server. Zuerst `pnpm build` (erzeugt `packages/plugin-admin/dist/spa/` und für die Demo `apps/demo/dist-api/admin/`), dann `pnpm dev:api` und `http://localhost:3001/admin/` öffnen (Demo-Anmeldung, `CSP_DEMO=true` ist in `apps/demo/.env.development` gesetzt; Redirect-URI eines echten Anbieters im Entwicklungsmodus: `http://localhost:3001/admin/auth/callback`). Auf Port 5173 ist `/admin` nicht erreichbar. Nach Änderungen an der SPA erneut `pnpm build` ausführen (oder für die Demo `pnpm --filter csp-demo build`, das `csp build-admin` mit aufruft) und die API neu starten (der Index wird beim Start gelesen); die Demo liest `apps/demo/dist-api/admin/` vor dem Paket-SPA. Der Browser-Modulvertrag wird mit `tests/browser/admin-modules.spec.ts` geprüft: Der Host `tests/helpers/admin-modules-server.ts` (Port 3021) baut die SPA mit den Testmodulen aus `tests/fixtures/admin-modules/` in ein Temp-Verzeichnis und startet mit `CSP_DEMO=true`. Die Playwright-Tests der Admin-SPA starten zusätzlich einen Mock-Identitätsanbieter (`tests/helpers/admin-idp.ts`, Port 3020) und eine OIDC-API (`tests/helpers/admin-oidc-server.ts`, Port 3019); damit sind auch die Ports 3019, 3020 und 3021 belegt. Details: [Admin-Plugin](admin.md#entwicklungsmodus).
 
 ## Mehrere Instanzen parallel betreiben
 

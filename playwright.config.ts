@@ -65,6 +65,14 @@ export default defineConfig({
     },
     {
       command:
+        'OTEL_SDK_DISABLED=true CSP_PORT=3021 pnpm exec tsx tests/helpers/admin-modules-server.ts',
+      url: 'http://127.0.0.1:3021/health',
+      reuseExistingServer: false,
+      // Builds the admin SPA with the test modules before it listens.
+      timeout: 120000,
+    },
+    {
+      command:
         'pnpm --filter csp-northstar exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: false,
