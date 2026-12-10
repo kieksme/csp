@@ -89,6 +89,8 @@ export interface VerifiedToken {
   name?: string;
   oid?: string;
   roles: string[];
+  /** Token expiry in epoch seconds (`exp` is a required claim). */
+  exp: number;
 }
 
 /** Own-property walk, so inherited properties never match. */
@@ -153,5 +155,6 @@ export async function verifyToken(
       Array.isArray(claim) && claim.every((r) => typeof r === 'string')
         ? claim
         : [],
+    exp: payload.exp as number,
   };
 }

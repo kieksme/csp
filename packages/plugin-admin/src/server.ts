@@ -10,9 +10,13 @@ import { openAdminDatabase } from './db.js';
 import {
   StorageNotConfiguredError,
   isStorageNotConfigured,
+  isAdminTopic,
+  type AdminAuthResult,
   type AdminContext,
   type AdminDatabase,
   type AdminIdentity,
+  type AdminTopicOptions,
+  type AdminTransport,
   type ServerContext,
   type ServerPlugin,
 } from '@kieksme/csp-sdk';
@@ -73,6 +77,57 @@ export function createAdminPlugin(
           'Admin demo login is active (CSP_DEMO=true without CSP_ADMIN_OIDC_*). Never use it in production.',
         );
 
+      /**
+       * The one verification path of the REST guard and `AdminContext.authenticate`:
+       * OIDC verification, authorization rule, demo token. Never throws for token problems.
+       */
+      const verify = async (
+        token: string,
+        log: { warn: (obj: object, msg: string) => void },
+      ): Promise<AdminAuthResult> => {
+        if (!oidc) {
+          if (token !== ADMIN_DEMO_TOKEN)
+            return { ok: false, reason: 'unauthorized' };
+          return {
+            ok: true,
+            identity: {
+              id: 'demo-admin',
+              name: ctx.t('admin.user.demo'),
+              provider: 'demo',
+              demo: true,
+            },
+          };
+        }
+        let verified;
+        try {
+          verified = await verifyToken(oidc, keys!, token);
+        } catch (err) {
+          if (!(err instanceof IdpUnavailable))
+            return { ok: false, reason: 'unauthorized' };
+          // Log the failure kind only, never token content.
+          log.warn({ reason: err.message }, 'Admin IdP unavailable');
+          return { ok: false, reason: 'unavailable' };
+        }
+        const allowed =
+          oidc.allowedSubjects.has(
+            oidc.preset === 'entra' ? verified.id.toLowerCase() : verified.id,
+          ) ||
+          (oidc.requiredRole !== undefined &&
+            verified.roles.includes(oidc.requiredRole));
+        if (!allowed) return { ok: false, reason: 'forbidden' };
+        return {
+          ok: true,
+          identity: {
+            id: verified.id,
+            name: (verified.name ?? ctx.t('admin.user.default')).slice(0, 200),
+            provider:
+              oidc.preset === 'generic' ? 'oidc' : (oidc.preset as 'entra'),
+            ...(verified.oid ? { oid: verified.oid } : {}),
+          },
+          expiresAt: verified.exp * 1000,
+        };
+      };
+
       // Root-level guard: covers every route below /admin/api, whoever registers it.
       ctx.app.addHook('onRequest', async (request, reply) => {
         if (!under(pathOf(request.url), '/admin/api')) return;
@@ -89,44 +144,19 @@ export function createAdminPlugin(
             .send({ error: ctx.t('admin.error.unauthorized') });
         const token = BEARER.exec(request.headers.authorization ?? '')?.[1];
         if (!token) return unauthorized();
-        if (!oidc) {
-          if (token !== ADMIN_DEMO_TOKEN) return unauthorized();
-          identities.set(request, {
-            id: 'demo-admin',
-            name: ctx.t('admin.user.demo'),
-            provider: 'demo',
-            demo: true,
-          });
-          return;
+        const result = await verify(token, request.log);
+        if (!result.ok) {
+          if (result.reason === 'unavailable')
+            return reply
+              .code(503)
+              .send({ error: ctx.t('admin.error.unavailable') });
+          if (result.reason === 'forbidden')
+            return reply
+              .code(403)
+              .send({ error: ctx.t('admin.error.forbidden') });
+          return unauthorized();
         }
-        let verified;
-        try {
-          verified = await verifyToken(oidc, keys!, token);
-        } catch (err) {
-          if (!(err instanceof IdpUnavailable)) return unauthorized();
-          // Log the failure kind only, never token content.
-          request.log.warn({ reason: err.message }, 'Admin IdP unavailable');
-          return reply
-            .code(503)
-            .send({ error: ctx.t('admin.error.unavailable') });
-        }
-        const allowed =
-          oidc.allowedSubjects.has(
-            oidc.preset === 'entra' ? verified.id.toLowerCase() : verified.id,
-          ) ||
-          (oidc.requiredRole !== undefined &&
-            verified.roles.includes(oidc.requiredRole));
-        if (!allowed)
-          return reply
-            .code(403)
-            .send({ error: ctx.t('admin.error.forbidden') });
-        identities.set(request, {
-          id: verified.id,
-          name: (verified.name ?? ctx.t('admin.user.default')).slice(0, 200),
-          provider:
-            oidc.preset === 'generic' ? 'oidc' : (oidc.preset as 'entra'),
-          ...(verified.oid ? { oid: verified.oid } : {}),
-        });
+        identities.set(request, result.identity);
       });
       // Replies served by the SPA routes; only successful ones get the SPA CSP.
       const served = new WeakSet<object>();
@@ -152,6 +182,8 @@ export function createAdminPlugin(
 
       const claimed = new Set<string>();
       const registered = new Set<string>();
+      const topics = new Map<string, AdminTopicOptions>();
+      let transport: AdminTransport | undefined;
       const admin: AdminContext = {
         async registerModule(module) {
           if (
@@ -182,7 +214,30 @@ export function createAdminPlugin(
           if (!identity) throw new Error('No admin identity on this request');
           return identity;
         },
-        publish: () => {},
+        publish(topic, payload) {
+          try {
+            transport?.publish(topic, payload);
+          } catch {
+            // Never let a transport error reach the publishing module.
+            ctx.app.log.warn({ topic }, 'Admin transport failed to publish');
+          }
+        },
+        async authenticate(token, client) {
+          if (client?.ip !== undefined && limited(client.ip))
+            return { ok: false, reason: 'rateLimited' };
+          return verify(token, ctx.app.log);
+        },
+        registerTopic(topic, options = {}) {
+          if (!isAdminTopic(topic) || topics.has(topic))
+            throw new Error(`Invalid or duplicate admin topic: ${topic}`);
+          topics.set(topic, { ...options });
+        },
+        topic: (topic) => topics.get(topic),
+        attachTransport(next) {
+          if (transport)
+            throw new Error('An admin realtime transport is already attached');
+          transport = next;
+        },
         db,
         demo: ctx.demo,
         requireDb(module) {
