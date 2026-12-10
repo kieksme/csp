@@ -160,6 +160,10 @@ button.primary {
   border: 2px solid var(--danger);
   border-radius: 0.25rem;
 }
+.demo-notice {
+  border: 1px solid var(--line);
+  border-left: 0.375rem solid var(--accent);
+}
 .expired {
   display: flex;
   flex-direction: column;
