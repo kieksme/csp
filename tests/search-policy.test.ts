@@ -1,4 +1,5 @@
 import { mkdtemp, writeFile, rm, realpath } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'vite';
@@ -69,3 +70,61 @@ it('sets API crawler headers on success and errors and serves root robots as tex
     await app.close();
   }
 });
+
+it.each([
+  ['/', '/admin', false],
+  ['/', '/admin/', false],
+  ['/', '/admin/auth/callback', false],
+  ['/', '/administrator', true],
+  ['/', '/', true],
+  ['/pilot/', '/pilot/admin/', false],
+  ['/pilot/', '/pilot/administrator', true],
+  ['/pilot/', '/pilot/', true],
+])(
+  'service worker at %s leaves %s alone only for the admin area (handled: %s)',
+  async (basePath, path, handled) => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'csp-sw-')));
+    try {
+      await writeFile(
+        join(root, 'index.html'),
+        '<html><body>Portal</body></html>',
+      );
+      const result = await build({
+        configFile: false,
+        root,
+        logLevel: 'silent',
+        plugins: [portalBuild(publicConfig({ CSP_BASE_PATH: basePath }))],
+        build: { write: false },
+      });
+      if (Array.isArray(result) || !('output' in result))
+        throw new Error('Expected build output');
+      const sw = result.output.find((entry) => entry.fileName === 'sw.js');
+      if (!sw || sw.type !== 'asset') throw new Error('Missing sw.js');
+      // Run the generated worker with a stub scope and dispatch one navigation.
+      const listeners: Record<string, (event: unknown) => void> = {};
+      let responded = false;
+      const scope = {
+        addEventListener: (type: string, fn: (event: unknown) => void) =>
+          (listeners[type] = fn),
+        location: { origin: 'https://portal.example.invalid' },
+        URL,
+        caches: {},
+        fetch: () => new Promise(() => {}),
+        Response,
+      };
+      runInNewContext(String(sw.source), { ...scope, self: scope, ...scope });
+      listeners.fetch({
+        request: {
+          method: 'GET',
+          mode: 'navigate',
+          url: 'https://portal.example.invalid' + path,
+        },
+        respondWith: () => (responded = true),
+        waitUntil: () => {},
+      });
+      expect(responded).toBe(handled);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
