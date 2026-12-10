@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Env, Locale } from '@kieksme/csp-sdk';
+import type { Env, PublicConfig } from '@kieksme/csp-sdk';
 
 export type Preset = 'entra' | 'keycloak' | 'generic';
 export const GUID = /^[a-f0-9-]{36}$/i;
@@ -189,15 +189,19 @@ function clientScope(oidc: OidcSettings) {
 }
 
 /** Exactly what the unauthenticated `GET /admin/config.json` returns. */
-export function clientConfig(settings: AdminSettings, locale: Locale) {
+export function clientConfig(
+  settings: AdminSettings,
+  { locale, name }: Pick<PublicConfig, 'locale' | 'name'>,
+) {
   const { oidc } = settings;
   return oidc
     ? {
         mode: 'oidc' as const,
         locale,
+        name,
         issuer: oidc.issuer,
         clientId: oidc.clientId,
         scope: clientScope(oidc),
       }
-    : { mode: 'demo' as const, locale };
+    : { mode: 'demo' as const, locale, name };
 }

@@ -11,6 +11,7 @@ export const adminMessages = defineMessages({
     'admin.user.default': 'Administrator',
     'admin.user.demo': 'Demo-Administrator (synthetisch)',
     'admin.ui.title': 'Administration',
+    'admin.ui.documentTitle': '{name} – Administration',
     'admin.ui.skip': 'Zum Inhalt springen',
     'admin.ui.loading': 'Wird geladen …',
     'admin.ui.loadingSession': 'Sitzung wird geprüft …',
@@ -21,28 +22,30 @@ export const adminMessages = defineMessages({
     'admin.ui.login.button': 'Anmelden',
     'admin.ui.login.demoNotice':
       'Demo-Modus: Diese Anmeldung ist synthetisch und gehört nicht in den Produktivbetrieb.',
-    'admin.ui.login.demoButton': 'Demo-Anmeldung',
+    'admin.ui.login.demoButton': 'Demo-Anmeldung (synthetisch)',
+    'admin.ui.header.demo': 'Demo, synthetische Daten',
     'admin.ui.account.menu': 'Konto',
-    'admin.ui.account.demo': 'Demo',
+    'admin.ui.account.provider': 'Anmeldung über {provider}',
     'admin.ui.account.signOut': 'Abmelden',
     'admin.ui.nav.label': 'Hauptnavigation',
-    'admin.ui.nav.home': 'Start',
+    'admin.ui.nav.toggle': 'Navigation',
+    'admin.ui.nav.home': 'Startseite',
     'admin.ui.home.empty': 'Noch keine Module installiert',
     'admin.ui.home.emptyText':
       'Sobald Module installiert sind, erscheinen sie hier in der Navigation.',
     'admin.ui.notFound.title': 'Seite nicht gefunden',
     'admin.ui.notFound.text':
       'Diese Seite gibt es in der Administration nicht.',
-    'admin.ui.notFound.back': 'Zurück zu Start',
-    'admin.ui.config.title': 'Anmeldung nicht verfügbar',
+    'admin.ui.notFound.back': 'Zur Startseite',
+    'admin.ui.config.title': 'Konfiguration nicht ladbar',
     'admin.ui.config.text':
-      'Die Konfiguration der Administration konnte nicht geladen werden oder ist ungültig. Bitte wenden Sie sich an Ihr Betriebsteam.',
+      'Die Konfiguration der Administration konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
     'admin.ui.retry': 'Erneut versuchen',
+    'admin.ui.notConfigured.title': 'Anmeldung nicht eingerichtet',
+    'admin.ui.notConfigured.text':
+      'Die Anmeldung ist unvollständig eingerichtet. Bitte wenden Sie sich an Ihr Betriebsteam.',
     'admin.ui.forbidden.title': 'Kein Zugriff',
-    'admin.ui.forbidden.text': 'Sie haben keinen Zugriff auf diesen Bereich.',
-    'admin.ui.idp.title': 'Anmeldedienst nicht erreichbar',
-    'admin.ui.idp.text':
-      'Der Anmeldedienst antwortet derzeit nicht. Bitte versuchen Sie es später erneut.',
+    'admin.ui.idp.title': 'Anmeldung derzeit nicht verfügbar',
     'admin.ui.expired.title': 'Sitzung abgelaufen',
     'admin.ui.expired.text':
       'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
@@ -50,6 +53,7 @@ export const adminMessages = defineMessages({
     'admin.ui.failed.text':
       'Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.',
     'admin.ui.failed.retry': 'Erneut anmelden',
+    'admin.ui.rateLimited.title': 'Zu viele Anfragen',
     'admin.ui.error.title': 'Etwas ist schiefgelaufen',
     'admin.ui.error.text':
       'Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.',
@@ -64,6 +68,7 @@ export const adminMessages = defineMessages({
     'admin.user.default': 'Administrator',
     'admin.user.demo': 'Demo-Administrator (synthetisch)',
     'admin.ui.title': 'Administration',
+    'admin.ui.documentTitle': '{name} – Administration',
     'admin.ui.skip': 'Zum Inhalt springen',
     'admin.ui.loading': 'Wird geladen …',
     'admin.ui.loadingSession': 'Sitzung wird geprüft …',
@@ -74,28 +79,30 @@ export const adminMessages = defineMessages({
     'admin.ui.login.button': 'Anmelden',
     'admin.ui.login.demoNotice':
       'Demo-Modus: Diese Anmeldung ist synthetisch und gehört nicht in den Produktivbetrieb.',
-    'admin.ui.login.demoButton': 'Demo-Anmeldung',
+    'admin.ui.login.demoButton': 'Demo-Anmeldung (synthetisch)',
+    'admin.ui.header.demo': 'Demo, synthetische Daten',
     'admin.ui.account.menu': 'Konto',
-    'admin.ui.account.demo': 'Demo',
+    'admin.ui.account.provider': 'Anmeldung über {provider}',
     'admin.ui.account.signOut': 'Abmelden',
     'admin.ui.nav.label': 'Hauptnavigation',
-    'admin.ui.nav.home': 'Start',
+    'admin.ui.nav.toggle': 'Navigation',
+    'admin.ui.nav.home': 'Startseite',
     'admin.ui.home.empty': 'Noch keine Module installiert',
     'admin.ui.home.emptyText':
       'Sobald Module installiert sind, erscheinen sie hier in der Navigation.',
     'admin.ui.notFound.title': 'Seite nicht gefunden',
     'admin.ui.notFound.text':
       'Diese Seite gibt es in der Administration nicht.',
-    'admin.ui.notFound.back': 'Zurück zu Start',
-    'admin.ui.config.title': 'Anmeldung nicht verfügbar',
+    'admin.ui.notFound.back': 'Zur Startseite',
+    'admin.ui.config.title': 'Konfiguration nicht ladbar',
     'admin.ui.config.text':
-      'Die Konfiguration der Administration konnte nicht geladen werden oder ist ungültig. Bitte wende dich an dein Betriebsteam.',
+      'Die Konfiguration der Administration konnte nicht geladen werden. Bitte versuche es erneut.',
     'admin.ui.retry': 'Erneut versuchen',
+    'admin.ui.notConfigured.title': 'Anmeldung nicht eingerichtet',
+    'admin.ui.notConfigured.text':
+      'Die Anmeldung ist unvollständig eingerichtet. Bitte wende dich an dein Betriebsteam.',
     'admin.ui.forbidden.title': 'Kein Zugriff',
-    'admin.ui.forbidden.text': 'Du hast keinen Zugriff auf diesen Bereich.',
-    'admin.ui.idp.title': 'Anmeldedienst nicht erreichbar',
-    'admin.ui.idp.text':
-      'Der Anmeldedienst antwortet derzeit nicht. Bitte versuche es später erneut.',
+    'admin.ui.idp.title': 'Anmeldung derzeit nicht verfügbar',
     'admin.ui.expired.title': 'Sitzung abgelaufen',
     'admin.ui.expired.text':
       'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.',
@@ -103,6 +110,7 @@ export const adminMessages = defineMessages({
     'admin.ui.failed.text':
       'Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
     'admin.ui.failed.retry': 'Erneut anmelden',
+    'admin.ui.rateLimited.title': 'Zu viele Anfragen',
     'admin.ui.error.title': 'Etwas ist schiefgelaufen',
     'admin.ui.error.text':
       'Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es erneut.',
@@ -116,6 +124,7 @@ export const adminMessages = defineMessages({
     'admin.user.default': 'Administrator',
     'admin.user.demo': 'Demo admin (synthetic)',
     'admin.ui.title': 'Administration',
+    'admin.ui.documentTitle': '{name} – Administration',
     'admin.ui.skip': 'Skip to content',
     'admin.ui.loading': 'Loading …',
     'admin.ui.loadingSession': 'Checking your session …',
@@ -126,11 +135,13 @@ export const adminMessages = defineMessages({
     'admin.ui.login.button': 'Sign in',
     'admin.ui.login.demoNotice':
       'Demo mode: this sign-in is synthetic and does not belong in production.',
-    'admin.ui.login.demoButton': 'Demo sign-in',
+    'admin.ui.login.demoButton': 'Demo sign-in (synthetic)',
+    'admin.ui.header.demo': 'Demo, synthetic data',
     'admin.ui.account.menu': 'Account',
-    'admin.ui.account.demo': 'Demo',
+    'admin.ui.account.provider': 'Signed in via {provider}',
     'admin.ui.account.signOut': 'Sign out',
     'admin.ui.nav.label': 'Main navigation',
+    'admin.ui.nav.toggle': 'Navigation',
     'admin.ui.nav.home': 'Home',
     'admin.ui.home.empty': 'No modules installed yet',
     'admin.ui.home.emptyText':
@@ -138,21 +149,22 @@ export const adminMessages = defineMessages({
     'admin.ui.notFound.title': 'Page not found',
     'admin.ui.notFound.text': 'This page does not exist in the administration.',
     'admin.ui.notFound.back': 'Back to Home',
-    'admin.ui.config.title': 'Sign-in unavailable',
+    'admin.ui.config.title': 'Configuration could not be loaded',
     'admin.ui.config.text':
-      'The administration configuration could not be loaded or is invalid. Please contact your operations team.',
+      'The administration configuration could not be loaded. Please try again.',
     'admin.ui.retry': 'Try again',
+    'admin.ui.notConfigured.title': 'Sign-in not set up',
+    'admin.ui.notConfigured.text':
+      'Sign-in is not completely set up. Please contact your operations team.',
     'admin.ui.forbidden.title': 'No access',
-    'admin.ui.forbidden.text': 'You do not have access to this area.',
-    'admin.ui.idp.title': 'Sign-in service unreachable',
-    'admin.ui.idp.text':
-      'The sign-in service is not responding right now. Please try again later.',
+    'admin.ui.idp.title': 'Sign-in currently unavailable',
     'admin.ui.expired.title': 'Session expired',
     'admin.ui.expired.text': 'Your session has expired. Please sign in again.',
     'admin.ui.failed.title': 'Sign-in failed',
     'admin.ui.failed.text':
       'The sign-in could not be completed. Please try again.',
     'admin.ui.failed.retry': 'Sign in again',
+    'admin.ui.rateLimited.title': 'Too many requests',
     'admin.ui.error.title': 'Something went wrong',
     'admin.ui.error.text':
       'The request could not be processed. Please try again.',

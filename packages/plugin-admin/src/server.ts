@@ -3,7 +3,7 @@ import { adminMessages } from './messages.js';
 import { ADMIN_DEMO_TOKEN } from './demo-token.js';
 import { adminSettings, clientConfig, configSchema } from './config.js';
 import { createRateLimiter } from './limiter.js';
-import { registerSpa, spaCsp } from './ui.js';
+import { loadSpa, resolveSpa, spaCsp } from './ui.js';
 import { IdpUnavailable, createKeyResolver, verifyToken } from './oidc.js';
 import type {
   AdminContext,
@@ -56,8 +56,7 @@ export function createAdminPlugin(
       const { oidc } = settings;
       const keys = oidc && createKeyResolver(oidc, ctx.fetch);
       const identities = new WeakMap<object, AdminIdentity>();
-      const apiLimited = createRateLimiter(settings.rateLimitPerMinute);
-      const configLimited = createRateLimiter(settings.rateLimitPerMinute);
+      const limited = createRateLimiter(settings.rateLimitPerMinute);
       if (!oidc)
         ctx.app.log.warn(
           'Admin demo login is active (CSP_DEMO=true without CSP_ADMIN_OIDC_*). Never use it in production.',
@@ -66,7 +65,7 @@ export function createAdminPlugin(
       // Root-level guard: covers every route below /admin/api, whoever registers it.
       ctx.app.addHook('onRequest', async (request, reply) => {
         if (!under(pathOf(request.url), '/admin/api')) return;
-        const retryAfter = apiLimited(request.ip);
+        const retryAfter = limited(request.ip);
         if (retryAfter)
           return reply
             .code(429)
@@ -154,9 +153,10 @@ export function createAdminPlugin(
       };
       ctx.admin = admin;
 
-      const config = clientConfig(settings, ctx.locale);
-      ctx.app.get('/admin/config.json', async (request, reply) => {
-        const retryAfter = configLimited(request.ip);
+      // Outside the guard (public), but counted like the API per client IP.
+      const config = clientConfig(settings, ctx.config);
+      ctx.app.get('/admin/client-config.json', async (request, reply) => {
+        const retryAfter = limited(request.ip);
         if (retryAfter)
           return reply
             .code(429)
@@ -164,13 +164,30 @@ export function createAdminPlugin(
             .send({ error: ctx.t('admin.error.rateLimited') });
         return config;
       });
-      const assetsDir = options.assetsDir ?? new URL('./spa/', import.meta.url);
-      if (!(await registerSpa(ctx.app, assetsDir, served)))
+      const spaFiles = await loadSpa(
+        options.assetsDir ?? new URL('../dist/spa/', import.meta.url),
+      );
+      if (!spaFiles.has('index.html'))
         // At startup of the host (not during setup): no built SPA is no failure.
         ctx.app.addHook('onReady', async () => {
           ctx.app.log.warn(
-            'Admin UI not found (package not built); /admin serves nothing.',
+            'Admin UI not built (dist/spa/index.html missing): run `pnpm build`. /admin serves nothing.',
           );
+        });
+      for (const url of ['/admin', '/admin/', '/admin/*'])
+        ctx.app.get(url, async (request, reply) => {
+          if (under(pathOf(request.url), '/admin/api'))
+            return reply.callNotFound();
+          let decoded: string;
+          try {
+            decoded = decodeURIComponent(request.url.split(/[?#]/, 1)[0]);
+          } catch {
+            return reply.callNotFound();
+          }
+          const file = resolveSpa(spaFiles, decoded);
+          if (!file) return reply.callNotFound();
+          served.add(reply);
+          return reply.type(file.type).send(file.body);
         });
 
       await ctx.app.register(

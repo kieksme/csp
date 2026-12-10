@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from 'jose';
 import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/build.js';
 import { SDK_VERSION, type ServerPlugin } from '../packages/sdk/src/index.js';
 import admin, {
   ADMIN_DEMO_TOKEN,
+  createAdminPlugin,
 } from '../packages/plugin-admin/src/server.js';
 import browserAdmin from '../packages/plugin-admin/src/browser.js';
 
@@ -544,10 +548,26 @@ describe('plugin presence', () => {
     expect(health.json()).toEqual({ status: 'ok', plugins: [] });
     expect(health.headers['x-frame-options']).toBeUndefined();
   });
-  it('serves no SPA: /admin and other /admin paths stay 404', async () => {
-    const app = await start({ CSP_DEMO: 'true' });
-    for (const url of ['/admin', '/admin/', '/admin/index.html'])
-      expect((await app.inject({ url })).statusCode, url).toBe(404);
+  it('serves the SPA shell from the asset directory and 404 without a build', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'csp-admin-presence-'));
+    try {
+      await writeFile(join(dir, 'index.html'), '<!doctype html>shell');
+      const built = await start({ CSP_DEMO: 'true' }, undefined, [
+        createAdminPlugin({ assetsDir: dir }),
+      ]);
+      for (const url of ['/admin', '/admin/', '/admin/index.html']) {
+        const res = await built.inject({ url });
+        expect(res.statusCode, url).toBe(200);
+        expect(res.body).toBe('<!doctype html>shell');
+      }
+      const unbuilt = await start({ CSP_DEMO: 'true' }, undefined, [
+        createAdminPlugin({ assetsDir: join(dir, 'missing') }),
+      ]);
+      for (const url of ['/admin', '/admin/', '/admin/index.html'])
+        expect((await unbuilt.inject({ url })).statusCode, url).toBe(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
   it('has a browser export without sections', () => {
     expect(browserAdmin).toMatchObject({ id: 'admin', sections: [] });
@@ -617,7 +637,8 @@ describe('response headers', () => {
     const responses = [
       [200, await me(app, token)],
       [401, await me(app)],
-      [404, await app.inject({ url: '/admin' })],
+      // A missing file is a 404 whether or not the SPA is built.
+      [404, await app.inject({ url: '/admin/missing.js' })],
       [
         404,
         await app.inject({

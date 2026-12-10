@@ -17,15 +17,15 @@ import {
   createAdminPlugin,
 } from '../packages/plugin-admin/src/server.js';
 import { ADMIN_DEMO_TOKEN as SHARED_DEMO_TOKEN } from '../packages/plugin-admin/src/demo-token.js';
-import { userManagerSettings } from '../packages/plugin-admin/spa/auth.js';
+import { userManagerSettings } from '../packages/plugin-admin/spa/src/auth.js';
 import {
   localeOf,
   parseClientConfig,
-} from '../packages/plugin-admin/spa/client-config.js';
+} from '../packages/plugin-admin/spa/src/client-config.js';
 import {
   classifyAuthError,
   stateForStatus,
-} from '../packages/plugin-admin/spa/status.js';
+} from '../packages/plugin-admin/spa/src/status.js';
 
 const TENANT = '11111111-2222-4333-8444-555555555555';
 const KEYCLOAK = 'https://sso.example.invalid/realms/test';
@@ -38,7 +38,11 @@ const keycloakEnv = {
   CSP_ADMIN_OIDC_CLIENT_ID: 'test-client',
   CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
 };
-const config = publicConfig({ CSP_DEMO: 'true', CSP_CONTACT_PHONE: '+49000' });
+const baseEnv = { CSP_DEMO: 'true', CSP_CONTACT_PHONE: '+49000' };
+const LEGACY_CSP =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const SPA_CSP = (connect: string) =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 let base: string;
 let assetsDir: string;
@@ -48,23 +52,26 @@ beforeAll(async () => {
   await mkdir(join(assetsDir, 'assets'), { recursive: true });
   await writeFile(join(assetsDir, 'index.html'), HTML);
   await writeFile(join(assetsDir, 'assets', 'app.js'), 'console.log(1);');
+  await writeFile(join(assetsDir, 'assets', 'app.css'), 'body{}');
+  await writeFile(join(assetsDir, 'favicon.svg'), '<svg/>');
+  // Must never shadow the public endpoint.
+  await writeFile(join(assetsDir, 'client-config.json'), '{"shadowed":true}');
   await writeFile(join(base, 'secret.txt'), SECRET);
+  await writeFile(join(base, 'package.json'), SECRET);
 });
 afterAll(() => rm(base, { recursive: true, force: true }));
 
 const apps: Awaited<ReturnType<typeof createServer>>[] = [];
 async function start(
   env: Record<string, string>,
-  options: { dir?: string; plugin?: boolean; locale?: string } = {},
+  options: {
+    dir?: string;
+    plugin?: boolean;
+    extra?: Record<string, string>;
+  } = {},
 ) {
   const app = await createServer({
-    config: options.locale
-      ? publicConfig({
-          CSP_DEMO: 'true',
-          CSP_CONTACT_PHONE: '+49000',
-          CSP_LOCALE: options.locale,
-        })
-      : config,
+    config: publicConfig({ ...baseEnv, ...options.extra }),
     env,
     plugins:
       options.plugin === false
@@ -78,73 +85,37 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((a) => a.close()));
 });
 const bearer = { authorization: `Bearer ${ADMIN_DEMO_TOKEN}` };
-const LEGACY_CSP =
-  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-describe('admin SPA delivery', () => {
-  it('serves index.html for /admin, /admin/ and deep paths', async () => {
+describe('SPA delivery', () => {
+  it('serves index.html with the SPA CSP for /admin, /admin/ and index.html (demo)', async () => {
     const app = await start(demoEnv);
-    for (const url of ['/admin', '/admin/', '/admin/irgendwas/tief']) {
+    for (const url of ['/admin', '/admin/', '/admin/index.html']) {
       for (const method of ['GET', 'HEAD'] as const) {
         const res = await app.inject({ method, url });
         expect(res.statusCode, `${method} ${url}`).toBe(200);
         expect(res.headers['content-type']).toContain('text/html');
+        expect(res.headers['content-security-policy']).toBe(SPA_CSP("'self'"));
         if (method === 'GET') expect(res.body).toBe(HTML);
       }
     }
   });
 
-  it('serves static files and answers 404 for missing ones', async () => {
-    const app = await start(demoEnv);
-    const js = await app.inject({ url: '/admin/assets/app.js' });
-    expect(js.statusCode).toBe(200);
-    expect(js.headers['content-type']).toMatch(/javascript/);
-    expect(js.body).toBe('console.log(1);');
-    const missing = await app.inject({ url: '/admin/assets/fehlt.js' });
-    expect(missing.statusCode).toBe(404);
-    expect(missing.body).not.toContain('<');
-    expect(missing.headers['content-security-policy']).toBe(LEGACY_CSP);
-    expect((await app.inject({ url: '/admin/.env' })).statusCode).toBe(404);
+  it('adds only the issuer origin to connect-src (keycloak)', async () => {
+    const app = await start(keycloakEnv);
+    const csp = (await app.inject({ url: '/admin/' })).headers[
+      'content-security-policy'
+    ] as string;
+    expect(csp).toBe(SPA_CSP("'self' https://sso.example.invalid"));
+    expect(csp).not.toMatch(/unsafe-|data:/);
   });
 
-  it('answers 404 to other methods on non-API paths', async () => {
-    const app = await start(demoEnv);
-    for (const url of ['/admin/foo', '/admin', '/admin/'])
-      expect((await app.inject({ method: 'POST', url })).statusCode).toBe(404);
-  });
-
-  it('sets the SPA CSP and the admin headers', async () => {
-    for (const [env, connect] of [
-      [demoEnv, "connect-src 'self';"],
-      [keycloakEnv, "connect-src 'self' https://sso.example.invalid;"],
-    ] as const) {
-      const app = await start(env);
-      for (const url of [
-        '/admin',
-        '/admin/irgendwas',
-        '/admin/assets/app.js',
-      ]) {
-        const csp = (await app.inject({ url })).headers[
-          'content-security-policy'
-        ] as string;
-        expect(csp, url).toContain("script-src 'self';");
-        expect(csp, url).toContain(connect);
-        expect(csp, url).not.toMatch(/unsafe-/);
-        expect(csp, url).toContain("frame-ancestors 'none'");
-        expect(csp, url).toContain("base-uri 'none'");
-        expect(csp, url).toContain("form-action 'none'");
-      }
-      await app.close();
-      apps.pop();
-    }
-  });
-
-  it('keeps the admin headers on every /admin response and spares /administrator', async () => {
+  it('keeps the other admin headers on SPA and non-SPA responses', async () => {
     const app = await start(demoEnv);
     for (const [url, headers] of [
       ['/admin', {}],
+      ['/admin/assets/app.js', {}],
       ['/admin/assets/fehlt.js', {}],
-      ['/admin/config.json', {}],
+      ['/admin/client-config.json', {}],
       ['/admin/api/v1/me', {}],
       ['/admin/api/v1/me', bearer],
     ] as const) {
@@ -154,76 +125,134 @@ describe('admin SPA delivery', () => {
       expect(res.headers['cache-control'], url).toBe('no-store');
       expect(res.headers['referrer-policy'], url).toBe('no-referrer');
     }
-    for (const url of ['/admin/config.json', '/admin/api/v1/me'])
+    for (const [url, headers] of [
+      ['/admin/assets/fehlt.js', {}],
+      ['/admin/client-config.json', {}],
+      ['/admin/api/v1/me', {}],
+      ['/admin/api/v1/me', bearer],
+      ['/admin/api/v1/unbekannt', bearer],
+    ] as const)
       expect(
-        (await app.inject({ url })).headers['content-security-policy'],
+        (await app.inject({ url, headers })).headers['content-security-policy'],
+        url,
       ).toBe(LEGACY_CSP);
-    const other = await app.inject({ url: '/administrator' });
-    expect(other.statusCode).toBe(404);
-    expect(other.headers['x-frame-options']).toBeUndefined();
-    expect(other.headers['referrer-policy']).toBeUndefined();
   });
 
-  it('leaves the API guard untouched', async () => {
+  it('serves files with their type, 404 for missing ones and the shell for other paths', async () => {
     const app = await start(demoEnv);
-    const denied = await app.inject({ url: '/admin/api/v1/me' });
-    expect(denied.statusCode).toBe(401);
-    expect(denied.headers['www-authenticate']).toBe('Bearer');
+    const js = await app.inject({ url: '/admin/assets/app.js' });
+    expect(js.statusCode).toBe(200);
+    expect(js.headers['content-type']).toMatch(/javascript/);
+    expect(js.body).toBe('console.log(1);');
     expect(
-      (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
-        .statusCode,
-    ).toBe(200);
+      (await app.inject({ url: '/admin/assets/app.css' })).headers[
+        'content-type'
+      ],
+    ).toMatch(/text\/css/);
     expect(
-      (await app.inject({ url: '/admin/api/gibt-es-nicht' })).statusCode,
-    ).toBe(401);
+      (await app.inject({ url: '/admin/favicon.svg' })).headers['content-type'],
+    ).toBe('image/svg+xml');
+    const missing = await app.inject({ url: '/admin/assets/fehlt.js' });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.body).not.toContain('<');
+    const deep = await app.inject({ url: '/admin/irgendwas/unter' });
+    expect(deep.statusCode).toBe(200);
+    expect(deep.body).toBe(HTML);
+    expect(
+      (await app.inject({ url: '/admin/auth/callback?code=x&state=y' })).body,
+    ).toBe(HTML);
+    expect((await app.inject({ url: '/admin/.env' })).statusCode).toBe(404);
+  });
+
+  it('answers 404 to other methods', async () => {
+    const app = await start(demoEnv);
+    for (const url of ['/admin/foo', '/admin', '/admin/'])
+      expect((await app.inject({ method: 'POST', url })).statusCode).toBe(404);
+  });
+
+  it('never answers /admin/api with the SPA', async () => {
+    const app = await start(demoEnv);
     for (const url of [
-      '/admin/api/gibt-es-nicht',
+      '/admin/api/v1/unbekannt',
+      '/admin/API/v1/unbekannt',
+      '/admin/%61pi/v1/me',
+    ]) {
+      const res = await app.inject({ url });
+      expect(res.statusCode, url).toBe(401);
+      expect(res.headers['www-authenticate']).toBe('Bearer');
+    }
+    for (const url of [
+      '/admin/api/v1/unbekannt',
+      '/admin/API/v1/unbekannt',
       '/admin/api',
       '/admin/api/',
-      '/admin/%61pi/gibt-es-nicht',
     ]) {
       const res = await app.inject({ url, headers: bearer });
       expect(res.statusCode, url).toBe(404);
       expect(res.body, url).not.toContain('<');
+      expect(res.headers['content-type'], url).toContain('application/json');
     }
+    expect(
+      (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
+        .statusCode,
+    ).toBe(200);
   });
 
-  it('never leaves the asset directory', async () => {
+  it('never leaves the asset index', async () => {
     const app = await start(demoEnv);
     for (const url of [
+      '/admin/..%2f..%2fpackage.json',
+      '/admin/%2e%2e/package.json',
       '/admin/../secret.txt',
-      '/admin/%2e%2e/secret.txt',
-      '/admin/%2e%2e%2fsecret.txt',
-      '/admin/..%5csecret.txt',
+      '/admin/assets/..%5c..%5cx',
       '/admin/%252e%252e%252fsecret.txt',
-      '/admin/assets/../../secret.txt',
+      '/admin/%00',
+      '/admin/%',
     ]) {
       const res = await app.inject({ url });
-      expect(res.statusCode, url).not.toBe(200);
+      expect([200, 400, 404], url).toContain(res.statusCode);
       expect(res.body, url).not.toContain(SECRET);
+      if (res.statusCode === 200) expect(res.body, url).toBe(HTML);
     }
   });
 });
 
-describe('GET /admin/config.json', () => {
+describe('GET /admin/client-config.json', () => {
   const get = (app: Awaited<ReturnType<typeof start>>) =>
-    app.inject({ url: '/admin/config.json' });
+    app.inject({ url: '/admin/client-config.json' });
 
-  it('returns exactly mode and locale in demo mode', async () => {
-    const res = await get(await start(demoEnv, { locale: 'de-Du' }));
+  it('returns exactly mode, locale and name in demo mode', async () => {
+    const res = await get(
+      await start(demoEnv, {
+        extra: { CSP_LOCALE: 'de-Du', CSP_NAME: 'Beispiel GmbH' },
+      }),
+    );
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('application/json');
-    expect(res.json()).toEqual({ mode: 'demo', locale: 'de-Du' });
+    expect(res.headers['content-security-policy']).toBe(LEGACY_CSP);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json()).toEqual({
+      mode: 'demo',
+      locale: 'de-Du',
+      name: 'Beispiel GmbH',
+    });
   });
 
   it('returns issuer, client id and scope for keycloak', async () => {
-    const res = await get(await start(keycloakEnv, { locale: 'en' }));
-    expect(res.json()).toEqual({
+    const body = (
+      await get(
+        await start(keycloakEnv, {
+          extra: { CSP_LOCALE: 'en', CSP_NAME: 'Example' },
+        }),
+      )
+    ).json();
+    expect(body).toEqual({
       mode: 'oidc',
-      locale: 'en',
       issuer: KEYCLOAK,
       clientId: 'test-client',
       scope: 'openid profile',
+      locale: 'en',
+      name: 'Example',
     });
     const withScope = await get(
       await start({ ...keycloakEnv, CSP_ADMIN_OIDC_SCOPE: 'admin.access' }),
@@ -244,6 +273,7 @@ describe('GET /admin/config.json', () => {
       'issuer',
       'locale',
       'mode',
+      'name',
       'scope',
     ]);
     expect(body.issuer).toBe(
@@ -266,64 +296,66 @@ describe('GET /admin/config.json', () => {
     );
   });
 
-  it('exposes no authorization rules or tenant fields', async () => {
-    const res = await get(await start(keycloakEnv));
-    expect(Object.keys(res.json()).sort()).toEqual([
-      'clientId',
-      'issuer',
-      'locale',
-      'mode',
-      'scope',
-    ]);
+  it('exposes no authorization rules', async () => {
+    const res = await get(
+      await start({
+        ...keycloakEnv,
+        CSP_ADMIN_ALLOWED_SUBJECTS: 'subject-one,subject-two',
+      }),
+    );
     expect(res.body).not.toContain('portal-admin');
+    expect(res.body).not.toContain('subject-');
   });
 
-  it('has its own rate limit that spares the API', async () => {
+  it('shares the rate limit counter with /admin/api', async () => {
     const app = await start({
       ...demoEnv,
       CSP_ADMIN_RATE_LIMIT_PER_MINUTE: '2',
     });
     expect((await get(app)).statusCode).toBe(200);
-    expect((await get(app)).statusCode).toBe(200);
-    const limited = await get(app);
-    expect(limited.statusCode).toBe(429);
-    expect(Number(limited.headers['retry-after'])).toBeGreaterThanOrEqual(1);
-    expect(limited.headers['x-frame-options']).toBe('DENY');
     expect(
       (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
         .statusCode,
     ).toBe(200);
+    const limited = await get(app);
+    expect(limited.statusCode).toBe(429);
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+    expect(limited.headers['x-frame-options']).toBe('DENY');
+    expect(limited.json().error).toBeTruthy();
+    expect(
+      (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
+        .statusCode,
+    ).toBe(429);
+  });
+
+  it('is not shadowed by a file of the same name', async () => {
+    const res = await get(await start(demoEnv));
+    expect(res.json()).not.toHaveProperty('shadowed');
+    expect(res.json().mode).toBe('demo');
   });
 });
 
 describe('edge cases', () => {
   it('does not exist without the admin plugin', async () => {
     const app = await start(demoEnv, { plugin: false });
-    for (const url of ['/admin', '/admin/config.json']) {
+    for (const url of [
+      '/admin',
+      '/admin/',
+      '/admin/client-config.json',
+      '/admin/api/v1/me',
+    ]) {
       const res = await app.inject({ url });
       expect(res.statusCode, url).toBe(404);
-      expect(res.headers['x-frame-options']).toBeUndefined();
+      expect(res.headers['x-frame-options'], url).toBeUndefined();
     }
+    expect((await app.inject({ url: '/health' })).statusCode).toBe(200);
   });
 
-  it('starts without a built SPA and keeps the API and config.json', async () => {
-    const app = await start(demoEnv, { dir: join(base, 'missing') });
-    expect((await app.inject({ url: '/admin' })).statusCode).toBe(404);
-    expect((await app.inject({ url: '/admin/foo/bar' })).statusCode).toBe(404);
-    expect(
-      (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
-        .statusCode,
-    ).toBe(200);
-    expect((await app.inject({ url: '/admin/config.json' })).statusCode).toBe(
-      200,
-    );
-  });
-
-  it('warns at startup when the SPA is missing', async () => {
+  it('starts without a built SPA, warns once and keeps the API', async () => {
     const warn = vi.fn();
     const plugin = createAdminPlugin({ assetsDir: join(base, 'missing') });
     const app = await createServer({
-      config,
+      config: publicConfig(baseEnv),
       env: demoEnv,
       plugins: [
         {
@@ -340,10 +372,25 @@ describe('edge cases', () => {
       ],
     });
     apps.push(app);
-    await app.ready();
-    expect(warn.mock.calls.map((c) => c[0]).join('\n')).toContain(
-      'Admin UI not found',
-    );
+    for (const url of ['/admin', '/admin/', '/admin/foo/bar'])
+      expect((await app.inject({ url })).statusCode, url).toBe(404);
+    expect(
+      (await app.inject({ url: '/admin/api/v1/me', headers: bearer }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await app.inject({ url: '/admin/client-config.json' })).statusCode,
+    ).toBe(200);
+    // The demo-login warning is separate; exactly one is about the build.
+    const messages = warn.mock.calls.map((c) => String(c[0]));
+    expect(messages.filter((m) => m.includes('pnpm build'))).toHaveLength(1);
+  });
+
+  it('serves an empty directory like a missing one', async () => {
+    const empty = join(base, 'empty');
+    await mkdir(empty, { recursive: true });
+    const app = await start(demoEnv, { dir: empty });
+    expect((await app.inject({ url: '/admin/' })).statusCode).toBe(404);
   });
 });
 
@@ -355,15 +402,15 @@ describe('SPA configuration parser', () => {
   const oidc = {
     mode: 'oidc',
     locale: 'en',
+    name: 'Example',
     issuer: KEYCLOAK,
     clientId: 'test-client',
     scope: 'openid profile',
   };
   it('accepts the two documented shapes', () => {
-    expect(parseClientConfig({ mode: 'demo', locale: 'de-Du' })).toEqual({
-      mode: 'demo',
-      locale: 'de-Du',
-    });
+    expect(
+      parseClientConfig({ mode: 'demo', locale: 'de-Du', name: 'Beispiel' }),
+    ).toEqual({ mode: 'demo', locale: 'de-Du', name: 'Beispiel' });
     expect(parseClientConfig(oidc)).toEqual(oidc);
   });
   it('rejects anything else, so no login is offered', () => {
@@ -373,9 +420,10 @@ describe('SPA configuration parser', () => {
       'demo',
       [],
       {},
-      { mode: 'other', locale: 'en' },
-      { mode: 'demo', locale: 'fr' },
-      { mode: 'demo' },
+      { mode: 'other', locale: 'en', name: 'x' },
+      { mode: 'demo', locale: 'fr', name: 'x' },
+      { mode: 'demo', locale: 'en' },
+      { mode: 'oidc', locale: 'en', name: 'x' },
       { ...oidc, issuer: undefined },
       { ...oidc, clientId: '' },
       { ...oidc, scope: undefined },
@@ -387,9 +435,9 @@ describe('SPA configuration parser', () => {
       expect(parseClientConfig(input), JSON.stringify(input)).toBeUndefined();
   });
   it('picks a locale for the error screen', () => {
-    expect(localeOf({ locale: 'en' })).toBe('en');
-    expect(localeOf({ locale: 'xx' })).toBe('de-Sie');
-    expect(localeOf(null)).toBe('de-Sie');
+    expect(localeOf({ locale: 'en' }, 'de-Sie')).toBe('en');
+    expect(localeOf({ locale: 'xx' }, 'de-Sie')).toBe('de-Sie');
+    expect(localeOf(null, 'de-Du')).toBe('de-Du');
   });
 });
 
@@ -398,7 +446,7 @@ describe('SPA status mapping', () => {
     expect(stateForStatus(403)).toBe('forbidden');
     expect(stateForStatus(503)).toBe('idp-unavailable');
     expect(stateForStatus(401)).toBe('expired');
-    expect(stateForStatus(429)).toBe('error');
+    expect(stateForStatus(429)).toBe('rate-limited');
     expect(stateForStatus(500)).toBe('error');
     expect(stateForStatus('network')).toBe('error');
   });
@@ -418,7 +466,7 @@ describe('SPA status mapping', () => {
   });
 });
 
-/** Minimal Storage; counts what is written to it. */
+/** Minimal Storage; records what is written to it. */
 class MemoryStorage {
   private items = new Map<string, string>();
   get length() {
@@ -432,48 +480,42 @@ class MemoryStorage {
 }
 
 describe('SPA OIDC client settings', () => {
-  const settings = () => {
-    const user = new MemoryStorage();
-    const state = new MemoryStorage();
-    const origin = 'https://portal.example.invalid';
-    const config = parseClientConfig({
-      mode: 'oidc',
-      locale: 'en',
-      issuer: KEYCLOAK,
-      clientId: 'test-client',
-      scope: 'openid profile',
-    });
-    if (config?.mode !== 'oidc') throw new Error('invalid fixture');
+  const config = parseClientConfig({
+    mode: 'oidc',
+    locale: 'en',
+    name: 'Example',
+    issuer: KEYCLOAK,
+    clientId: 'test-client',
+    scope: 'openid profile',
+  });
+  if (config?.mode !== 'oidc') throw new Error('invalid fixture');
+  const make = () => {
+    const storage = new MemoryStorage();
     return {
-      user,
-      state,
-      settings: userManagerSettings(config, origin, {
-        user: user as unknown as Storage,
-        state: state as unknown as Storage,
-      }),
+      storage,
+      settings: userManagerSettings(
+        config,
+        'https://portal.example.invalid',
+        storage as unknown as Storage,
+      ),
     };
   };
-  it('uses the code flow with fixed redirect URIs and no background renewal', () => {
-    const { settings: s } = settings();
-    expect(s).toMatchObject({
+  it('uses the code flow with the documented redirect URIs and silent renewal', () => {
+    expect(make().settings).toMatchObject({
       authority: KEYCLOAK,
       client_id: 'test-client',
       scope: 'openid profile',
       response_type: 'code',
-      redirect_uri: 'https://portal.example.invalid/admin/callback',
+      redirect_uri: 'https://portal.example.invalid/admin/auth/callback',
       post_logout_redirect_uri: 'https://portal.example.invalid/admin/',
-      automaticSilentRenew: false,
-      monitorSession: false,
+      automaticSilentRenew: true,
       loadUserInfo: false,
     });
   });
-  it('keeps tokens in the memory store and sign-in state in the state store', async () => {
-    const { settings: s, user, state } = settings();
-    await s.userStore!.set('user', 'token');
-    expect(user.length).toBe(1);
-    expect(state.length).toBe(0);
-    await s.stateStore!.set('state', 'verifier');
-    expect(state.length).toBe(1);
-    expect(user.length).toBe(1);
+  it('puts user and sign-in state into the given session storage', async () => {
+    const { settings, storage } = make();
+    await settings.userStore!.set('user', 'token');
+    await settings.stateStore!.set('state', 'verifier');
+    expect(storage.length).toBe(2);
   });
 });
