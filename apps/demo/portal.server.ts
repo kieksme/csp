@@ -7,6 +7,7 @@ import plugin4 from '@kieksme/csp-plugin-content/server';
 import plugin5 from '@kieksme/csp-plugin-chat/server';
 import plugin6 from '@kieksme/csp-plugin-teams/server';
 import plugin7 from '@kieksme/csp-plugin-admin-chats/server';
+import plugin8 from '@kieksme/csp-plugin-admin-topics/server';
 export default [
   plugin0,
   plugin1,
@@ -16,4 +17,5 @@ export default [
   plugin5,
   plugin6,
   plugin7,
+  plugin8,
 ];
