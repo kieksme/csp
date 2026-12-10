@@ -1,8 +1,8 @@
 # @kieksme/csp-plugin-admin
 
-Part of the Customer Service Portal. Server plugin (id `admin`) that exposes a bearer-protected JSON API under `/admin/api/v1` on the existing API host, with `GET /admin/api/v1/me`. Sign-in is OIDC only (presets `entra`, `keycloak`, `generic`); tokens are verified server-side, there is no local password. This release has the API only: no UI, no browser login.
+Part of the Customer Service Portal. Server plugin (id `admin`) that exposes a bearer-protected JSON API under `/admin/api/v1` on the existing API host, with `GET /admin/api/v1/me`, and serves a prebuilt admin SPA under `/admin` (`dist/spa`, strict CSP, `GET /admin/config.json` for its settings). The SPA signs in with the OIDC authorization code flow and PKCE; tokens stay in memory. Sign-in is OIDC only (presets `entra`, `keycloak`, `generic`); tokens are verified server-side, there is no local password. Not included yet: the browser module contract, `/admin/ws`, a database and a dark theme.
 
-Configuration (`CSP_ADMIN_*`), identity provider setup, the demo login and the reverse-proxy note are in [docs/admin.md](../../docs/admin.md). Without an identity provider the API host refuses to start, except in demo mode (`CSP_DEMO=true` without any `CSP_ADMIN_OIDC_*` value; never in production).
+Configuration (`CSP_ADMIN_*`), identity provider setup, the demo login and the reverse-proxy note (route `/admin`, including static files, to the API host) are in [docs/admin.md](../../docs/admin.md). Without an identity provider the API host refuses to start, except in demo mode (`CSP_DEMO=true` without any `CSP_ADMIN_OIDC_*` value; never in production).
 
 ## Module contract
 

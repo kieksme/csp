@@ -13,7 +13,7 @@
 
 Die Plugins `contact`, `signl4`, `kuma`, `content`, `chat` und `datadog` stellen zusätzlich WebMCP-Tools für Browser-Agenten bereit: `signl4_*` (Dienst, Schichtplan, Team, vCard, Alerts), `kuma_get_status`, `contact_get_hotline`, `content_*` (FAQ, Prozesse, Ticketvorlagen), `datadog_*` (Bereitschaft, Monitore, SLOs, Cases) und `chat_ask`; die Teams-, Slack- und Telegram-Plugins sowie `swetrix` stellen keine Tools bereit. Die Liste mit Parametern steht unter [WebMCP](webmcp.md). Mit dem Hinzufügen oder Entfernen eines Plugins ändern sich die Tools automatisch; `public.webmcp: false` schaltet sie ab.
 
-`apps/demo` registriert alle fünf Plugins. `apps/northstar` und `templates/customer` registrieren Kontakt, Inhalte und Chat. Teams, Slack und Telegram benötigen `chat`; die übrigen mitgelieferten Plugins, auch `admin`, haben keine verpflichtenden Plugin-Abhängigkeiten; der Chat verwendet die Wissensquellen der tatsächlich installierten Plugins.
+`apps/demo` registriert alle Plugins einschließlich `admin` (Admin-Oberfläche unter `/admin`, nur im Demo-Modus mit `CSP_DEMO=true`). `apps/northstar` und `templates/customer` registrieren Kontakt, Inhalte und Chat. Teams, Slack und Telegram benötigen `chat`; die übrigen mitgelieferten Plugins, auch `admin`, haben keine verpflichtenden Plugin-Abhängigkeiten; der Chat verwendet die Wissensquellen der tatsächlich installierten Plugins.
 
 ## CLI verwenden
 

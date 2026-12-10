@@ -121,14 +121,14 @@ Beide Zuordnungen sind optional. IDs haben Vorrang vor normalisierten Namen. Lok
 
 ### Plugins auswählen
 
-| Paket                         | Funktion                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| `@kieksme/csp-plugin-contact` | Hotline und Notfallkontakt.                                                |
-| `@kieksme/csp-plugin-signl4`  | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.               |
-| `@kieksme/csp-plugin-kuma`    | Öffentlicher Systemstatus aus Uptime Kuma.                                 |
-| `@kieksme/csp-plugin-content` | Prozesse, Ticketlinks/-vorlagen und FAQ.                                   |
-| `@kieksme/csp-plugin-chat`    | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz. |
-| `@kieksme/csp-plugin-admin`   | Geschützte Admin-API unter `/admin/api/v1` mit OIDC-Anmeldung.             |
+| Paket                         | Funktion                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@kieksme/csp-plugin-contact` | Hotline und Notfallkontakt.                                                                        |
+| `@kieksme/csp-plugin-signl4`  | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.                                       |
+| `@kieksme/csp-plugin-kuma`    | Öffentlicher Systemstatus aus Uptime Kuma.                                                         |
+| `@kieksme/csp-plugin-content` | Prozesse, Ticketlinks/-vorlagen und FAQ.                                                           |
+| `@kieksme/csp-plugin-chat`    | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz.                         |
+| `@kieksme/csp-plugin-admin`   | Geschützte Admin-API unter `/admin/api/v1` und Admin-Oberfläche unter `/admin` mit OIDC-Anmeldung. |
 
 Die Kunden-Vorlage installiert Kontakt, Inhalte und Chat. Ein Plugin muss installiert, in den Paketabhängigkeiten deklariert und SDK-kompatibel sein. Auch externe kompatible Plugins sind möglich; deren zusätzliche Konfiguration richtet sich nach ihrer eigenen Dokumentation.
 
@@ -341,7 +341,7 @@ Alle folgenden Werte sind ausschließlich API-Runtime-Konfiguration; sie gehöre
 
 ## Admin-Plugin
 
-Das Plugin `@kieksme/csp-plugin-admin` ([Admin-Plugin](admin.md)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Sie werden nur geprüft, wenn das Plugin installiert ist.
+Das Plugin `@kieksme/csp-plugin-admin` ([Admin-Plugin](admin.md)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Sie werden nur geprüft, wenn das Plugin installiert ist. Die Admin-Oberfläche (SPA) führt keine neuen Variablen ein. In ihren unauthentifizierten Endpunkt `GET /admin/config.json` fließen `CSP_ADMIN_OIDC_ISSUER` beziehungsweise `CSP_ADMIN_OIDC_TENANT_ID` (Issuer), `CSP_ADMIN_OIDC_CLIENT_ID`, `CSP_ADMIN_OIDC_SCOPE` und `CSP_ADMIN_OIDC_AUDIENCE` (zusammen als Scope-String) sowie die Instanz-Locale `CSP_LOCALE` ein; Geheimnisse und Berechtigungsregeln gehören nicht dazu. Der Endpunkt nutzt `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` mit eigenem Zähler. Details: [Admin-Plugin](admin.md#konfigurationsendpunkt).
 
 | Variable                          | Zweck                                                                           | Pflicht                                             | Standard                                                               | Grenzen                                                                 | Build/Runtime   |
 | --------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- |
