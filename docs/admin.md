@@ -1,13 +1,68 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module bereit. Dieser Release enthält **nur die API**: keine Oberfläche, keine statischen Dateien und keine Browser-Anmeldung. Die Admin-SPA und die Anmeldung im Browser folgen mit separaten Änderungen.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Den Modulvertrag im Browser, `/admin/ws`, Datenbankzugriff und einen Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
 
 ## Architektur und Pfade
 
 - Das Plugin läuft im bestehenden Fastify-Host der Instanz. Es gibt keinen zusätzlichen Prozess und keinen zusätzlichen Port.
 - Alle Routen liegen unter `/admin/api/v1`. Das Plugin selbst liefert `GET /admin/api/v1/me`; weitere Routen kommen von Admin-Modulen unter `/admin/api/v1/<modul-id>/…`.
-- `GET /admin` und jeder andere Pfad unter `/admin`, der nicht unter `/admin/api/` liegt, antwortet weiterhin mit 404. Ohne das Plugin antwortet jeder `/admin*`-Pfad mit 404 und keine bestehende Route ändert sich.
-- Das Plugin wird nicht automatisch in `apps/demo`, `apps/northstar` oder die Kunden-Vorlage eingetragen. Es gehört wie jedes andere Plugin über `csp plugin add @kieksme/csp-plugin-admin` in die Instanz.
+- `GET /admin`, `GET /admin/client-config.json` und die statischen Dateien der Oberfläche liegen außerhalb von `/admin/api` (siehe [Oberfläche](#oberfläche)). Ohne das Plugin antwortet jeder `/admin*`-Pfad mit 404 und keine bestehende Route ändert sich.
+- Das Plugin ist in `apps/demo` eingetragen (siehe [Demo-Modus](#demo-modus)). In `apps/northstar` und in der Kunden-Vorlage ist es nicht enthalten; es gehört wie jedes andere Plugin über `csp plugin add @kieksme/csp-plugin-admin` in die Instanz.
+
+## Oberfläche
+
+Die Admin-SPA ist ein eigener Vite-Build im Paket (Quellen `packages/plugin-admin/spa/`, Ausgabe `dist/spa/`), der mit dem Paket veröffentlicht wird. Der Server des Plugins liest `dist/spa` beim Start einmal in einen In-Memory-Index (relativer Pfad zu Datei und Content-Type) und liefert sie im API-Prozess aus; es gibt keinen zusätzlichen Prozess, keine zusätzliche Server-Abhängigkeit und kein Dateisystem-Lookup pro Anfrage, sodass Pfad-Traversal ausgeschlossen ist. Änderungen an der SPA brauchen deshalb einen Neustart der API (nur in der Entwicklung relevant). Der Content-Type richtet sich nach einer Allowlist der Endungen (`html`, `js`, `css`, `svg`, `png`, `json`, `woff2`, `txt`, sonst `application/octet-stream`). Der Browser-Export (`./browser`) importiert keinen Code der SPA, sie gelangt also nie in das öffentliche Portal-Bundle. Der Browser-Export (`./browser`) importiert keinen Code der SPA, sie gelangt also nie in das öffentliche Portal-Bundle.
+
+| Pfad                                                | Antwort                                                                                                         |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET`/`HEAD /admin`, `/admin/`, `/admin/index.html` | `index.html` der SPA                                                                                            |
+| `/admin/auth/callback`                              | Rückkehrpfad der Anmeldung (`index.html`, die SPA verarbeitet `code` und `state`)                               |
+| `/admin/<pfad ohne Punkt im letzten Segment>`       | `index.html` (SPA-Fallback; die SPA zeigt für unbekannte Pfade „Seite nicht gefunden“)                          |
+| `/admin/assets/…` und andere Dateien                | statische Datei mit passendem Content-Type; eine fehlende Datei (Punkt im letzten Segment) ergibt 404, nie HTML |
+| `/admin/client-config.json`                         | Konfiguration für die SPA, siehe unten                                                                          |
+| `/admin/api/…`                                      | nie vom Fallback beantwortet; unbekannte Pfade bleiben 404 hinter dem Wächter                                   |
+
+Andere Methoden als `GET` und `HEAD` auf Nicht-API-Pfaden ergeben 404. Pfad-Traversal (`..`, kodiert, mit Backslash oder NUL) liefert nie Dateien außerhalb des Index, sondern 404 oder `index.html`. Ist das Paket nicht gebaut und fehlt `dist/spa/index.html`, startet der Host trotzdem, schreibt beim Start eine `warn`-Meldung mit dem Hinweis, die SPA zu bauen, und `/admin` sowie Pfade darunter außerhalb der API antworten 404; die API und `client-config.json` bleiben unberührt.
+
+Die Oberfläche zeigt im angemeldeten Zustand eine Kopfzeile mit Titel „Administration“ plus Instanzname, im Demo-Modus mit der Kennzeichnung „Demo, synthetische Daten“, und dem Konto-Menü (Menü-Button mit dem Namen aus `/admin/api/v1/me`; das Menü enthält Name, Anbieter und „Abmelden“), die Navigation (unter 768 px Breite hinter einem Menü-Button) mit dem Eintrag „Startseite“ und eine Startseite mit dem Leerzustand „Noch keine Module installiert“. Texte, `lang` und Dokumenttitel folgen der Instanz-Locale (`de-Sie`, `de-Du`, `en`, siehe [Mehrsprachigkeit](i18n.md)); die Texte stehen im Katalog des Plugins unter `admin.ui.*`. Bedienung per Tastatur, Skip-Link, Fokusführung und ein responsives Layout ab 320 px Breite sind Teil der Oberfläche. Es gibt nur ein helles Theme.
+
+Die SPA hat ein eigenes, schmales Stylesheet mit festen Farben und folgt nicht `theme.tokens` des Portals: Akzent `--accent` (Blau, `#0b5cad`) und Fehlerfarbe `--danger` (Rot, `#b42318`, im Portal heißt `--danger` ebenfalls so, ist dort aber orange). Der Demo-Hinweis ist eine Information mit Akzentbalken; `--danger` ist Fehlern, dem Hinweis „Sitzung abgelaufen“ und der Demo-Kennzeichnung in der Kopfzeile vorbehalten.
+
+### Konfigurationsendpunkt
+
+`GET /admin/client-config.json` ist unauthentifiziert und gibt der vorgebauten SPA zur Laufzeit ihre Einstellungen. Die Antwort enthält genau diese Felder:
+
+```json
+{ "mode": "demo", "locale": "de-Sie", "name": "Service Desk" }
+```
+
+```json
+{
+  "mode": "oidc",
+  "locale": "en",
+  "name": "Service Desk",
+  "issuer": "https://sso.example.invalid/realms/portal",
+  "clientId": "csp-admin",
+  "scope": "openid profile"
+}
+```
+
+- `locale` ist die Instanz-Locale (`CSP_LOCALE`), `name` der Instanzname (`CSP_NAME`, für Kopfzeile und Dokumenttitel), `issuer` der konfigurierte oder bei Entra abgeleitete Issuer, `clientId` die Client-ID (`CSP_ADMIN_OIDC_CLIENT_ID`).
+- `scope` wird serverseitig berechnet: `openid profile`, nur bei Preset `entra` zusätzlich `offline_access` (Voraussetzung für Refresh-Tokens), und der API-Scope. Bei `entra` ist das `<audience>/<scope>` (Standard: `Admin.Access` und die Client-ID als Audience), bei `keycloak` und `generic` der konfigurierte `CSP_ADMIN_OIDC_SCOPE`, falls gesetzt, sonst keiner. Das Entra-Format ist aus der Entra-Dokumentation abgeleitet und nicht gegen einen echten Mandanten geprüft.
+- Die Antwort enthält keine Geheimnisse, keine Rollen oder erlaubten Benutzer, keine Audience, kein Preset und keine Tenant-ID als eigene Felder.
+- Der Endpunkt nutzt dieselbe Rate-Limit-Funktion je Client-IP wie der Wächter (derselbe Zähler, `CSP_ADMIN_RATE_LIMIT_PER_MINUTE`); bei Überschreitung antwortet er mit 429 und `Retry-After`. Er trägt die Admin-Header (restriktive CSP, `no-store`, `noindex`). Es gibt keine neuen Umgebungsvariablen. Der Endpunkt hat Vorrang vor dem Fallback; eine Datei `client-config.json` im Asset-Verzeichnis überlagert ihn nie.
+
+## Anmeldung im Browser
+
+Die SPA meldet im OIDC-Modus per Authorization Code Flow mit PKCE (`S256`) an. Sie nutzt dafür die Bibliothek `oidc-client-ts` (Apache-2.0), die im SPA-Build gebündelt ist und keine Laufzeitabhängigkeit des Servers ist. Gegenüber `@azure/msal-browser` ist sie anbieterneutral (Entra, Keycloak, generisches OIDC); Entra-Spezifika wie Broker oder Claims-Challenge entfallen.
+
+- **Ablauf:** Der Klick auf „Anmelden“ leitet mit `redirect_uri = <origin>/admin/auth/callback` zum Identitätsanbieter. Auf `/admin/auth/callback` tauscht die SPA den Code gegen Tokens, entfernt `code` und `state` per `history.replaceState` aus der Adresszeile und öffnet die Startseite. Eine Fehlerantwort des Anbieters oder ein fehlgeschlagener Austausch ergibt „Anmeldung fehlgeschlagen“ mit „Erneut anmelden“.
+- **Kein Passwortformular:** Die SPA enthält kein Eingabefeld. Es gibt genau eine Anmelde-Aktion, die Weiterleitung.
+- **Token-Speicher:** Benutzer-Token (Access-, ID- und Refresh-Token) und Anmeldezustand (PKCE-Verifier, `state`) liegen in `sessionStorage` (tab-gebunden; die Bibliothek würde den Anmeldezustand standardmäßig in `localStorage` ablegen, das wird ausdrücklich überschrieben), nie in `localStorage`. Vorteil: Ein Neuladen des Tabs behält die Sitzung ohne neue Weiterleitung, das Refresh-Token bleibt nutzbar. Nachteil: Per XSS sind die Tokens lesbar; das mindert die strikte SPA-CSP (`script-src 'self'`, kein Inline-Code, keine fremden Hosts). Ein reiner In-Memory-Speicher wäre sicherer, würde aber nach jedem Neuladen eine Anmeldung beim Anbieter verlangen und das Refresh-Token verlieren; das wurde bewusst nicht gewählt. Das Access-Token (nicht das ID-Token) wird als `Authorization: Bearer` an `/admin/api/v1/*` gesendet und nie protokolliert oder in URLs abgelegt. Das Demo-Token liegt nur im Arbeitsspeicher; nach einem Neuladen ist im Demo-Modus eine neue Demo-Anmeldung nötig.
+- **Erneuern:** Die Bibliothek erneuert das Access-Token vor dem Ablauf automatisch (`automaticSilentRenew`) per Refresh-Token-Grant, soweit der Anbieter ein Refresh-Token ausstellt. Es gibt keine iframe-Erneuerung (die CSP erlaubt keine Frames). Fehlt das Refresh-Token, schlägt die Erneuerung fehl oder antwortet die API mit 401, verwirft die SPA die lokale Sitzung und zeigt die Anmeldeseite mit dem Hinweis „Sitzung abgelaufen“.
+- **Abmelden:** Die lokale Sitzung wird entfernt und die SPA leitet zum `end_session_endpoint` des Anbieters weiter (mit `id_token_hint` und `post_logout_redirect_uri = <origin>/admin/`). Bietet der Anbieter keinen Logout an oder schlägt der Aufruf fehl, wird nur lokal abgemeldet und die Anmeldeseite gezeigt. Im Demo-Modus gibt es nur das lokale Abmelden.
+- **Fehlerzustände** mit eigener Überschrift, Erklärtext und passender Aktion: Konfiguration nicht ladbar (`client-config.json` nicht abrufbar, 5xx, Netzwerkfehler): „Konfiguration nicht ladbar“ mit „Erneut versuchen“. Konfiguration geladen, aber ungültig, unvollständig oder mit unbekanntem `mode` (zum Beispiel `oidc` ohne Issuer oder Client-ID, nicht-`https:`-Issuer): „Anmeldung nicht eingerichtet“, **ohne** Anmelde-Button und ohne Wiederholen. Nach der Anmeldung: 403 von `/me` („Kein Zugriff“, nur Abmelden, keine Shell-Inhalte); 503 oder nicht erreichbare Metadaten beziehungsweise nicht erreichbarer Token-Endpoint („Anmeldung derzeit nicht verfügbar“, „Erneut versuchen“); 429 („Zu viele Anfragen“, „Erneut versuchen“); Netzwerkfehler (allgemeiner Fehler, „Erneut versuchen“); 401 (siehe Erneuern). Fehlertexte enthalten keine Token- oder Claim-Inhalte.
+- **Grenzen:** Ein Neuladen in einem neuen Tab oder nach Schließen des Tabs verlangt eine neue Anmeldung (`sessionStorage` ist tab-gebunden). Discovery und Token-Endpoint müssen dieselbe Origin wie der Issuer haben, weil die SPA-CSP `connect-src` auf `'self'` und die Issuer-Origin beschränkt (Entra und Keycloak erfüllen das). Nur wenn die Konfiguration nicht ladbar ist, nutzt die SPA für ihre Texte die Standard-Locale `de-Sie`.
 
 ## Anmeldung, Schutz und Header
 
@@ -53,7 +108,13 @@ Jede Antwort für `/admin` und `/admin/*` (auch 401, 403, 404, 429, 503) trägt:
 | `Cache-Control`           | `no-store`                                                                        |
 | `Referrer-Policy`         | `no-referrer`                                                                     |
 
-Der Vergleich arbeitet auf Pfadsegmenten; `/administrator` ist nicht betroffen. Andere Antworten bleiben unverändert.
+Antworten, die die SPA ausliefern (`index.html`, der Fallback und statische Dateien), tragen stattdessen die SPA-CSP; alle übrigen Header der Tabelle gelten auch für sie:
+
+```text
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' <Issuer-Origin>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+```
+
+Die Issuer-Origin steht nur im OIDC-Modus in `connect-src`. Es gibt kein `unsafe-inline`, kein `unsafe-eval` und keine weiteren externen Hosts. Die restriktive CSP aus der Tabelle behalten API-Antworten, Fehlerantworten, `client-config.json` und der 404 für fehlende Dateien. Der Vergleich arbeitet auf Pfadsegmenten; `/administrator` ist nicht betroffen. Andere Antworten bleiben unverändert.
 
 ## `GET /admin/api/v1/me`
 
@@ -108,7 +169,7 @@ Die Registrierung beim Anbieter erfolgt manuell; das Plugin legt nichts an.
 1. App-Registrierung für die Admin-API anlegen (nur der eigene Tenant). Tenant-ID in `CSP_ADMIN_OIDC_TENANT_ID`, Anwendungs-ID in `CSP_ADMIN_OIDC_CLIENT_ID`.
 2. Unter „Eine API verfügbar machen“ den Anwendungs-ID-URI vergeben und den Scope `Admin.Access` anlegen. Als Access-Token-Version `2` festlegen (`requestedAccessTokenVersion: 2` im Manifest), damit der Issuer `https://login.microsoftonline.com/<tenant>/v2.0` lautet. Die Audience ist standardmäßig die Client-ID; trägt das Token den Anwendungs-ID-URI als `aud`, `CSP_ADMIN_OIDC_AUDIENCE` entsprechend setzen.
 3. Berechtigung: entweder eine App-Rolle (zum Beispiel `portal-admin`) definieren, Benutzern oder Gruppen zuweisen und in `CSP_ADMIN_REQUIRED_ROLE` eintragen, oder die `oid`s der erlaubten Benutzer in `CSP_ADMIN_ALLOWED_SUBJECTS` auflisten.
-4. Redirect-URI: die spätere Browser-Anmeldung (Admin-SPA) benötigt eine Single-Page-Application-Redirect-URI. Sie ist für diese API-Version nicht erforderlich und wird mit der SPA dokumentiert.
+4. Redirect-URIs für die Admin-SPA: Plattform „Single-Page-Anwendung“ hinzufügen (Authorization Code Flow mit PKCE, kein Client-Geheimnis), Redirect-URI `https://<host>/admin/auth/callback` und Abmelde-URL `https://<host>/admin/` eintragen. Unter „API-Berechtigungen“ die delegierte Berechtigung `Admin.Access` für die eigene API erteilen (Admin-Zustimmung nach Bedarf). Refresh-Tokens für SPAs sind bei Entra befristet; läuft die Sitzung ab, verlangt die SPA eine neue Anmeldung.
 
 Die Entra-Werte dieses Plugins sind unabhängig von `CSP_ENTRA_*` des Support-Profils. Sovereign Clouds werden nicht unterstützt.
 
@@ -117,15 +178,22 @@ Die Entra-Werte dieses Plugins sind unabhängig von `CSP_ENTRA_*` des Support-Pr
 1. Realm anlegen oder verwenden; die Realm-URL (`https://<host>/realms/<realm>`) ist `CSP_ADMIN_OIDC_ISSUER`.
 2. Client anlegen und die Client-ID in `CSP_ADMIN_OIDC_CLIENT_ID` eintragen.
 3. Realm-Rolle (zum Beispiel `portal-admin`) anlegen, Benutzern zuweisen und in `CSP_ADMIN_REQUIRED_ROLE` eintragen. Der Standard-Rollenpfad ist `realm_access.roles`.
-4. Audience-Mapper am Client einrichten, damit `aud` die Client-ID (oder den Wert aus `CSP_ADMIN_OIDC_AUDIENCE`) enthält. Soll ein Scope geprüft werden, diesen als Client-Scope bereitstellen und `CSP_ADMIN_OIDC_SCOPE` setzen.
+4. Für die Admin-SPA den Client als öffentlichen Client (kein Client-Geheimnis) mit „Standard flow“ und PKCE-Methode `S256` einrichten. „Valid redirect URIs“: `https://<host>/admin/auth/callback`; „Valid post logout redirect URIs“: `https://<host>/admin/`; „Web origins“: `https://<host>`.
+5. Audience-Mapper am Client einrichten, damit `aud` die Client-ID (oder den Wert aus `CSP_ADMIN_OIDC_AUDIENCE`) enthält. Soll ein Scope geprüft werden, diesen als Client-Scope bereitstellen und `CSP_ADMIN_OIDC_SCOPE` setzen.
 
 ### Generisches OIDC
 
-`CSP_ADMIN_OIDC_PRESET=generic` mit Issuer-URL und Client-ID genügt für jeden Anbieter mit Discovery-Dokument und signierten JWT-Access-Tokens (`RS256`, `PS256` oder `ES256`). Rollen oder Gruppen werden über `CSP_ADMIN_OIDC_ROLES_CLAIM` (Standard `roles`) gelesen. Claim-Namen, die selbst Punkte oder URLs enthalten, werden nicht unterstützt. Opake Tokens und Introspektion sind nicht Teil des Plugins.
+`CSP_ADMIN_OIDC_PRESET=generic` mit Issuer-URL und Client-ID genügt für jeden Anbieter mit Discovery-Dokument und signierten JWT-Access-Tokens (`RS256`, `PS256` oder `ES256`). Rollen oder Gruppen werden über `CSP_ADMIN_OIDC_ROLES_CLAIM` (Standard `roles`) gelesen. Claim-Namen, die selbst Punkte oder URLs enthalten, werden nicht unterstützt. Opake Tokens und Introspektion sind nicht Teil des Plugins. Für die Admin-SPA muss der Anbieter einen öffentlichen Client mit Authorization Code Flow und PKCE `S256` anbieten. Als Redirect-URI `https://<host>/admin/auth/callback` und als Abmelde-Weiterleitung `https://<host>/admin/` eintragen; Discovery und Token-Endpoint müssen dieselbe Origin wie der Issuer haben. Ein `end_session_endpoint` ist optional (ohne ihn meldet die SPA nur lokal ab).
+
+## Entwicklungsmodus
+
+Die SPA ist ein Build-Artefakt ohne eigenen Dev-Server. Lokal zuerst `pnpm build` ausführen (erzeugt `packages/plugin-admin/dist/spa/`), dann `pnpm dev:api` starten und `http://localhost:3001/admin/` öffnen. Die Oberfläche läuft im API-Prozess; der Vite-Dev-Server auf Port 5173 kennt `/admin` nicht. Nach Änderungen an der SPA ist erneut `pnpm build` und ein Neustart der API nötig (der Index wird beim Start gelesen). Die Redirect-URI im Entwicklungsmodus ist `http://localhost:3001/admin/auth/callback`; als Demo-Login braucht es keinen Anbieter.
 
 ## Demo-Modus
 
-Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` startet das Plugin ohne Identitätsanbieter. Das einzige akzeptierte Token ist das feste Literal `csp-demo-admin` (Konstante `ADMIN_DEMO_TOKEN` im Server-Export). Es ergibt die gekennzeichnete synthetische Identität `{ id: "demo-admin", name, provider: "demo", demo: true }` (`name` ist lokalisiert, englisch „Demo admin (synthetic)“). Beim Start schreibt das Plugin eine `warn`-Meldung. Echte JWTs und alle anderen Werte ergeben 401. Ist ein `CSP_ADMIN_OIDC_*`-Wert gesetzt, ist das Literal ein ungültiges Token.
+Die Beispiel-Instanz `apps/demo` enthält das Plugin (Paket `@kieksme/csp-plugin-admin`, `portal.plugins.json`, `portal.server.ts` und `portal.browser.ts`). Die Startwege im Einzelnen: `pnpm dev:api` lädt `.env.development` mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` (Demo-Login unter `http://localhost:3001/admin/` nach `pnpm build`); die Playwright-Server (Ports 3001 und 3017) laufen mit `CSP_DEMO=true` im Demo-Modus; `start:api` und jede Produktions-Demo brauchen entweder `CSP_DEMO=true` oder die vollständige `CSP_ADMIN_OIDC_*`-Konfiguration samt Berechtigungsregel. Mit `CSP_DEMO=false` ohne Identitätsanbieter bricht der Start wegen der Fail-closed-Regel mit einer Fehlermeldung ab, die `CSP_ADMIN_OIDC_PRESET` nennt (das ist gewollt). Der Ausweg ist Demo-Modus, ein Identitätsanbieter oder `csp plugin remove @kieksme/csp-plugin-admin`. `apps/demo/.env.example` enthält einen auskommentierten OIDC-Beispielblock mit synthetischen Werten.
+
+Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` startet das Plugin ohne Identitätsanbieter. Das einzige akzeptierte Token ist das feste Literal `csp-demo-admin` (Konstante `ADMIN_DEMO_TOKEN` im Server-Export). Es ergibt die gekennzeichnete synthetische Identität `{ id: "demo-admin", name, provider: "demo", demo: true }` (`name` ist lokalisiert, englisch „Demo admin (synthetic)“). Beim Start schreibt das Plugin eine `warn`-Meldung. Echte JWTs und alle anderen Werte ergeben 401. Ist ein `CSP_ADMIN_OIDC_*`-Wert gesetzt, ist das Literal ein ungültiges Token. Die SPA zeigt im Demo-Modus einen dauerhaft sichtbaren Demo-Hinweis und statt der OIDC-Anmeldung einen als „Demo-Anmeldung (synthetisch)“ beschrifteten Button und in der Kopfzeile „Demo, synthetische Daten“; das Literal liegt dafür in der gemeinsamen Datei `src/demo-token.ts` und ist damit im SPA-Bundle enthalten (es ist ohnehin öffentlich bekannt und wird nur im Demo-Modus akzeptiert).
 
 **`CSP_DEMO` niemals in Produktion setzen.** Das Demo-Token ist öffentlich bekannt und gewährt vollen Admin-Zugriff auf die API.
 
@@ -167,10 +235,10 @@ Der CORS-Schutz des Cores erlaubt nur `GET` und `POST`; Module sollten sich dara
 
 ## Reverse Proxy
 
-Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` (später auch `/admin/ws`) zum API-Host geroutet werden, nicht zum statischen Frontend. Das Core-CORS erlaubt weiterhin nur `GET` und `POST`. Hinter einem Proxy `CSP_TRUST_PROXY=true` nur für einen vertrauenswürdigen Proxy setzen, damit die Ratenbegrenzung echte Client-IPs sieht.
+Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der statischen Dateien (`/admin/assets/…`, `/admin/client-config.json`, `/admin/auth/callback`) und der API (später auch `/admin/ws`) zum API-Host geroutet werden, nicht zum statischen Frontend. Das Core-CORS erlaubt weiterhin nur `GET` und `POST`. Hinter einem Proxy `CSP_TRUST_PROXY=true` nur für einen vertrauenswürdigen Proxy setzen, damit die Ratenbegrenzung echte Client-IPs sieht.
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag, Ratenbegrenzung und Antwort-Header. Nicht enthalten sind die Admin-Oberfläche, statische Dateien, die Anmeldung im Browser, Datenbankzugriff, `/admin/ws`, eine echte `publish`-Implementierung und die Einbindung in die Beispiel-Instanzen.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server, Ratenbegrenzung, Antwort-Header, die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Nicht enthalten sind der Modulvertrag im Browser (Navigationsabschnitte aus Modulen, Browser-API-Client), `/admin/ws`, Datenbankzugriff, eine echte `publish`-Implementierung und ein Hell/Dunkel-Umschalter. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

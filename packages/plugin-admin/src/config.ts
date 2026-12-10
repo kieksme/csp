@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Env } from '@kieksme/csp-sdk';
+import type { Env, PublicConfig } from '@kieksme/csp-sdk';
 
 export type Preset = 'entra' | 'keycloak' | 'generic';
 export const GUID = /^[a-f0-9-]{36}$/i;
@@ -123,6 +123,7 @@ export interface OidcSettings {
   preset: Preset;
   issuer: string;
   tenantId?: string;
+  clientId: string;
   audience: string;
   scope?: string;
   rolesClaim: string[];
@@ -153,6 +154,7 @@ export function adminSettings(env: Env): AdminSettings {
           ? `https://login.microsoftonline.com/${e.CSP_ADMIN_OIDC_TENANT_ID}/v2.0`
           : e.CSP_ADMIN_OIDC_ISSUER!,
       tenantId: e.CSP_ADMIN_OIDC_TENANT_ID,
+      clientId: e.CSP_ADMIN_OIDC_CLIENT_ID!,
       audience: e.CSP_ADMIN_OIDC_AUDIENCE ?? e.CSP_ADMIN_OIDC_CLIENT_ID!,
       scope:
         e.CSP_ADMIN_OIDC_SCOPE ??
@@ -170,4 +172,36 @@ export function adminSettings(env: Env): AdminSettings {
       ),
     },
   };
+}
+
+/** Scope string for the browser's authorization request. */
+function clientScope(oidc: OidcSettings) {
+  const entra = oidc.preset === 'entra';
+  return [
+    'openid',
+    'profile',
+    // Refresh tokens: Entra needs the scope, Keycloak issues them without it.
+    ...(entra ? ['offline_access'] : []),
+    ...(oidc.scope
+      ? [entra ? `${oidc.audience}/${oidc.scope}` : oidc.scope]
+      : []),
+  ].join(' ');
+}
+
+/** Exactly what the unauthenticated `GET /admin/client-config.json` returns. */
+export function clientConfig(
+  settings: AdminSettings,
+  { locale, name }: Pick<PublicConfig, 'locale' | 'name'>,
+) {
+  const { oidc } = settings;
+  return oidc
+    ? {
+        mode: 'oidc' as const,
+        locale,
+        name,
+        issuer: oidc.issuer,
+        clientId: oidc.clientId,
+        scope: clientScope(oidc),
+      }
+    : { mode: 'demo' as const, locale, name };
 }
