@@ -53,7 +53,14 @@ test.describe('demo sign-in', () => {
       name: 'Startseite',
     });
     await expect(home).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByText('Noch keine Module installiert')).toBeVisible();
+    // The demo instance carries the admin part of Kuma: one section, no empty state.
+    await expect(
+      page.getByRole('navigation').getByRole('link', { name: 'Status' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Wählen Sie einen Bereich in der Navigation.'),
+    ).toBeVisible();
+    await expect(page.getByText('Noch keine Module installiert')).toBeHidden();
     expect((await storage(page)).local).toBe(0);
     expect((await storage(page)).session).not.toContain('csp-demo-admin');
     await axe(page);
