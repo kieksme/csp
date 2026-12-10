@@ -30,12 +30,14 @@ export function Page({
 }
 
 export function Layout({
-  announcement,
+  name,
+  demo,
   account,
   nav,
   children,
 }: {
-  announcement: string;
+  name?: string;
+  demo?: boolean;
   account?: ReactNode;
   nav?: ReactNode;
   children: ReactNode;
@@ -51,46 +53,59 @@ export function Layout({
         {t('admin.ui.skip')}
       </a>
       <header className="app-header">
-        <span className="app-title">{t('admin.ui.title')}</span>
+        <p className="app-title">
+          <span>{t('admin.ui.title')}</span>
+          {name && <span className="app-instance">{name}</span>}
+        </p>
+        {demo && <span className="badge">{t('admin.ui.header.demo')}</span>}
         {account}
       </header>
       <div className="app-body">
         {nav}
-        <main id="main">
-          <div className="sr-only" role="status" aria-live="polite">
-            {announcement}
-          </div>
-          {children}
-        </main>
+        <main id="main">{children}</main>
       </div>
     </div>
   );
 }
 
+/** Loading status; announced by screen readers without moving the focus. */
+export function Loading({ text }: { text: string }) {
+  return (
+    <p className="loading" role="status">
+      {text}
+    </p>
+  );
+}
+
+/** Titled message with an optional action; `kind="error"` marks failures. */
 export function Notice({
+  kind,
   title,
   text,
   action,
 }: {
+  kind: 'error' | 'info';
   title: string;
   text: string;
   action?: ReactNode;
 }) {
   return (
-    <Page title={title}>
-      <p>{text}</p>
-      {action}
-    </Page>
+    <section className={`notice notice-${kind}`}>
+      <Page title={title}>
+        <p role={kind === 'error' ? 'alert' : 'status'}>{text}</p>
+        {action}
+      </Page>
+    </section>
   );
 }
 
 export function AccountMenu({
   name,
-  demo,
+  provider,
   onSignOut,
 }: {
   name: string;
-  demo: boolean;
+  provider: string;
   onSignOut: () => void;
 }) {
   const t = useT();
@@ -100,13 +115,12 @@ export function AccountMenu({
   useEffect(() => {
     if (open) item.current?.focus();
   }, [open]);
-  const close = (restoreFocus: boolean) => {
-    setOpen(false);
-    if (restoreFocus) trigger.current?.focus();
-  };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && open) close(true);
+    if (event.key !== 'Escape' || !open) return;
+    setOpen(false);
+    trigger.current?.focus();
   };
+  // Leaving the menu (Tab away or a click elsewhere) closes it.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   };
@@ -117,15 +131,19 @@ export function AccountMenu({
         type="button"
         className="account-trigger"
         aria-expanded={open}
+        aria-haspopup="true"
         aria-controls="account-menu"
         onClick={() => setOpen(!open)}
       >
         <span className="sr-only">{t('admin.ui.account.menu')}: </span>
         <span className="account-name">{name}</span>
-        {demo && <span className="badge">{t('admin.ui.account.demo')}</span>}
       </button>
       {open && (
         <div id="account-menu" className="account-menu">
+          <p className="account-who">
+            <strong>{name}</strong>
+            <span>{t('admin.ui.account.provider', { provider })}</span>
+          </p>
           <button ref={item} type="button" onClick={onSignOut}>
             {t('admin.ui.account.signOut')}
           </button>
@@ -135,6 +153,7 @@ export function AccountMenu({
   );
 }
 
+/** Below 48rem the list sits behind a toggle button (CSS decides by width). */
 export function Nav({
   route,
   onNavigate,
@@ -143,12 +162,25 @@ export function Nav({
   onNavigate: (path: string) => void;
 }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   return (
     <nav aria-label={t('admin.ui.nav.label')}>
-      <ul>
+      <button
+        type="button"
+        className="nav-toggle"
+        aria-expanded={open}
+        aria-controls="nav-list"
+        onClick={() => setOpen(!open)}
+      >
+        {t('admin.ui.nav.toggle')}
+      </button>
+      <ul id="nav-list" data-open={open}>
         <li>
           <HomeLink
-            onNavigate={onNavigate}
+            onNavigate={(path) => {
+              setOpen(false);
+              onNavigate(path);
+            }}
             current={route === 'home'}
             label={t('admin.ui.nav.home')}
           />

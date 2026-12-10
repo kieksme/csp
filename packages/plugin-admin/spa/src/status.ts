@@ -1,12 +1,18 @@
 /** Non-ready outcomes after the sign-in, each with its own screen. */
 export type FailureState =
-  'forbidden' | 'idp-unavailable' | 'expired' | 'signin-failed' | 'error';
+  | 'forbidden'
+  | 'idp-unavailable'
+  | 'expired'
+  | 'signin-failed'
+  | 'rate-limited'
+  | 'error';
 
 /** Maps the status of `GET /admin/api/v1/me` (or a network failure). */
 export function stateForStatus(status: number | 'network'): FailureState {
   if (status === 403) return 'forbidden';
   if (status === 503) return 'idp-unavailable';
   if (status === 401) return 'expired';
+  if (status === 429) return 'rate-limited';
   return 'error';
 }
 

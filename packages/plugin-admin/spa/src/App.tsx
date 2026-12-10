@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_LOCALE } from '@kieksme/csp-sdk';
 import { fetchMe, type Me } from './api.js';
 import { createAuthClient, type AuthClient } from './auth.js';
 import {
   AccountMenu,
   HomeLink,
   Layout,
+  Loading,
   Nav,
   Notice,
   Page,
@@ -19,15 +21,14 @@ import { AuthError, type FailureState } from './status.js';
 
 type View =
   | { kind: 'loading-config' }
-  | { kind: 'config-error' }
+  | { kind: 'config-unavailable' }
+  | { kind: 'not-configured' }
   | { kind: 'loading'; text: 'loadingSession' | 'loadingCallback' }
   | { kind: 'signed-out' }
   | { kind: 'failure'; state: FailureState; retry: 'session' | 'signin' }
   | { kind: 'ready'; me: Me };
 
-const CALLBACK = '/admin/callback';
-/** How often the session is checked for a token that needs renewal. */
-const SESSION_CHECK_MS = 15000;
+const CALLBACK = '/admin/auth/callback';
 
 const failure = (
   error: unknown,
@@ -40,22 +41,45 @@ const failure = (
 });
 
 const routeOf = (path: string) =>
-  path === '/admin' || path === '/admin/' ? 'home' : 'not-found';
+  path === '/admin' || path === '/admin/' || path === '/admin/index.html'
+    ? 'home'
+    : 'not-found';
 
+/** Texts of the failure screens; the server's own messages are reused. */
 const NOTICES: Record<
-  FailureState,
-  { prefix: string; action: 'retry' | 'login' | 'signOut' | 'relogin' }
+  Exclude<FailureState, 'expired'>,
+  { title: string; text: string; action: 'retry' | 'relogin' | 'signOut' }
 > = {
-  forbidden: { prefix: 'forbidden', action: 'signOut' },
-  'idp-unavailable': { prefix: 'idp', action: 'retry' },
-  expired: { prefix: 'expired', action: 'login' },
-  'signin-failed': { prefix: 'failed', action: 'relogin' },
-  error: { prefix: 'error', action: 'retry' },
+  forbidden: {
+    title: 'admin.ui.forbidden.title',
+    text: 'admin.error.forbidden',
+    action: 'signOut',
+  },
+  'idp-unavailable': {
+    title: 'admin.ui.idp.title',
+    text: 'admin.error.unavailable',
+    action: 'retry',
+  },
+  'signin-failed': {
+    title: 'admin.ui.failed.title',
+    text: 'admin.ui.failed.text',
+    action: 'relogin',
+  },
+  'rate-limited': {
+    title: 'admin.ui.rateLimited.title',
+    text: 'admin.error.rateLimited',
+    action: 'retry',
+  },
+  error: {
+    title: 'admin.ui.error.title',
+    text: 'admin.ui.error.text',
+    action: 'retry',
+  },
 };
 
 export function App() {
   const [config, setConfig] = useState<ClientConfig>();
-  const [locale, setLocale] = useState(localeOf(undefined));
+  const [locale, setLocale] = useState(DEFAULT_LOCALE);
   const [view, setView] = useState<View>({ kind: 'loading-config' });
   const [path, setPath] = useState(location.pathname);
   const auth = useRef<AuthClient>(undefined);
@@ -79,23 +103,36 @@ export function App() {
     setView({ kind: 'loading-config' });
     let json: unknown;
     try {
-      const response = await fetch('/admin/config.json', {
+      const response = await fetch('/admin/client-config.json', {
         cache: 'no-store',
         credentials: 'omit',
       });
-      if (response.ok) json = await response.json();
+      if (!response.ok) throw new Error('Configuration not available');
+      json = await response.json();
     } catch {
-      // Handled below: no valid configuration means no login.
+      return setView({ kind: 'config-unavailable' });
     }
-    setLocale(localeOf(json));
+    setLocale(localeOf(json, DEFAULT_LOCALE));
     const parsed = parseClientConfig(json);
-    if (!parsed) return setView({ kind: 'config-error' });
+    if (!parsed) return setView({ kind: 'not-configured' });
     setConfig(parsed);
-    auth.current = createAuthClient(parsed);
-    if (location.pathname !== CALLBACK) return setView({ kind: 'signed-out' });
+    const client = createAuthClient(parsed);
+    auth.current = client;
+    // A renewal that fails in the background ends the session.
+    client.onSessionLost((state) =>
+      setView((current) =>
+        current.kind === 'ready'
+          ? { kind: 'failure', state, retry: 'session' }
+          : current,
+      ),
+    );
+    if (location.pathname !== CALLBACK) {
+      if (await client.restore()) return loadSession();
+      return setView({ kind: 'signed-out' });
+    }
     setView({ kind: 'loading', text: 'loadingCallback' });
     try {
-      await auth.current.completeSignIn(location.href);
+      await client.completeSignIn(location.href);
     } catch (error) {
       history.replaceState(null, '', '/admin/');
       setPath('/admin/');
@@ -123,20 +160,10 @@ export function App() {
   const t = translatorFor(locale);
   useEffect(() => {
     document.documentElement.lang = locale === 'en' ? 'en' : 'de';
-    document.title = t('admin.ui.title');
-  }, [locale, t]);
-
-  // Renews the token before it expires; an unrenewable session ends here.
-  const ready = view.kind === 'ready';
-  useEffect(() => {
-    if (!ready) return;
-    const timer = setInterval(() => {
-      auth
-        .current!.accessToken()
-        .catch((error: unknown) => setView(failure(error, 'session')));
-    }, SESSION_CHECK_MS);
-    return () => clearInterval(timer);
-  }, [ready]);
+    document.title = config
+      ? t('admin.ui.documentTitle', { name: config.name })
+      : t('admin.ui.title');
+  }, [locale, config, t]);
 
   const signIn = async () => {
     try {
@@ -202,39 +229,56 @@ function Screen({
     </button>
   );
   const retry = t('admin.ui.retry');
+  const frame = { name: config?.name, demo: config?.mode === 'demo' };
 
-  if (view.kind === 'loading-config' || view.kind === 'loading') {
-    const text = t(
-      view.kind === 'loading' && view.text === 'loadingCallback'
-        ? 'admin.ui.loadingCallback'
-        : view.kind === 'loading'
-          ? 'admin.ui.loadingSession'
-          : 'admin.ui.loading',
-    );
+  if (view.kind === 'loading-config' || view.kind === 'loading')
     return (
-      <Layout announcement={text}>
-        <p className="loading">{text}</p>
+      <Layout {...frame}>
+        <Loading
+          text={t(
+            view.kind === 'loading'
+              ? `admin.ui.${view.text}`
+              : 'admin.ui.loading',
+          )}
+        />
       </Layout>
     );
-  }
-  if (view.kind === 'config-error') {
-    const title = t('admin.ui.config.title');
+  if (view.kind === 'config-unavailable')
     return (
-      <Layout announcement={title}>
+      <Layout {...frame}>
         <Notice
-          title={title}
+          kind="error"
+          title={t('admin.ui.config.title')}
           text={t('admin.ui.config.text')}
           action={button(retry, onRetryConfig)}
         />
       </Layout>
     );
-  }
-  if (view.kind === 'signed-out') {
-    const demo = config?.mode === 'demo';
-    const title = t('admin.ui.login.title');
+  // Invalid configuration: no login is offered, a retry would not help.
+  if (view.kind === 'not-configured')
     return (
-      <Layout announcement="">
-        <Page title={title}>
+      <Layout {...frame}>
+        <Notice
+          kind="error"
+          title={t('admin.ui.notConfigured.title')}
+          text={t('admin.ui.notConfigured.text')}
+        />
+      </Layout>
+    );
+  if (
+    view.kind === 'signed-out' ||
+    (view.kind === 'failure' && view.state === 'expired')
+  ) {
+    const demo = config?.mode === 'demo';
+    return (
+      <Layout {...frame}>
+        {view.kind === 'failure' && (
+          <div className="expired" role="status">
+            <strong>{t('admin.ui.expired.title')}</strong>
+            <span>{t('admin.ui.expired.text')}</span>
+          </div>
+        )}
+        <Page title={t('admin.ui.login.title')}>
           <p>{t('admin.ui.login.intro')}</p>
           {demo && (
             <p className="demo-notice">{t('admin.ui.login.demoNotice')}</p>
@@ -248,23 +292,22 @@ function Screen({
     );
   }
   if (view.kind === 'failure') {
-    const { prefix, action } = NOTICES[view.state];
-    const title = t(`admin.ui.${prefix}.title`);
+    const notice = NOTICES[view.state as keyof typeof NOTICES];
     const actions = {
       retry: button(
         retry,
         view.retry === 'session' ? onRetrySession : onSignIn,
       ),
-      login: button(t('admin.ui.login.button'), onSignIn),
       relogin: button(t('admin.ui.failed.retry'), onSignIn),
       signOut: button(t('admin.ui.account.signOut'), onSignOut),
     };
     return (
-      <Layout announcement={title}>
+      <Layout {...frame}>
         <Notice
-          title={title}
-          text={t(`admin.ui.${prefix}.text`)}
-          action={actions[action]}
+          kind="error"
+          title={t(notice.title)}
+          text={t(notice.text)}
+          action={actions[notice.action]}
         />
       </Layout>
     );
@@ -272,11 +315,11 @@ function Screen({
   const route = routeOf(path);
   return (
     <Layout
-      announcement=""
+      {...frame}
       account={
         <AccountMenu
           name={view.me.name}
-          demo={view.me.demo}
+          provider={view.me.provider}
           onSignOut={onSignOut}
         />
       }

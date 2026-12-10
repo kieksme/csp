@@ -2,16 +2,18 @@ import { stateForStatus, type FailureState } from './status.js';
 
 export interface Me {
   name: string;
+  provider: string;
   demo: boolean;
 }
 
-/** Asks the API who the bearer is; the result is the next screen. */
-export async function fetchMe(
+/** Authenticated GET below `/admin/api/v1`; failures map to the next screen. */
+export async function api<T>(
   token: string,
-): Promise<{ me: Me } | { failure: FailureState }> {
+  path: string,
+): Promise<{ data: T } | { failure: FailureState }> {
   let response: Response;
   try {
-    response = await fetch('/admin/api/v1/me', {
+    response = await fetch(`/admin/api/v1${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -20,10 +22,24 @@ export async function fetchMe(
   }
   if (!response.ok) return { failure: stateForStatus(response.status) };
   try {
-    const body = (await response.json()) as { name?: unknown; demo?: unknown };
-    if (typeof body.name !== 'string') throw new Error('Unexpected answer');
-    return { me: { name: body.name, demo: body.demo === true } };
+    return { data: (await response.json()) as T };
   } catch {
     return { failure: stateForStatus('network') };
   }
+}
+
+/** Asks the API who the bearer is. */
+export async function fetchMe(
+  token: string,
+): Promise<{ me: Me } | { failure: FailureState }> {
+  const result = await api<{
+    name?: unknown;
+    provider?: unknown;
+    demo?: unknown;
+  }>(token, '/me');
+  if ('failure' in result) return result;
+  const { name, provider, demo } = result.data;
+  if (typeof name !== 'string' || typeof provider !== 'string')
+    return { failure: stateForStatus('network') };
+  return { me: { name, provider, demo: demo === true } };
 }
