@@ -62,6 +62,18 @@ GRANT CONNECT ON DATABASE portal TO csp_admin;
 CSP_ADMIN_DATABASE_URL=postgres://csp_admin:change-me-placeholder@db.example.invalid:5432/portal?sslmode=verify-full
 ```
 
+### Echtzeit (`/admin/ws`)
+
+Das optionale Plugin `admin-realtime` stellt den WebSocket `/admin/ws` bereit ([Echtzeit-Updates](admin.md#echtzeit-updates-adminws)). Es gibt keinen anonymen Zugriff und kein Fail-open:
+
+- **Origin-Prüfung:** Vor dem Upgrade wird `Origin` exakt gegen den eigenen Origin und `CSP_ADMIN_WS_ALLOWED_ORIGINS` geprüft. Fehlt der Header oder passt er nicht, folgt HTTP 403 ohne Begründung.
+- **Token nur in der ersten Nachricht:** nie in der URL, nie in `Sec-WebSocket-Protocol`, nie in Logs. Geprüft wird mit derselben Logik wie die REST-API (OIDC, Erlaubnisliste oder Rolle). Ein Token in der URL wird ignoriert.
+- **Keine Begründung bei Ablehnung:** Der Server schließt nur mit Close-Code und leerem Reason; ein unerreichbarer Identitätsanbieter ergibt 4503, nie einen Zugriff.
+- **Themen:** Standard ist Verweigern; nicht registrierte Themen und fehlgeschlagene Berechtigungsprüfungen sind nicht unterscheidbar (`forbidden`).
+- **Grenzen:** Nachrichtengröße, Anzahl der Verbindungen (gesamt und je Identität), Abonnements je Verbindung, Sendepuffer (Backpressure), Auth- und Leerlauf-Timeout und Heartbeat sind begrenzt und konfigurierbar; ungültige Konfiguration bricht den Start ab.
+- **Berechtigung bis zum Token-Ablauf:** Sie wird beim Verbindungsaufbau und je Thema beim Abonnieren entschieden und nicht neu bewertet; die Verbindung endet spätestens zum Ablauf des Tokens (Close 4001). Eine entzogene Rolle wirkt erst bei der nächsten Verbindung.
+- **Protokollierung:** Tokens und Ereignis-Nutzlasten erscheinen nie in Logs; verworfene Ereignisse werden nur mit Thema und Grund gemeldet.
+
 Konfiguration, Anbieter-Einrichtung, Datenbank und Modulvertrag: [Admin-Plugin](admin.md).
 
 ## Speicherung und Betriebsgrenzen

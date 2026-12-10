@@ -39,7 +39,7 @@ Der Browser enthält ausschließlich die öffentliche Konfiguration aus `publicC
 
 ## Paketfamilie
 
-Die elf öffentlichen Pakete heißen `@kieksme/csp-sdk`, `@kieksme/csp-core`, `@kieksme/csp-cli` und `@kieksme/csp-plugin-{contact,signl4,kuma,content,chat,teams,slack,admin}`. Das Plugin `admin` ergänzt die API um einen geschützten Bereich `/admin/api/v1` und eine vorgebaute Admin-SPA unter `/admin`, die der API-Prozess ausliefert ([Admin-Plugin](admin.md)). Alle erhalten dieselbe Release-Version. Private Apps und Kunden-Vorlage werden ebenfalls versioniert, aber nicht auf npm veröffentlicht.
+Die zwölf öffentlichen Pakete heißen `@kieksme/csp-sdk`, `@kieksme/csp-core`, `@kieksme/csp-cli` und `@kieksme/csp-plugin-{contact,signl4,kuma,content,chat,teams,slack,admin,admin-realtime}`. Das Plugin `admin` ergänzt die API um einen geschützten Bereich `/admin/api/v1` und eine vorgebaute Admin-SPA unter `/admin`, die der API-Prozess ausliefert ([Admin-Plugin](admin.md)); das optionale Plugin `admin-realtime` ergänzt darin einen WebSocket-Hub für Live-Updates unter `/admin/ws`. Alle erhalten dieselbe Release-Version. Private Apps und Kunden-Vorlage werden ebenfalls versioniert, aber nicht auf npm veröffentlicht.
 
 Die Core-API trennt Exporte für `./browser`, `./server`, `./config`, `./profile`, `./build`, den serverseitigen `./support` sowie `./tracing` / `./tracing-node` für OpenTelemetry (OTLP an den Collector). Plugins haben getrennte Browser- und Server-Exporte. SDK-Kompatibilität und Plugin-Abhängigkeiten werden zur Laufzeit überprüft. Kundenupdates erfolgen über Paketversionen und Lockfile mit anschließendem Build und Deployment.
 
