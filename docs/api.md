@@ -15,6 +15,9 @@ Die API gehört jeweils zu einer Kundeninstanz. Der Browser ergänzt an `CSP_API
 | GET     | `/api/v1/team/:id/vcard`    | SIGNL4         | vCard 3.0 als `contact.vcf`                                                                    |
 | POST    | `/api/v1/chat`              | Chat           | Server-Sent Events                                                                             |
 | GET     | `/admin/api/v1/me`          | Admin          | `{ id, name, provider, oid?, demo? }`; Bearer-Token erforderlich                               |
+| GET     | `/admin/api/v1/chats`       | Admin-Chats    | Unterhaltungen mit Cursor; Bearer-Token erforderlich ([Admin-Chats-API](#admin-chats-api))     |
+| GET     | `/admin/api/v1/chats/stats` | Admin-Chats    | Zähler und Stundenreihe; Bearer-Token erforderlich                                             |
+| GET     | `/admin/api/v1/chats/:id`   | Admin-Chats    | eine Unterhaltung mit Nachrichten und Ereignissen; Bearer-Token erforderlich                   |
 | GET     | `/admin/client-config.json` | Admin          | `{ mode, locale, name, issuer?, clientId?, scope? }` für die Admin-SPA; ohne Authentifizierung |
 | GET     | `/admin`, `/admin/*`        | Admin          | Admin-SPA (`index.html`, SPA-Fallback und statische Dateien); ohne Authentifizierung           |
 
@@ -54,7 +57,7 @@ curl --no-buffer http://localhost:3001/api/v1/chat \
   -d '{"messages":[{"role":"user","content":"Wie erreiche ich das Team?"}]}'
 ```
 
-`messages` enthält 1–20 Nachrichten mit den Rollen `user` oder `assistant`; die letzte Nachricht muss `user` sein. Jede Nachricht enthält 1–4000 Zeichen, der gesamte Verlauf höchstens 16000. Zusätzliche Felder werden abgelehnt. Fastify begrenzt den Body auf 65536 Bytes.
+`messages` enthält 1–20 Nachrichten mit den Rollen `user` oder `assistant`; die letzte Nachricht muss `user` sein. Jede Nachricht enthält 1–4000 Zeichen, der gesamte Verlauf höchstens 16000. Optional ist `conversationId` (UUID): ein vom Client erzeugter Schlüssel, der zusammengehörige Anfragen für das Modul [Admin-Chats](admin.md#modul-chats) gruppiert; er verändert die Antwort nicht. Ohne ID ist jede Anfrage eine eigene Unterhaltung, eine ungültige ID ergibt 400. Weitere Felder werden abgelehnt. Fastify begrenzt den Body auf 65536 Bytes.
 
 | SSE-Ereignis | `data`                                                    | Bedeutung                                                                           |
 | ------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -95,6 +98,101 @@ Mit dem Plugin `admin` ist jeder Pfad unter `/admin/api/` durch `Authorization: 
 Vor den Antworttexten sendet die API zusätzlich `event: responder` mit `{ "name": "Lena Beispiel", "role": "on-duty" }`. Ohne bestätigte aktive Bereitschaft lautet der Wert `{ "name": null, "role": "service-team" }`. Bestehende `sources`, `delta`, `done` und `error` bleiben erhalten; Clients dürfen unbekannte Ereignisse ignorieren. Die Anfrage bleibt unverändert.
 
 Absender und Quellen gehören jeweils zu einer Antwort, nicht zum gesamten Verlauf. Quellenmarker wie `[ticket:0]` werden im Browser anhand der übermittelten Quellen zu verständlichen Links; unbekannte technische IDs und unsichere Linkziele erzeugen keine Links. Modelltext wird nicht als HTML ausgeführt. Die Quellen einer Antwort zeigt der Browser zusätzlich als einklappbaren, standardmäßig geschlossenen Block „Referenzquellen (n)“; der Zustand gilt pro Antwort und wird nicht gespeichert.
+
+## Admin-Chats-API
+
+Mit den Plugins `admin` und `admin-chats` ([Modul Chats](admin.md#modul-chats)) gibt es drei schreibgeschützte Routen. Sie liegen hinter dem Admin-Wächter: 401 ohne oder mit ungültigem Token, 403 ohne Berechtigung. Es gibt nur `GET` (andere Methoden: 404). Ohne Datenbank (außerhalb des Demo-Modus) antworten alle drei mit 503 „Speicher nicht konfiguriert“. Ungültige Parameter ergeben 400 `{ "error": "…" }` mit lokalisiertem Text; unbekannte Parameter sind ungültig. Alle Beispiele sind synthetisch.
+
+### `GET /admin/api/v1/chats`
+
+| Parameter | Regel                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status`  | `ok`, `error` oder `aborted`: Ergebnis der letzten Anfrage                                                                                                                                                   |
+| `source`  | nur `ai`                                                                                                                                                                                                     |
+| `from`    | ISO-8601-Datum mit Uhrzeit und Zeitzone, zum Beispiel `2026-06-01T00:00:00Z` (ein `+` im Offset als `%2B` kodieren); filtert `last_activity_at`, `from` muss kleiner oder gleich `to` sein                   |
+| `to`      | wie `from`                                                                                                                                                                                                   |
+| `q`       | Textsuche, getrimmt 2 bis 100 Zeichen, ohne Groß-/Kleinschreibung als Teilstring über den gespeicherten Nachrichtentext; `%`, `_` und `\` sind normale Zeichen. Ohne gespeicherte Inhalte ist die Liste leer |
+| `limit`   | ganze Zahl von 1 bis 100, Standard 25                                                                                                                                                                        |
+| `cursor`  | undurchsichtiger Wert aus `nextCursor`; ein manipulierter Wert ergibt 400                                                                                                                                    |
+
+Sortierung: `last_activity_at` absteigend, dann `id` absteigend. `nextCursor` ist `null` auf der letzten Seite; wer ihm folgt, erhält jede Unterhaltung genau einmal.
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-100100000000",
+      "source": "ai",
+      "status": "ok",
+      "startedAt": "2026-06-15T10:00:00.000Z",
+      "lastActivityAt": "2026-06-15T10:04:00.000Z",
+      "requestCount": 2,
+      "errorCount": 0,
+      "preview": "Beispielanfrage 1.1: Synthetische Frage zum Dienstplan."
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+`requestCount` und `errorCount` (Ergebnis `error`) stammen aus den vorhandenen Ereignissen. `preview` ist die erste gespeicherte Nutzernachricht, auf 120 Zeichen gekürzt, oder `null`.
+
+### `GET /admin/api/v1/chats/:id`
+
+`id` muss eine UUID sein (sonst 400); eine unbekannte ID ergibt 404 `{ "error": "…" }`.
+
+```json
+{
+  "id": "00000000-0000-4000-8000-100100000000",
+  "source": "ai",
+  "status": "ok",
+  "startedAt": "2026-06-15T10:00:00.000Z",
+  "lastActivityAt": "2026-06-15T10:04:00.000Z",
+  "contentStored": true,
+  "messages": [
+    {
+      "id": 1,
+      "requestId": "00000000-0000-4000-8000-200100000001",
+      "role": "user",
+      "content": "Beispielanfrage 1.1: Synthetische Frage zum Dienstplan.",
+      "createdAt": "2026-06-15T09:59:58.000Z"
+    }
+  ],
+  "events": [
+    {
+      "requestId": "00000000-0000-4000-8000-200100000001",
+      "at": "2026-06-15T10:00:00.000Z",
+      "result": "ok",
+      "durationMs": 1800,
+      "provider": "demo",
+      "responderRole": "service-team",
+      "sourceIds": ["schedule", "status"]
+    }
+  ]
+}
+```
+
+Höchstens 500 Nachrichten und 500 Ereignisse, jeweils älteste zuerst. `content` ist reine Daten-Zeichenkette (JSON); der Server interpretiert sie nie als HTML. `contentStored` zeigt die aktuelle Einstellung (`false` bei `CSP_ADMIN_CHATS_STORE_CONTENT=false` und für Live-Unterhaltungen im Demo-Modus); dann ist `messages` leer. `responderRole` ist `on-duty`, `service-team` oder `null`, wenn der Fehler vor der Bestimmung des Absenders auftrat.
+
+### `GET /admin/api/v1/chats/stats`
+
+`window` ist `24h` (Standard), `7d` oder `30d`, alles andere ergibt 400.
+
+```json
+{
+  "window": "24h",
+  "from": "2026-06-14T12:30:00.000Z",
+  "to": "2026-06-15T12:30:00.000Z",
+  "conversations": 3,
+  "requests": 4,
+  "errors": 1,
+  "aborted": 1,
+  "errorRate": 0.25,
+  "series": [{ "hour": "2026-06-14T12:00:00.000Z", "requests": 0, "errors": 0 }]
+}
+```
+
+`conversations` zählt Unterhaltungen mit mindestens einem Ereignis im Zeitraum, `requests` die Ereignisse, `errors` und `aborted` die Ereignisse mit diesem Ergebnis. `errorRate` ist `errors / requests` (0 bis 1) oder `null` bei 0 Anfragen. `series` enthält **jede UTC-Stunde, die das Fenster berührt**, einschließlich Stunden ohne Anfragen (echte Nullen eines aktiven Moduls): bei `24h` 25 Einträge (die erste und die laufende Stunde sind nur teilweise im Fenster), bei `7d` 169, bei `30d` 721; `hour` ist der Stundenbeginn. Die Werte stammen aus der Ereignistabelle und stimmen auch ohne gespeicherte Inhalte. Das Fenster kann bei kurzer Aufbewahrung weiter zurückreichen als die Daten.
 
 ## Gespeicherte Support-Gespräche
 

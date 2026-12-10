@@ -1,6 +1,6 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Module liefern ihre Navigationsabschnitte über den [Browser-Modulvertrag](#browser-modulvertrag) und werden pro Instanz in die SPA gebaut ([Instanz-Build](#instanz-build)). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Die Browser-Anbindung an `/admin/ws` (Hook, Statusanzeige, Polling-Rückfall) und ein Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Module liefern ihre Navigationsabschnitte über den [Browser-Modulvertrag](#browser-modulvertrag) und werden pro Instanz in die SPA gebaut ([Instanz-Build](#instanz-build)). Das erste Fachmodul ist [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Die Browser-Anbindung an `/admin/ws` (Hook, Statusanzeige, Polling-Rückfall) und ein Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
 
 ## Architektur und Pfade
 
@@ -408,6 +408,83 @@ Admin-Code darf nie im öffentlichen Bundle einer Instanz liegen. Dafür sorgen 
 
 Zum Testen des Vertrags liegen Testmodule in `tests/fixtures/admin-modules/` (Form `./browser`, Form `./admin`, nicht konfiguriert, defekt). `tests/browser/admin-modules.spec.ts` prüft sie gegen den Host `tests/helpers/admin-modules-server.ts` (Port 3021).
 
+## Modul Chats
+
+`@kieksme/csp-plugin-admin-chats` (Plugin-ID `admin-chats`) zeichnet jede KI-Anfrage von `POST /api/v1/chat` auf und stellt sie über das schreibgeschützte Admin-Modul `chats` bereit. Plugin-ID und Modul-ID unterscheiden sich bewusst: die Routen liegen unter `/admin/api/v1/chats`. Das Paket hat `requires: ['chat']` und `optionalRequires: ['admin']`, nur `@kieksme/csp-sdk` und `zod` als Abhängigkeiten, einen leeren Browser-Export (die Oberfläche folgt später) und ist in `apps/demo` registriert, nicht in `apps/northstar` und nicht in der Kunden-Vorlage. Das Plugin enthält keinen Zugriff auf Support-Gespräche (Teams, Slack, Telegram): nur KI-Anfragen werden aufgezeichnet, die Quelle (`source`) ist daher immer `ai`.
+
+### Aktivierung
+
+Das Plugin startet in jeder Kombination ohne Startfehler. Ob es aufzeichnet, hängt von der Umgebung ab:
+
+| Zustand                                                | Verhalten                                                                                                                                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plugin `admin` nicht installiert                       | Eine `warn`-Zeile, keine Routen (`/admin/*` ist 404), kein Beobachter. Der Chat arbeitet unverändert.                                                                                             |
+| Chat-Engine ohne `observe` (ältere oder eigene Engine) | Wie oben: eine `warn`-Zeile, nichts registriert, nichts aufgezeichnet.                                                                                                                            |
+| `CSP_DEMO=true`                                        | Speicher im Arbeitsspeicher mit synthetischen Beispieldaten, siehe [Demo-Verhalten](#demo-verhalten).                                                                                             |
+| `admin` mit `CSP_ADMIN_DATABASE_URL`, kein Demo-Modus  | Migration `admin-chats` (ein fehlgeschlagener Migrationslauf bricht den Start ab), PostgreSQL-Speicher, Bereinigung.                                                                              |
+| `admin` ohne Datenbank, kein Demo-Modus                | Das Modul ist registriert, aber jede Route antwortet mit **503** „Speicher nicht konfiguriert“ ([Kein Speicher](#kein-speicher-http-503)). Es wird nichts beobachtet und nichts heimlich gezählt. |
+
+Fehlt `chat`, bricht der Start wie bei jedem Plugin mit „requires chat“ ab.
+
+### Was aufgezeichnet wird
+
+Der Chat meldet jede Anfrage, die die Prüfungen 409 (Support-Modus aktiv), 400 (ungültiger Body) und 429 (Ratenbegrenzung) bestanden hat und damit die KI-Verarbeitung erreicht, mit genau einem `request`- und genau einem `finished`-Ereignis ([Plugin-SDK](plugin-sdk.md#chat-beobachter)). Abgewiesene Anfragen (400, 409, 429) werden **nicht** aufgezeichnet und nicht gezählt: sie erreichen die KI nicht, ein 429-Flut würde sonst unauthentifiziert in die Datenbank schreiben, und sie tragen keinen verwertbaren Inhalt.
+
+`result` ist `ok`, `error` (Fehler des Anbieters oder Streams, 503 vor dem Streaming, 504 und Zeitüberschreitung) oder `aborted` (der Client hat die Verbindung vor dem Ende getrennt). Gespeichert wird beim `finished`-Ereignis in einer Transaktion: die Unterhaltung, das Ereignis (genau einmal je `requestId`) und, wenn Inhalte gespeichert werden, die Nutzerfrage und bei `ok` die Antwort (höchstens 16000 Zeichen; nie eine Teilantwort). Das `request`-Ereignis löst nur eine Echtzeit-Veröffentlichung aus (siehe unten), keinen Datenbankzugriff.
+
+Schreibvorgänge blockieren den Chat nie und lassen ihn nie fehlschlagen: eine begrenzte Warteschlange im Arbeitsspeicher nimmt höchstens 200 offene Schreibvorgänge auf (weitere Ereignisse werden verworfen und als `warn` ohne Inhalt protokolliert), Fehler werden als `warn` ohne Inhalt, Verbindungsdaten oder SQL-Parameter protokolliert.
+
+### Zuordnung zu Unterhaltungen
+
+Die Chat-API ist zustandslos: der Client sendet den Verlauf bei jeder Anfrage erneut. Eine Unterhaltung wird deshalb über eine **vom Client erzeugte `conversationId`** (UUID, empfohlen v4, jedes UUID-Format ist zulässig) zugeordnet, die optional im Body von `POST /api/v1/chat` steht ([Chat](chat.md#aufzeichnung-durch-admin-chats)). Die Portal-Chat-Oberfläche erzeugt sie im Arbeitsspeicher (nie in `localStorage` oder `sessionStorage`) beim Start eines Chats und erneuert sie bei „Neuen Chat starten“. Fehlt die ID (ältere Clients, direkte API-Nutzung), ist jede Anfrage eine eigene Ein-Anfrage-Unterhaltung.
+
+Begründung: ein serverseitiger Hash des Verlaufs würde unabhängige Nutzer zusammenführen, die mit demselben Satz beginnen („Hallo“), und bräuchte zur Vermeidung ein Geheimnis, die IP oder den User-Agent. Eine nicht erratbare Client-ID braucht weder Identität noch IP, Cookie oder Fingerprint. Die ID ist eine nicht vertrauenswürdige Eingabe: sie dient nur als Gruppierungsschlüssel, ist nur Administratoren sichtbar und erlaubt kein Lesen. Je Anfrage werden nur die neue letzte Nutzernachricht und die Antwort gespeichert; vom Client erneut gesendete Verlaufseinträge werden weder erneut gespeichert noch als gespeicherter Inhalt übernommen.
+
+Da das Frontend die `conversationId` sendet und die API den Body streng prüft, müssen Frontend und API denselben Release-Stand haben: ein neues Frontend gegen eine ältere API (ohne das Feld) erhielte 400.
+
+### Konfiguration
+
+| Variable                         | Zweck                                                                 | Standard | Grenzen                                                             | Zuordnung       |
+| -------------------------------- | --------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_CHATS_RETENTION_DAYS` | Aufbewahrung von Nachrichten, Ereignissen und Unterhaltungen in Tagen | `30`     | ganze Zahl von 1 bis 365; ungültig: Startabbruch; kein „unbegrenzt“ | Runtime, Server |
+| `CSP_ADMIN_CHATS_STORE_CONTENT`  | Nachrichtentext speichern                                             | `true`   | `true` oder `false`                                                 | Runtime, Server |
+
+Beide sind optional, leere Strings zählen als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Vollständige Beschreibung: [Konfiguration](configuration.md#admin-chats).
+
+### Tabellen
+
+Die Migration `admin-chats` (Version 1) legt drei Tabellen an. Keine Spalte enthält IP-Adresse, User-Agent, Header oder Identität.
+
+| Tabelle                     | Inhalt                                                                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin_chats_conversations` | `id` (UUID), `source` (`ai`), `status` (Ergebnis der letzten Anfrage), `started_at`, `last_activity_at`                                                                                                  |
+| `admin_chats_messages`      | `id`, `conversation_id` (löscht mit der Unterhaltung), `request_id`, `role` (`user`/`assistant`), `content`, `created_at`. Zeilen gibt es nur bei gespeicherten Inhalten.                                |
+| `admin_chats_events`        | eine Zeile je KI-Anfrage: `request_id` (Primärschlüssel), `conversation_id`, `at`, `result`, `duration_ms`, `provider`, `responder_role`, `source_ids`. Unabhängig davon, ob Inhalte gespeichert werden. |
+
+Indizes: `(last_activity_at desc, id desc)`, `events(at)`, `events(conversation_id)`, `messages(conversation_id, created_at)`. Die Anzahl der Anfragen und Fehler einer Unterhaltung wird immer aus den vorhandenen Ereignissen berechnet, nicht aus Zählern.
+
+### Routen
+
+Alle Routen liegen hinter dem Admin-Wächter (401 ohne oder mit ungültigem Token, 403 ohne Berechtigung), erlauben nur `GET` (andere Methoden: 404) und haben ausschließlich dokumentierte Parameter. Ungültige Parameter (unbekannt, falscher Typ, außerhalb der Grenzen) ergeben **400** `{ "error": "…" }` mit lokalisiertem Text. Details und Beispiele: [API](api.md#admin-chats-api).
+
+| Route                           | Zweck                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /admin/api/v1/chats`       | Unterhaltungen, filterbar, mit Cursor-Paginierung                                 |
+| `GET /admin/api/v1/chats/stats` | Zähler und Stundenreihe für `24h`, `7d` oder `30d`                                |
+| `GET /admin/api/v1/chats/:id`   | eine Unterhaltung mit Nachrichten (höchstens 500) und Ereignissen (höchstens 500) |
+
+### Echtzeit-Thema `chats`
+
+Sobald das Modul einen Speicher hat (Demo-Modus oder Datenbank), registriert es das Thema `chats` über `ctx.admin.registerTopic('chats')` ohne `authorize` und ohne `snapshot`: jede authentifizierte Admin-Identität darf es abonnieren, neue Abonnenten erhalten keinen Anfangszustand und rufen die Daten über die API ab. Ohne Registrierung würde der Hub die Ereignisse verwerfen. Nach einem `request`- und nach einem aufgezeichneten `finished`-Ereignis ruft das Modul `ctx.admin.publish('chats', payload)` auf. Die Eigenschaft wird bei jedem Aufruf neu gelesen (ein Echtzeit-Plugin kann sie später ersetzen), der Aufruf ist in `try/catch` gekapselt und wird nicht erwartet; ohne Echtzeit ist es ein Platzhalter ohne Wirkung. Die Nutzlast enthält nie Nachrichtentext: `{ type: 'request' | 'finished', conversationId, requestId, at, result?, durationMs?, provider? }`. `finished` wird erst nach dem Schreiben veröffentlicht, damit ein Empfänger die Daten sofort abrufen kann; ein verworfener oder fehlgeschlagener Schreibvorgang veröffentlicht nichts.
+
+### Aufbewahrung und Bereinigung
+
+Nach der Migration und danach stündlich löscht eine Bereinigung Nachrichten und Ereignisse, deren eigener Zeitstempel älter als `jetzt − CSP_ADMIN_CHATS_RETENTION_DAYS` ist, und danach Unterhaltungen, deren `last_activity_at` älter ist. Der Start wartet nicht auf sie; Fehler werden protokolliert und beim nächsten Lauf wiederholt. Mehrere API-Replikate führen jeweils die (idempotente) Bereinigung aus und zeichnen ihre eigenen Anfragen auf. Datenschutz und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
+
+### Demo-Verhalten
+
+Mit `CSP_DEMO=true` zeichnet das Modul in einen begrenzten Speicher im Arbeitsspeicher auf (höchstens 1000 Unterhaltungen und 200 Nachrichten je Unterhaltung, die ältesten werden verdrängt; dieselbe Bereinigung). Beim Start enthält er zehn eindeutig synthetische Unterhaltungen („Beispielanfrage …“, gemischt `ok`, `error` und `aborted`, verteilt über die letzten sieben Tage, mehrere Stunden innerhalb der letzten 24 Stunden). **Der Text von Live-Anfragen wird im Demo-Modus nie gespeichert**: nur die Ereignisdaten werden aufgezeichnet, damit Zähler sich bewegen, aber das öffentlich bekannte Demo-Token nie preisgibt, was andere Besucher eingegeben haben. Neue Live-Unterhaltungen haben `contentStored: false` und keine Nachrichten; der Seed ist der einzige Inhalt. `CSP_ADMIN_CHATS_STORE_CONTENT` und `CSP_ADMIN_DATABASE_URL` werden im Demo-Modus ignoriert.
+
 ## Echtzeit-Updates (`/admin/ws`)
 
 Das optionale Plugin `@kieksme/csp-plugin-admin-realtime` (Plugin-ID `admin-realtime`, lädt nach `admin`) hängt `GET /admin/ws` (WebSocket) in den bestehenden Fastify-Host (`@fastify/websocket`, kein eigener Port oder Prozess) und ersetzt das wirkungslose `publish` durch einen Hub im selben Prozess. Ohne das Plugin `admin` richtet es nichts ein. Es ist in `apps/demo`, `apps/northstar` und der Kunden-Vorlage nicht registriert. Nur der Server ist enthalten; der Browser-Client (Hook, Statusanzeige, Polling-Rückfall) folgt später und nutzt dieses Protokoll unverändert. Das Plugin erzeugt keine sichtbaren Texte (nur Close-Codes und Maschinen-Codes, Logs englisch); es gibt deshalb keinen Eintrag im [Nachrichtenkatalog](i18n.md).
@@ -527,6 +604,6 @@ Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der sta
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server und im Browser (Navigationsabschnitte, API-Client, Instanz-Build), Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Nicht Teil dieser Version sind die Fachmodule (Chats, Tickets, Themen) und deren Tabellen, Aufbewahrungsfristen für Chat-Inhalte, das Laden von Modulen zur Laufzeit und ein Hell/Dunkel-Umschalter. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite (Hook für Themen, Verbindungsstatus in der Shell, Polling-Rückfall, Playwright-Test) folgt in einer eigenen Änderung und ist noch nicht enthalten. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server und im Browser (Navigationsabschnitte, API-Client, Instanz-Build), Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Als erstes Fachmodul gibt es [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`): Aufzeichnung der KI-Chats, Aufbewahrung, schreibgeschützte API; die Oberfläche dazu folgt. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite (Hook für Themen, Verbindungsstatus in der Shell, Polling-Rückfall, Playwright-Test) folgt in einer eigenen Änderung und ist noch nicht enthalten. Nicht enthalten sind die weiteren Fachmodule (Tickets, Themen), Support-Gespräche im Chats-Modul, das Laden von Modulen zur Laufzeit und ein Hell/Dunkel-Umschalter. Das Chats-Modul wurde mit PostgreSQL 17 getestet. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

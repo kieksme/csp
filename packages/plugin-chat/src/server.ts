@@ -1,6 +1,13 @@
 import { cspPlugin } from '../package.json';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { ServerPlugin, Source } from '@kieksme/csp-sdk';
+import type {
+  ChatObserver,
+  ChatObserverEvent,
+  ChatResponder,
+  ServerPlugin,
+  Source,
+} from '@kieksme/csp-sdk';
 import { createProvider, type Message } from './providers.js';
 import { McpHub } from './mcp-client.js';
 import { mcpLimitsSchema, mcpServersEnvSchema } from './mcp-config.js';
@@ -99,6 +106,8 @@ const requestSchema = z
       )
       .min(1)
       .max(20),
+    /** Client-generated grouping key for observers; no effect on the answer. */
+    conversationId: z.string().uuid().optional(),
   })
   .strict()
   .refine(
@@ -162,6 +171,8 @@ export function withAbort<T>(
     );
   });
 }
+/** Stored answers for observers never exceed this length. */
+const OBSERVED_ANSWER_CHARS = 16000;
 export default {
   id: 'chat',
   sdkVersion: cspPlugin.sdkVersion,
@@ -192,7 +203,24 @@ export default {
           },
           transport.fetch,
         );
+    const observers = new Set<ChatObserver>();
+    // Observers never affect the chat: not awaited, every failure swallowed.
+    const emit = (event: ChatObserverEvent) => {
+      if (!observers.size) return;
+      for (const observer of observers)
+        try {
+          void Promise.resolve(observer(event)).catch(() => {});
+        } catch {
+          // ignored on purpose
+        }
+    };
     ctx.chat = {
+      observe(observer) {
+        observers.add(observer);
+        return () => {
+          observers.delete(observer);
+        };
+      },
       async *stream(history, signal) {
         const results = await withAbort(
           Promise.allSettled([...ctx.knowledge.values()].map((load) => load())),
@@ -384,12 +412,52 @@ export default {
       window.count++;
       windows.set(request.ip, window);
       active++;
+      const requestId = randomUUID();
+      const conversationId = parsed.data.conversationId ?? randomUUID();
+      const message = parsed.data.messages.at(-1)!.content;
+      const startedAt = Date.now();
+      const providerName = demo ? 'demo' : c.CSP_CHAT_PROVIDER;
+      let disconnected = false;
+      let responderRole: ChatResponder['role'] | null = null;
+      let sourceIds: string[] = [];
+      let answer = '';
+      let finished = false;
+      // Exactly one `finished` event per request; the guard makes a second impossible.
+      const finish = (result: 'ok' | 'error' | 'aborted') => {
+        if (finished) return;
+        finished = true;
+        const at = Date.now();
+        emit({
+          type: 'finished',
+          requestId,
+          conversationId,
+          startedAt,
+          at,
+          durationMs: at - startedAt,
+          result,
+          provider: providerName,
+          responderRole,
+          sourceIds,
+          message,
+          ...(result === 'ok' ? { answer } : {}),
+        });
+      };
+      emit({
+        type: 'request',
+        requestId,
+        conversationId,
+        at: startedAt,
+        message,
+      });
       const controller = new AbortController();
       const timeout = setTimeout(
         () => controller.abort(),
         c.CSP_CHAT_TIMEOUT_MS,
       );
-      const cancel = () => controller.abort();
+      const cancel = () => {
+        disconnected = true;
+        controller.abort();
+      };
       reply.raw.on('close', cancel);
       try {
         const results = await withAbort(
@@ -425,8 +493,12 @@ export default {
           if (source && !sources.some((s) => s.id === source.id))
             sources.push({ ...source, text: '' });
         }
-        if (controller.signal.aborted)
+        responderRole = context.responder.role;
+        sourceIds = sources.map((s) => s.id);
+        if (controller.signal.aborted) {
+          finish(disconnected ? 'aborted' : 'error');
           return reply.code(504).send({ error: t('chat.server.timeout') });
+        }
         reply.hijack();
         reply.raw.writeHead(200, {
           ...(reply.getHeaders() as import('node:http').OutgoingHttpHeaders),
@@ -446,9 +518,9 @@ export default {
           sources.map(({ text: _text, ...source }) => source),
         );
         if (demo) {
-          send('delta', {
-            text: t('chat.server.demoApi'),
-          });
+          const text = t('chat.server.demoApi');
+          if (observers.size) answer = text.slice(0, OBSERVED_ANSWER_CHARS);
+          send('delta', { text });
         } else {
           const system =
             servicePrompt(
@@ -509,8 +581,11 @@ export default {
             failureText: t('chat.server.toolFailed'),
           })) {
             if (controller.signal.aborted) break;
-            if (event.type === 'delta') send('delta', { text: event.text });
-            else {
+            if (event.type === 'delta') {
+              if (observers.size && answer.length < OBSERVED_ANSWER_CHARS)
+                answer = (answer + event.text).slice(0, OBSERVED_ANSWER_CHARS);
+              send('delta', { text: event.text });
+            } else {
               const { type, ...data } = event;
               send(type, data);
             }
@@ -518,8 +593,11 @@ export default {
           if (controller.signal.aborted) throw new Error('Aborted');
         }
         send('done', {});
+        // Before `end()`: the `close` handler must not see a finished request as aborted.
+        finish(disconnected ? 'aborted' : 'ok');
         reply.raw.end();
       } catch {
+        finish(disconnected ? 'aborted' : 'error');
         if (reply.raw.headersSent) {
           if (!reply.raw.destroyed) {
             reply.raw.write(
@@ -532,6 +610,7 @@ export default {
         } else
           return reply.code(503).send({ error: t('chat.server.unavailable') });
       } finally {
+        finish(disconnected ? 'aborted' : 'error');
         clearTimeout(timeout);
         reply.raw.removeListener('close', cancel);
         active--;

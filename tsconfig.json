@@ -17,6 +17,9 @@
       "@kieksme/csp-plugin-contact/*": ["./packages/plugin-contact/src/*"],
       "@kieksme/csp-plugin-signl4/*": ["./packages/plugin-signl4/src/*"],
       "@kieksme/csp-plugin-admin/*": ["./packages/plugin-admin/src/*"],
+      "@kieksme/csp-plugin-admin-chats/*": [
+        "./packages/plugin-admin-chats/src/*"
+      ],
       "@kieksme/csp-plugin-admin-realtime/*": [
         "./packages/plugin-admin-realtime/src/*"
       ],

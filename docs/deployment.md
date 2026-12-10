@@ -48,6 +48,7 @@ Nur für Instanzen mit dem [Admin-Plugin](admin.md) und Modulen, die Daten speic
 - **Mehrere Replikas:** Ein Advisory-Lock serialisiert parallele Starts, jede Migration wird genau einmal angewendet. Neue Replikas warten auf den Lock (bis zu 120 Sekunden).
 - **Rollback:** Migrationen sind nur vorwärts gerichtet und werden nicht zurückgenommen. Beim Rollback des Images bleiben neuere Versionen in der Datenbank erhalten und werden vom älteren Code ignoriert. Abwärtskompatible Schemaänderungen (erst erweitern, später entfernen) halten das möglich.
 - **Backup und Netz:** Die Datenbank braucht eigene Sicherungen und Wiederherstellungstests. Den Port nur aus dem Netz des API-Hosts erreichbar machen. Der Pool nutzt höchstens 5 Verbindungen je API-Prozess; bei mehreren Replikas das Verbindungslimit des Servers einplanen.
+- **Chat-Aufzeichnung (`admin-chats`):** Die Tabellen `admin_chats_conversations`, `admin_chats_messages` und `admin_chats_events` wachsen mit dem Chat-Verkehr, begrenzt durch `CSP_ADMIN_CHATS_RETENTION_DAYS` (Standard 30 Tage, stündliche Bereinigung durch jede Replika). Sie enthalten Chat-Inhalt als personenbezogene Daten: Backups behalten ihn bis zu ihrem eigenen Ablauf, manuelle Löschung per SQL ([Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung)). Bei der Dimensionierung gilt: je Anfrage ein Ereignis und höchstens zwei Nachrichten (Frage 4000 und Antwort 16000 Zeichen); `CSP_ADMIN_CHATS_STORE_CONTENT=false` hält die Tabelle `admin_chats_messages` leer.
 
 ## Änderungen und Rollback
 
