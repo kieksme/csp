@@ -37,6 +37,16 @@
         },
         {
           "type": "json",
+          "path": "packages/plugin-admin-tickets/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/plugin-admin-tickets/package.json",
+          "jsonpath": "$.cspPlugin.sdkVersion"
+        },
+        {
+          "type": "json",
           "path": "packages/plugin-admin-realtime/package.json",
           "jsonpath": "$.version"
         },
