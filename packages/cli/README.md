@@ -55,6 +55,7 @@ Für Produktion: `pnpm build`, danach `pnpm start`. Das Lockfile nach der ersten
 | `csp inspect`                               | Aufgelöste öffentliche Konfiguration samt Herkunft der Werte als JSON ausgeben |
 | `csp dev`                                   | Vite-Dev-Server (Frontend) und API gemeinsam starten                           |
 | `csp build [--production] [--mode <modus>]` | Frontend nach `dist/` und API nach `dist-api/` bauen                           |
+| `csp build-admin [--config <datei>]`        | Admin-SPA mit den Admin-Teilen der Plugins nach `dist-api/admin/` bauen        |
 | `csp start`                                 | Gebaute API (`dist-api/server.js`) starten                                     |
 | `csp migrate`                               | Basisprofil aus einer alten `portal.plugins.json` erzeugen                     |
 | `csp plugin add <paket>`                    | Plugin installieren und registrieren                                           |
@@ -87,6 +88,10 @@ Erzeugt Einstiegsdateien im Arbeitsverzeichnis `.csp/`, startet Vite auf `127.0.
 ### `build`
 
 Baut das Frontend nach `dist/` und bündelt die API nach `dist-api/server.js`; das Profil wird nach `dist-api/portal.config.json` kopiert. Am Ende meldet die CLI Dauer und Ausgabeverzeichnisse. Die Paketversion der Instanz erscheint im Footer. Frontend und API müssen mit **demselben Profil** gebaut werden: ändert sich die Plugin-Auswahl, lehnt die API den Start ab, bis neu gebaut wurde.
+
+### `build-admin`
+
+Baut die Admin-SPA des Plugins `@kieksme/csp-plugin-admin` für diese Instanz nach `dist-api/admin/` (nie nach `dist/`). Die CLI liest die Plugin-Namen wie `plugin list`, nimmt Pakete `csp-plugin-admin-*` über `<paket>/browser` und Plugins mit `cspPlugin.admin` über `<paket>/admin` auf (Typ `AdminBrowserPlugin`, siehe [Admin-Plugin](../../docs/admin.md#browser-modulvertrag)) und schreibt dafür `.csp/admin-modules.ts`. Ohne das Plugin `admin` baut der Befehl nichts. `build` ruft ihn bei installiertem `admin` selbst auf. Pakete `csp-plugin-admin-*` stehen nicht in `portal.browser.ts`, sondern nur in `portal.server.ts`.
 
 ### `start`
 

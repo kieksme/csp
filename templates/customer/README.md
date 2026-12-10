@@ -10,7 +10,7 @@ pnpm build
 pnpm start
 ```
 
-`dev` startet Frontend und API. Änderungen am Profil und an Plugins benötigen einen Neustart von `dev`; API-Code ist paketiert. `build` erzeugt `dist/` und `dist-api/`, `start` startet die gebaute API. Das statische Frontend wird separat ausgeliefert. Das Lockfile nach der ersten Installation einchecken; CI installiert mit `--frozen-lockfile`.
+`dev` startet Frontend und API. Änderungen am Profil und an Plugins benötigen einen Neustart von `dev`; API-Code ist paketiert. `build` erzeugt `dist/` und `dist-api/` (mit installiertem Plugin `@kieksme/csp-plugin-admin` zusätzlich die Admin-SPA in `dist-api/admin/`, auch einzeln über `pnpm exec csp build-admin`; Admin-Teile von Plugins werden dabei als `AdminBrowserPlugin` eingebunden), `start` startet die gebaute API. Das statische Frontend wird separat ausgeliefert. Das Lockfile nach der ersten Installation einchecken; CI installiert mit `--frozen-lockfile`.
 
 Öffentliche Overrides und Provider-Konfiguration stehen in `.env`/`.env.local`; `.env.example` dokumentiert den Vertrag. Geheimnisse gehören ausschließlich in die API-Umgebung. `pnpm exec csp inspect` zeigt aufgelöste öffentliche Werte und ihre Herkunft. Produktive Beispielwerte prüft `pnpm exec csp validate --production`.
 
