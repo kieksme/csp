@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="Customer Service Portal">
+  <title>Customer Service Portal</title>
+  <rect width="1280" height="320" fill="#111d19"/>
+  <rect x="1" y="1" width="1278" height="318" fill="none" stroke="#33483b" stroke-width="2"/>
+  <text x="96" y="156" font-family="Manrope, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="64" font-weight="800" fill="#e4ebe3">Customer Service Portal</text>
+  <rect x="96" y="184" width="128" height="10" rx="5" fill="#c4e98f"/>
+  <text x="96" y="248" font-family="Manrope, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="28" font-weight="600" fill="#a8b9ae">Gemeinsame Produktbasis, viele eigenständige Kundeninstanzen</text>
+</svg>
