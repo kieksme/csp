@@ -18,6 +18,15 @@ import {
 } from '../packages/plugin-admin/src/server.js';
 import { ADMIN_DEMO_TOKEN as SHARED_DEMO_TOKEN } from '../packages/plugin-admin/src/demo-token.js';
 import {
+  createModuleApi,
+  resolveApiPath,
+} from '../packages/plugin-admin/spa/src/api.js';
+import {
+  collectModules,
+  routeOf,
+} from '../packages/plugin-admin/spa/src/modules.js';
+import { AdminApiError, isAdminApiError } from '../packages/sdk/src/index.js';
+import {
   createAuthClient,
   userManagerSettings,
 } from '../packages/plugin-admin/spa/src/auth.js';
@@ -26,6 +35,7 @@ import {
   parseClientConfig,
 } from '../packages/plugin-admin/spa/src/client-config.js';
 import {
+  AuthError,
   classifyAuthError,
   stateForStatus,
 } from '../packages/plugin-admin/spa/src/status.js';
@@ -566,5 +576,273 @@ describe('SPA session discard', () => {
     await client.discard();
     expect(storage.length).toBe(0);
     expect(await client.restore()).toBe(false);
+  });
+});
+
+describe('module API client', () => {
+  const ORIGIN = 'http://127.0.0.1:3021';
+  const call = vi.fn();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    call.mockReset();
+  });
+  const client = (
+    token: () => Promise<string> = async () => 'tok-1',
+    onUnauthorized = vi.fn(),
+  ) => {
+    vi.stubGlobal('fetch', call);
+    return {
+      onUnauthorized,
+      api: createModuleApi({ token, onUnauthorized, origin: ORIGIN }),
+    };
+  };
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+
+  it('resolves paths below /admin/api/v1/ and nothing else', () => {
+    expect(resolveApiPath('/mod/items?x=1', ORIGIN)?.href).toBe(
+      `${ORIGIN}/admin/api/v1/mod/items?x=1`,
+    );
+    for (const path of [
+      '',
+      'mod/items',
+      '//evil.example/x',
+      '/mod//items',
+      '/mod\\items',
+      '/../me',
+      '/mod/../../x',
+      '/%2e%2e/%2e%2e/x',
+      '/mod/%2E%2E/%2e%2e/x',
+      '/.%2e/x',
+      'https://evil.example/x',
+      'http://127.0.0.1:3021/admin/api/v1/x',
+      '@evil.example/x',
+      '/..',
+    ])
+      expect(resolveApiPath(path, ORIGIN), path).toBeUndefined();
+    expect(resolveApiPath(undefined, ORIGIN)).toBeUndefined();
+  });
+
+  it('rejects an invalid path without a network call', async () => {
+    const { api } = client();
+    await expect(api('/../me')).rejects.toThrow('Invalid admin API path');
+    await expect(api('https://evil.example/x')).rejects.toThrow();
+    await expect(
+      api('/mod/items', { method: 'DELETE' as never }),
+    ).rejects.toThrow('Invalid admin API method');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('sends the bearer token, JSON body and strict fetch options', async () => {
+    call.mockResolvedValue(json({ items: ['a'] }));
+    const controller = new AbortController();
+    const { api } = client();
+    const result = await api<{ items: string[] }>('/mod/items', {
+      method: 'POST',
+      body: { name: 'x' },
+      signal: controller.signal,
+    });
+    expect(result).toEqual({ items: ['a'] });
+    const [url, init] = call.mock.calls[0];
+    expect(String(url)).toBe(`${ORIGIN}/admin/api/v1/mod/items`);
+    expect(init).toMatchObject({
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      body: '{"name":"x"}',
+      signal: controller.signal,
+    });
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer tok-1',
+      'Content-Type': 'application/json',
+    });
+    // The module gets the data, never the token.
+    expect(JSON.stringify(result)).not.toContain('tok-1');
+  });
+
+  it('defaults to GET without a body and fetches the token anew for every call', async () => {
+    call.mockImplementation(async () => json({}));
+    let n = 0;
+    const { api } = client(async () => `tok-${++n}`);
+    await api('/mod/a');
+    await api('/mod/b');
+    expect(
+      call.mock.calls.map(([, init]) => init.headers.Authorization),
+    ).toEqual(['Bearer tok-1', 'Bearer tok-2']);
+    expect(call.mock.calls[0][1].method).toBe('GET');
+    expect(call.mock.calls[0][1].body).toBeUndefined();
+    expect(call.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
+  });
+
+  it('throws AdminApiError with the status for an error status', async () => {
+    call.mockResolvedValue(json({ error: 'nope' }, 503));
+    const { api, onUnauthorized } = client();
+    const error = await api('/mod/items').catch((e: unknown) => e);
+    expect(isAdminApiError(error)).toBe(true);
+    expect((error as AdminApiError).status).toBe(503);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    // Checked by `code`, not by `instanceof` (a package can bundle its own SDK).
+    expect(isAdminApiError({ code: 'admin_api_error', status: 400 })).toBe(
+      true,
+    );
+    expect(isAdminApiError(new Error('x'))).toBe(false);
+    expect(isAdminApiError(null)).toBe(false);
+  });
+
+  it('ends the session on 401 and when no token is available', async () => {
+    call.mockResolvedValue(json({}, 401));
+    const first = client();
+    await expect(first.api('/mod/items')).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(first.onUnauthorized).toHaveBeenCalledOnce();
+
+    call.mockClear();
+    const second = client(async () => {
+      throw new AuthError('expired');
+    });
+    await expect(second.api('/mod/items')).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(second.onUnauthorized).toHaveBeenCalledOnce();
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('module validation', () => {
+  const component = () => null;
+  const section = (id: string, order = 0) => ({
+    id,
+    label: id,
+    order,
+    component,
+  });
+  const ok = (value: unknown): PromiseSettledResult<{ default: unknown }> => ({
+    status: 'fulfilled',
+    value: { default: value },
+  });
+  const failed: PromiseSettledResult<{ default: unknown }> = {
+    status: 'rejected',
+    reason: new Error('import failed'),
+  };
+  const warn = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
+  afterEach(() => vi.restoreAllMocks());
+
+  it('sorts by order, then id, and keeps the server module id', () => {
+    const { sections, failed: names } = collectModules(
+      ['a', 'b'],
+      [
+        ok({
+          id: 'a',
+          module: 'srv',
+          sections: [
+            section('zeta', 1),
+            section('beta', 1),
+            section('late', 9),
+          ],
+        }),
+        ok({ id: 'b', sections: [section('first', -1)] }),
+      ],
+    );
+    expect(sections.map((x) => x.id)).toEqual([
+      'first',
+      'beta',
+      'zeta',
+      'late',
+    ]);
+    expect(sections.find((x) => x.id === 'beta')?.module).toBe('srv');
+    expect(sections.find((x) => x.id === 'first')).not.toHaveProperty('module');
+    expect(names).toEqual([]);
+  });
+
+  it('skips duplicates (first wins), reserved ids and malformed sections', () => {
+    const spy = warn();
+    const { sections } = collectModules(
+      ['a', 'b'],
+      [
+        ok({
+          id: 'a',
+          sections: [
+            section('one'),
+            section('auth'),
+            section('assets'),
+            section('api'),
+            section('ws'),
+            section('Bad_Id'),
+            section('1x'),
+            { ...section('no-component'), component: undefined },
+            { ...section('no-label'), label: 3 },
+            { ...section('no-order'), order: Number.NaN },
+            null,
+            'text',
+          ],
+        }),
+        ok({
+          id: 'b',
+          sections: [{ ...section('one'), label: 'dup' }, section('two')],
+        }),
+      ],
+    );
+    expect(sections.map((x) => x.id)).toEqual(['one', 'two']);
+    expect(sections[0].label).toBe('one');
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('reports modules that fail to load or are malformed by name', () => {
+    warn();
+    const { sections, failed: names } = collectModules(
+      [
+        'rejected',
+        'no-default',
+        'bad-id',
+        'bad-sections',
+        'bad-module',
+        'good',
+      ],
+      [
+        failed,
+        ok(undefined),
+        ok({ id: 'Bad Id', sections: [] }),
+        ok({ id: 'x', sections: 'nope' }),
+        ok({ id: 'y', module: 3, sections: [section('never')] }),
+        ok({ id: 'good', sections: [section('fine')] }),
+      ],
+    );
+    expect(names).toEqual([
+      'rejected',
+      'no-default',
+      'bad-id',
+      'bad-sections',
+      'bad-module',
+    ]);
+    expect(sections.map((x) => x.id)).toEqual(['fine']);
+  });
+
+  it('collects the message catalogs of valid modules', () => {
+    const messages = { 'de-Sie': { 'a.k': 'v' }, 'de-Du': {}, en: {} };
+    expect(
+      collectModules(['a'], [ok({ id: 'a', messages, sections: [] })]).messages,
+    ).toEqual([messages]);
+    expect(
+      collectModules(['a'], [ok({ id: 'a', messages: 'x', sections: [] })])
+        .messages,
+    ).toEqual([]);
+  });
+
+  it('maps paths to home, a section or not-found', () => {
+    const { sections } = collectModules(
+      ['a'],
+      [ok({ id: 'a', sections: [section('files')] })],
+    );
+    for (const path of ['/admin', '/admin/', '/admin/index.html'])
+      expect(routeOf(path, sections)).toEqual({ kind: 'home' });
+    expect(routeOf('/admin/files', sections)).toMatchObject({
+      kind: 'section',
+      section: { id: 'files' },
+    });
+    expect(routeOf('/admin/files/', sections).kind).toBe('section');
+    for (const path of ['/admin/other', '/admin/files/x', '/elsewhere'])
+      expect(routeOf(path, sections)).toEqual({ kind: 'not-found' });
+    expect(routeOf('/admin/files', [])).toEqual({ kind: 'not-found' });
   });
 });
