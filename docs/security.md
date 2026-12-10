@@ -77,6 +77,19 @@ Das optionale Modul `admin-chats` ([Admin-Plugin](admin.md#modul-chats)) speiche
 - **Datenbankrechte:** wie für die Admin-Datenbank (eigener Benutzer, eigenes Schema, TLS, siehe oben); die Tabellen `admin_chats_*` entstehen in diesem Schema. Backups enthalten die Chat-Daten bis zu ihrem eigenen Ablauf; Aufbewahrung der Backups bei der Löschfrist berücksichtigen.
 - **Schreibzugriff:** Nur der Chat-Prozess schreibt (über die Warteschlange); die API des Moduls ist rein lesend (nur `GET`).
 
+### Datenschutz der Ticket-Erfassung
+
+Das optionale Modul `admin-tickets` ([Admin-Plugin](admin.md#modul-tickets)) speichert Tickets aus den angebundenen Quellen. **Ticket-Titel können personenbezogene Daten tragen** (Namen, Kontaktdaten oder Vorfallsdetails, die ein Absender in den Titel schreibt, zum Beispiel in einem SIGNL4-Alarm). Betreiber müssen vor dem Einsatz Rechtsgrundlage und Aufbewahrung prüfen; diese Seite beschreibt nur das technische Verhalten.
+
+- **Zweck:** Zählung und Verlauf der Tickets je Quelle für die Betriebsübersicht. Nicht gedacht für Profiling einzelner Personen.
+- **Was gespeichert wird:** je Ticket Quelle, stabile ID in der Quelle, Zeitpunkt der Entstehung und der ersten Sicht, Titel (höchstens 200 Zeichen), optional Severity, Statustext und ein `http(s)`-Link. Die Werte stammen vom Provider und sind unvertrauenswürdige Eingaben: sie werden geprüft (siehe [Validierung der Ereignisse](admin.md#validierung-der-ereignisse)), als reine Daten gespeichert und in der Oberfläche ausschließlich als Text dargestellt; ein Link erscheint nur für `http:` und `https:` ohne Zugangsdaten.
+- **Was nie gespeichert wird:** Beschreibungstexte der Tickets oder Alerts, Personen, Kontaktdaten, IP-Adresse, User-Agent, Header, Cookies und die Identität des lesenden Administrators. Die Tabelle hat keine entsprechenden Spalten.
+- **Aufbewahrung:** `CSP_ADMIN_TICKETS_RETENTION_DAYS`, Standard **30 Tage**, zulässig 1 bis 365; es gibt kein „unbegrenzt“. Gelöscht wird nach `created_at`, unabhängig von der Quelle, beim Start und danach stündlich. Ein Ereignis, das älter ist als die Aufbewahrung, wird nicht gespeichert.
+- **Löschkonzept:** automatisch durch die Bereinigung. Eine manuelle Löschung (zum Beispiel auf Anfrage einer betroffenen Person) erfolgt in dieser Version per SQL auf `admin_tickets_events` durch den Datenbankbetrieb (`DELETE FROM admin_tickets_events WHERE …`). Es gibt keine Lösch- oder Export-API und keine personenbezogene Zuordnung, die ein Auffinden nach Person erlauben würde.
+- **SIGNL4 nur lesend:** Der SIGNL4-Provider nutzt die vorhandene Leseabfrage des Plugins (gleicher Zugang, gleicher Cache), bestätigt oder ändert keine Alerts und speichert die Alert-Beschreibung nicht.
+- **Datenbankrechte:** wie für die Admin-Datenbank (eigener Benutzer, eigenes Schema, TLS, siehe oben); die Tabelle `admin_tickets_events` entsteht in diesem Schema. Backups enthalten die Daten bis zu ihrem eigenen Ablauf; Aufbewahrung der Backups bei der Löschfrist berücksichtigen.
+- **Zugriff:** Die API des Moduls ist rein lesend (nur `GET`) und liegt hinter dem Admin-Wächter; schreibend wirkt nur der Poller im API-Prozess.
+
 ### Echtzeit (`/admin/ws`)
 
 Das optionale Plugin `admin-realtime` stellt den WebSocket `/admin/ws` bereit ([Echtzeit-Updates](admin.md#echtzeit-updates-adminws)). Es gibt keinen anonymen Zugriff und kein Fail-open:

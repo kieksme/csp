@@ -137,6 +137,16 @@ export default {
 
 Es gibt zwei Wege: Ein Paket `csp-plugin-admin-<name>` exportiert den Admin-Teil als `./browser` (die CLI lässt es in `portal.browser.ts` weg), ein bestehendes Plugin mit `cspPlugin.admin` exportiert ihn als `./admin`. Abschnitte erscheinen unter `/admin/<id>`; fehlt das Server-Modul, zeigt die Shell „Modul nicht konfiguriert“. Der Client erlaubt nur `GET` und `POST` unter `/admin/api/v1/`. Modulcode läuft im selben Dokument wie die Shell und ist vertrauenswürdiger Code. Alle Einzelheiten (Prüfung, Zustände, Sicherheit, Build): [Browser-Modulvertrag](admin.md#browser-modulvertrag).
 
+### Ticket-Quellen: `TicketProvider` und `ServerContext.tickets`
+
+Das Plugin `admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) setzt während `setup` das optionale Feld `ServerContext.tickets` (`TicketRegistry`); ohne das Plugin ist es `undefined`. Andere Plugins melden darüber Ticketquellen an, ohne den Kern zu ändern; `optionalRequires: ['admin-tickets']` sichert die Ladereihenfolge.
+
+- `TicketRegistry.registerProvider(provider)` meldet einen `TicketProvider` an. Es wirft bei ungültiger (`^[a-z][a-z0-9-]*$`) oder doppelter ID und nach dem Start des Servers (nach `onReady`); die Anmeldung ist nur während `setup` möglich.
+- `TicketProvider`: `id`, `name` (Anzeigename) und `fetchSince(since, { signal })`. `since` ist eine Epoche in Millisekunden; die Funktion liefert neue oder geänderte Tickets seit dann (mehr zu liefern ist erlaubt) und wirft bei einem Fehler, statt ein leeres Array zu liefern.
+- `TicketEvent`: `externalId` (stabil, je Quelle eindeutig), `source` (gleich der Provider-ID), `createdAt` (Epoche in Millisekunden, Zeitpunkt der Entstehung in der Quelle), `title`, optional `severity` (ganze Zahl, quellendefiniert), `status` (vom Provider lokalisierter Anzeigetext) und `href` (absolutes `http:` oder `https:` ohne Zugangsdaten).
+
+Regeln, Zustände und ein vollständiges Beispiel: [Eigenen Ticket-Provider anbinden](admin.md#eigenen-ticket-provider-anbinden).
+
 ## Mehrsprachigkeit
 
 Plugins deklarieren `messages` (Katalog je Locale `de-Sie`, `de-Du`, `en`) und nutzen `ctx.t` / `ctx.locale`. Details und Beispiel: [Mehrsprachigkeit](i18n.md).
