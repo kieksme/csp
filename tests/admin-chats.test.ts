@@ -1114,7 +1114,11 @@ describe('recording', () => {
           identity: () => {
             throw new Error('unused');
           },
+          authenticate: async () => ({ ok: false, reason: 'unauthorized' }),
           publish: () => {},
+          registerTopic: () => {},
+          topic: () => undefined,
+          attachTransport: () => {},
           registerModule: async (m) => void registered.push(m.id),
           db: {
             query: async () => ({ rows: [], rowCount: 0 }),

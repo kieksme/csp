@@ -330,6 +330,33 @@ export function isStorageNotConfigured(err: unknown): boolean {
     (err as { code?: unknown }).code === 'storage_not_configured'
   );
 }
+/** Format of an admin realtime topic; the first segment is by convention the module id. */
+export const ADMIN_TOPIC = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){0,3}$/;
+export const isAdminTopic = (topic: unknown): topic is string =>
+  typeof topic === 'string' && topic.length <= 64 && ADMIN_TOPIC.test(topic);
+/** Outcome of `AdminContext.authenticate`; failures carry no detail. */
+export type AdminAuthResult =
+  | {
+      ok: true;
+      identity: AdminIdentity;
+      /** Token expiry in epoch milliseconds; `undefined` for the demo token. */
+      expiresAt?: number;
+    }
+  | {
+      ok: false;
+      reason: 'unauthorized' | 'forbidden' | 'unavailable' | 'rateLimited';
+    };
+/** Per-topic behaviour for realtime transports. Without `authorize`, every authenticated admin may subscribe. */
+export interface AdminTopicOptions {
+  /** Current state for a new subscriber; a throwing or slow (5 s) provider rejects the subscription. */
+  snapshot?: (identity: AdminIdentity) => unknown | Promise<unknown>;
+  /** Checked once at subscribe time; `false` or a throw denies. */
+  authorize?: (identity: AdminIdentity) => boolean | Promise<boolean>;
+}
+/** What a realtime plugin attaches to `AdminContext` to receive published events. */
+export interface AdminTransport {
+  publish(topic: string, payload: unknown): void;
+}
 /** Contract of the admin plugin, available as `ServerContext.admin`. */
 export interface AdminContext {
   /** Only possible during plugin `setup`. Throws on an invalid or duplicate id. */
@@ -337,8 +364,22 @@ export interface AdminContext {
   modules: { has(id: string): boolean };
   /** Identity of a guarded request; throws outside one. */
   identity(request: FastifyRequest): AdminIdentity;
-  /** Publishes an admin event. A no-op until a realtime transport replaces it. */
+  /**
+   * Publishes an admin event on a registered topic to the attached realtime
+   * transport. A no-op without one; never throws, transport errors stay inside.
+   */
   publish: (topic: string, payload: unknown) => void | Promise<void>;
+  /** Verifies a bearer token with the same rules as the REST guard. Never throws for token problems. */
+  authenticate(
+    token: string,
+    client?: { ip?: string },
+  ): Promise<AdminAuthResult>;
+  /** Registers a realtime topic (`isAdminTopic`); throws on an invalid or duplicate name. Unregistered topics are denied. */
+  registerTopic(topic: string, options?: AdminTopicOptions): void;
+  /** Lookup of a registered topic for transports. */
+  topic(topic: string): AdminTopicOptions | undefined;
+  /** Sets the transport behind `publish`; throws if one is already attached. */
+  attachTransport(transport: AdminTransport): void;
   /** `undefined` without `CSP_ADMIN_DATABASE_URL` and in demo mode. */
   db?: AdminDatabase;
   /** `true` in demo mode (`CSP_DEMO=true`); the database stays off then. */

@@ -1,6 +1,6 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Das erste Fachmodul ist [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`). Den Modulvertrag im Browser, `/admin/ws` und einen Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Das erste Fachmodul ist [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Den Modulvertrag im Browser, die Browser-Anbindung an `/admin/ws` (Hook, Statusanzeige, Polling-Rückfall) und einen Hell/Dunkel-Umschalter gibt es in dieser Version noch nicht.
 
 ## Architektur und Pfade
 
@@ -313,7 +313,10 @@ export default {
 - `ctx.admin.modules.has(id)` ist wahr, sobald das Modul registriert ist.
 - `ctx.admin.identity(request)` liefert die Identität des Wächters; außerhalb einer geschützten Anfrage wirft der Aufruf einen Fehler.
 - `ctx.admin.db` ist der optionale Datenbankzugriff (`AdminDatabase`), `ctx.admin.demo` zeigt den Demo-Modus an und `ctx.admin.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError`. Details: [Datenbank und Migrationen](#datenbank-und-migrationen).
-- `ctx.admin.publish(topic, payload)` ist vorerst ein Platzhalter ohne Wirkung und wirft nie. Eine Echtzeit-Übertragung kann die Eigenschaft später ersetzen.
+- `ctx.admin.publish(topic, payload)` veröffentlicht ein Ereignis auf einem registrierten Thema. Mit installiertem `admin-realtime` verteilt der Hub es an die Abonnenten, ohne Transport ist der Aufruf wirkungslos. Er wirft nie und Fehler des Transports erreichen das aufrufende Modul nicht.
+- `ctx.admin.registerTopic(topic, { snapshot?, authorize? })` registriert ein Echtzeit-Thema (Format und Semantik: [Themen registrieren](#themen-registrieren)). Es wirft bei ungültigem Namen oder doppelter Registrierung und funktioniert mit und ohne `admin-realtime`, unabhängig von der Ladereihenfolge. `ctx.admin.topic(topic)` liefert die Optionen eines registrierten Themas (für Transporte).
+- `ctx.admin.authenticate(token, { ip? })` prüft ein Bearer-Token mit denselben Regeln wie der Wächter (OIDC-Prüfung, Erlaubnisliste oder Rolle, Demo-Token ohne Identitätsanbieter) und liefert `{ ok: true, identity, expiresAt? }` oder `{ ok: false, reason }` mit `unauthorized`, `forbidden`, `unavailable` (Anbieter nicht erreichbar) oder `rateLimited` (nur mit `ip`, dieselbe Ratenbegrenzung je IP wie die API). `expiresAt` ist das `exp` des Tokens in Millisekunden seit der Epoche, beim Demo-Token fehlt es. Der Aufruf wirft bei Token-Problemen nie und protokolliert nie Token-Inhalt. Der Wächter der REST-API nutzt dieselbe Prüfung.
+- `ctx.admin.attachTransport({ publish })` hängt den Transport hinter `publish` ein (`admin-realtime` tut das); ein zweiter Transport wirft einen Fehler.
 - `AdminContext` bietet weder die rohe Fastify-Instanz noch eine Möglichkeit, den Wächter zu entfernen oder zu umgehen. Jede Route unter `/admin/api/` ist unabhängig vom Modul geschützt.
 - Der Wächter wirkt auf Routen, die nach dem Einrichten des Admin-Plugins entstehen. Module deshalb über `requires` oder `optionalRequires` nach `admin` laden.
 
@@ -396,12 +399,125 @@ Nach der Migration und danach stündlich löscht eine Bereinigung Nachrichten un
 
 Mit `CSP_DEMO=true` zeichnet das Modul in einen begrenzten Speicher im Arbeitsspeicher auf (höchstens 1000 Unterhaltungen und 200 Nachrichten je Unterhaltung, die ältesten werden verdrängt; dieselbe Bereinigung). Beim Start enthält er zehn eindeutig synthetische Unterhaltungen („Beispielanfrage …“, gemischt `ok`, `error` und `aborted`, verteilt über die letzten sieben Tage, mehrere Stunden innerhalb der letzten 24 Stunden). **Der Text von Live-Anfragen wird im Demo-Modus nie gespeichert**: nur die Ereignisdaten werden aufgezeichnet, damit Zähler sich bewegen, aber das öffentlich bekannte Demo-Token nie preisgibt, was andere Besucher eingegeben haben. Neue Live-Unterhaltungen haben `contentStored: false` und keine Nachrichten; der Seed ist der einzige Inhalt. `CSP_ADMIN_CHATS_STORE_CONTENT` und `CSP_ADMIN_DATABASE_URL` werden im Demo-Modus ignoriert.
 
+## Echtzeit-Updates (`/admin/ws`)
+
+Das optionale Plugin `@kieksme/csp-plugin-admin-realtime` (Plugin-ID `admin-realtime`, lädt nach `admin`) hängt `GET /admin/ws` (WebSocket) in den bestehenden Fastify-Host (`@fastify/websocket`, kein eigener Port oder Prozess) und ersetzt das wirkungslose `publish` durch einen Hub im selben Prozess. Ohne das Plugin `admin` richtet es nichts ein. Es ist in `apps/demo`, `apps/northstar` und der Kunden-Vorlage nicht registriert. Nur der Server ist enthalten; der Browser-Client (Hook, Statusanzeige, Polling-Rückfall) folgt später und nutzt dieses Protokoll unverändert. Das Plugin erzeugt keine sichtbaren Texte (nur Close-Codes und Maschinen-Codes, Logs englisch); es gibt deshalb keinen Eintrag im [Nachrichtenkatalog](i18n.md).
+
+### Verbindungsaufbau
+
+1. **Origin-Prüfung vor dem Upgrade.** Erlaubt ist der eigene Origin der Anfrage (`request.protocol` und `request.host`, die `CSP_TRUST_PROXY` folgen) sowie die optionale Liste `CSP_ADMIN_WS_ALLOWED_ORIGINS`. Der Vergleich ist exakt und unabhängig von Groß-/Kleinschreibung bei Schema und Host. Fehlt `Origin`, steht `null` da oder passt der Wert nicht, antwortet der Server mit HTTP 403 ohne Begründung im Body; es gibt kein Upgrade. Clients ohne Browser müssen deshalb einen erlaubten `Origin` senden. Ein einfaches `GET /admin/ws` ohne Upgrade liefert nie die SPA oder ein 2xx, sondern 4xx.
+2. **Token als erste Nachricht.** Der Client sendet `{ "type": "auth", "token": "<Access-Token>" }`. Das Token steht nie in der URL, nie in `Sec-WebSocket-Protocol` und nie in Logs; ein Token in der Query wird ignoriert. Begründung: Proxys und Zugriffslogs erfassen häufig URLs und Header, Subprotokoll-Werte haben einen eingeschränkten Zeichensatz und die Browser-`WebSocket`-API kann keinen `Authorization`-Header setzen. Der Preis ist ein kurzes Fenster ohne Authentifizierung. Es wird begrenzt durch den Auth-Timeout (`CSP_ADMIN_WS_AUTH_TIMEOUT_SECONDS`), die Größengrenze der Nachrichten, fehlende Abonnements vor der Anmeldung und die Zählung unauthentifizierter Sockets gegen das Gesamtlimit.
+3. **Prüfung.** Der Server ruft `ctx.admin.authenticate(token, { ip })` auf, also dieselbe Prüfung wie die REST-API. Jede andere Nachricht als ein gültiges `auth` vor der Anmeldung schließt den Socket mit 4401. Bei Erfolg sendet der Server `{ "type": "ready" }`. Ein Token, dessen Ablauf bereits vergangen ist, gilt als nicht authentifiziert (4401).
+4. **Ablehnung ohne Begründung.** Abgelehnte Verbindungen werden nur mit einem Close-Code und leerem Reason geschlossen.
+
+### Close-Codes
+
+| Code | Bedeutung                                                               | Reaktion des Clients                                                            |
+| ---- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1001 | Server fährt herunter                                                   | mit Backoff neu verbinden                                                       |
+| 1009 | Eingehende Nachricht überschreitet die Größengrenze                     | Nachricht nicht erneut senden                                                   |
+| 1013 | Langsamer Empfänger getrennt (Backpressure)                             | mit Backoff neu verbinden, erneut abonnieren                                    |
+| 4001 | Token während der Sitzung abgelaufen                                    | Token erneuern, sofort neu verbinden                                            |
+| 4401 | Nicht authentifiziert (Token fehlt, ungültig, fehlerhaft; Auth-Timeout) | Token erneuern, einmal neu verbinden; bei Wiederholung als abgemeldet behandeln |
+| 4403 | Identität nicht berechtigt                                              | nicht erneut versuchen                                                          |
+| 4408 | Leerlauf-Timeout                                                        | bei Bedarf neu verbinden                                                        |
+| 4429 | Verbindungslimit oder Ratenbegrenzung                                   | mit Backoff neu verbinden                                                       |
+| 4503 | Identitätsanbieter nicht erreichbar                                     | mit Backoff neu verbinden                                                       |
+
+Die Codes 4xxx liegen im Anwendungsbereich und spiegeln die REST-Status 401, 403, 408, 429 und 503; 1001, 1009 und 1013 sind Standardcodes. Die Zuordnung der Anmeldefehler: `unauthorized` zu 4401, `forbidden` zu 4403, `rateLimited` zu 4429, `unavailable` zu 4503.
+
+### Protokoll
+
+Alle Nachrichten sind JSON-Textframes; Binärframes werden nach der Anmeldung ignoriert.
+
+Client an Server (nach `ready`):
+
+| Nachricht                                       | Wirkung                                |
+| ----------------------------------------------- | -------------------------------------- |
+| `{ "type": "subscribe", "topic": "<thema>" }`   | abonniert ein Thema                    |
+| `{ "type": "unsubscribe", "topic": "<thema>" }` | beendet das Abonnement (keine Antwort) |
+
+Eingehende Nachrichten werden strikt mit Zod geprüft (Form und Themenformat). Ungültiges JSON, unbekannter `type` und eine ungültige Form werden stillschweigend ignoriert: keine Antwort, kein Log des Inhalts, die Verbindung bleibt offen. Nachrichten über `CSP_ADMIN_WS_MAX_MESSAGE_BYTES` schließt die Socket-Schicht mit 1009.
+
+Server an Client (immer mit `type`):
+
+| Nachricht                                                                            | Bedeutung                                                                                                                          |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `{ "type": "ready" }`                                                                | Anmeldung erfolgreich                                                                                                              |
+| `{ "type": "subscribed", "topic", "seq", "ts", "snapshot"? }`                        | bestätigt ein Abonnement; `seq` ist die aktuelle Sequenznummer des Themas, `ts` ISO-8601 UTC, `snapshot` nur mit Snapshot-Anbieter |
+| `{ "type": "event", "topic", "seq", "ts", "payload" }`                               | Ereignis eines Themas                                                                                                              |
+| `{ "type": "rejected", "topic", "reason": "forbidden" \| "unavailable" \| "limit" }` | Abonnement nicht angenommen                                                                                                        |
+
+**Themenformat:** `^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){0,3}$`, höchstens 64 Zeichen; das erste Segment ist per Konvention die Modul-ID (zum Beispiel `chats.queue`). Dieselbe Prüfung gilt für `registerTopic`, `publish` und `subscribe`.
+
+**Ablehnungsgründe:** Ein nicht registriertes Thema, ein `authorize`, das `false` liefert, und ein `authorize`, das wirft, ergeben alle `forbidden` (keine Themen-Enumeration). Ein Snapshot-Anbieter, der wirft oder 5 Sekunden überschreitet, ergibt `unavailable`; es entsteht kein Abonnement. Über `CSP_ADMIN_WS_MAX_SUBSCRIPTIONS` hinaus ergibt `limit`. Ein erneutes `subscribe` auf dasselbe Thema ist idempotent und beantwortet mit einem frischen `subscribed` samt neuem Snapshot (der Client nutzt das zum Abgleich). Ergibt `authorize` dabei `false`, endet auch das bestehende Abonnement.
+
+**Sequenznummern und Snapshot:** `seq` steigt je Thema um genau 1 pro `publish` (das erste Ereignis hat 1), ist prozesslokal und beginnt nach einem Neustart der API von vorn. Der Client ersetzt deshalb seinen Zustand und seine `seq`-Basis bei jeder `subscribed`-Nachricht und ignoriert Ereignisse mit `seq` kleiner oder gleich der Basis. `subscribed.seq` ist die Sequenznummer des Themas, gelesen vor dem Aufruf des Snapshot-Anbieters; Ereignisse, die währenddessen veröffentlicht werden, puffert der Hub für dieses Abonnement und sendet sie nach `subscribed`, wenn ihr `seq` größer ist. Weil der Snapshot die Wirkung eines solchen Ereignisses schon enthalten kann, sollten Ereignis-Nutzlasten den Zustand ersetzen statt ihn zu verändern.
+
+**Verteilung:** `publish(topic, payload)` serialisiert einmal, vergibt die nächste `seq` und sendet an alle Abonnenten auf authentifizierten Verbindungen. Nicht registrierte Themen, ungültige Themennamen, nicht serialisierbare Nutzlasten und Ereignisse über 256 KiB werden mit einer Warnung (Thema und Grund, nie die Nutzlast) verworfen und verbrauchen keine `seq`. Eine Ausnahme in einem Anbieter oder in `authorize` betrifft weder andere Abonnenten noch den Hub.
+
+### Themen registrieren
+
+```ts
+import type { ServerPlugin } from '@kieksme/csp-sdk';
+
+export default {
+  id: 'example',
+  sdkVersion: '^1.1.0',
+  optionalRequires: ['admin'],
+  configSchema: z.object({}),
+  setup(ctx) {
+    if (!ctx.admin) return;
+    ctx.admin.registerTopic('example.items', {
+      // Optional: aktueller Zustand für neue Abonnenten.
+      snapshot: async (identity) => ({ items: await loadItems() }),
+      // Optional: Berechtigung, geprüft beim Abonnieren.
+      authorize: (identity) => identity.provider !== 'demo',
+    });
+    // Später, zum Beispiel nach einer Änderung: ersetzt den Zustand beim Client.
+    ctx.admin.publish('example.items', { items: [] });
+  },
+} satisfies ServerPlugin;
+```
+
+- Die Registrierung liegt im `admin`-Plugin, nicht im Realtime-Plugin: Module registrieren Themen unabhängig von der Ladereihenfolge und ohne Abhängigkeit vom optionalen Paket.
+- **Standard ist Verweigern:** Nicht registrierte Themen sind nicht abonnierbar. Ohne `authorize` darf jede authentifizierte Admin-Identität ein registriertes Thema abonnieren (das Admin-Gebiet kennt heute eine Rolle).
+- `authorize` wird einmal beim Abonnieren geprüft, nicht je Ereignis. Die Berechtigung wird auch nicht neu bewertet, solange die Verbindung lebt; die Dauer ist durch die Token-Laufzeit begrenzt (Trade-off: `publish` bleibt billig, eine entzogene Rolle wirkt erst bei der nächsten Verbindung).
+
+### Betrieb und Grenzen
+
+- **Token-Ablauf:** Der Server schließt die Verbindung zum Ablaufzeitpunkt (`exp`) mit 4001. Beim Demo-Token gibt es keinen Ablauf.
+- **Heartbeat:** Der Server sendet alle `CSP_ADMIN_WS_HEARTBEAT_INTERVAL_SECONDS` einen Ping; eine Verbindung, die bis zum nächsten Takt nicht mit Pong antwortet, wird beendet. Browser antworten automatisch, sie brauchen keinen Ping auf Anwendungsebene.
+- **Leerlauf:** Eine authentifizierte Verbindung ohne Abonnement und ohne eingehende Nachricht wird nach `CSP_ADMIN_WS_IDLE_TIMEOUT_SECONDS` mit 4408 geschlossen; Verbindungen mit Abonnement nicht. Ohne `auth` innerhalb von `CSP_ADMIN_WS_AUTH_TIMEOUT_SECONDS` folgt 4401.
+- **Backpressure:** Vor jedem Senden prüft der Hub `bufferedAmount`; liegt er über `CSP_ADMIN_WS_MAX_BUFFERED_BYTES`, wird die Verbindung mit 1013 geschlossen und aus allen Themen entfernt. Andere Clients bleiben unberührt.
+- **Limits:** insgesamt `CSP_ADMIN_WS_MAX_CONNECTIONS` (unauthentifizierte eingeschlossen) und je Identität (`provider` plus `id`) `CSP_ADMIN_WS_MAX_CONNECTIONS_PER_IDENTITY`; die neue Verbindung wird mit 4429 geschlossen, bestehende bleiben. Je Verbindung höchstens `CSP_ADMIN_WS_MAX_SUBSCRIPTIONS` Abonnements. Alle Variablen mit Standardwerten und Grenzen: [Konfiguration](configuration.md#admin-realtime-plugin).
+- **Herunterfahren:** `app.close()` schließt alle Sockets mit 1001 und räumt Timer und Abonnements auf. Ein Peer, der den Abschluss nicht quittiert, wird nach einer Sekunde getrennt.
+- **Ein API-Replikat:** Der Hub liegt im Prozess. Betreiben Sie genau ein API-Replikat mit der Strategie `Recreate` (kein paralleles Replikat während eines Updates), weil sonst Abonnenten Ereignisse eines anderen Replikats nie sehen. Es gibt keinen Broker: Ereignisse gehen bei einem Neustart verloren, `seq` beginnt neu und Clients gleichen sich über den Snapshot beim erneuten Abonnieren ab. Mehrere Replikate, Broker, Persistenz und Wiedergabe verpasster Ereignisse sind nicht Teil dieser Version.
+
+### Reverse Proxy für WebSockets
+
+- Der Proxy muss das Upgrade durchreichen (`Upgrade`- und `Connection`-Header, HTTP/1.1) und `Origin` unverändert weitergeben.
+- Der Lese-Timeout des Proxys (`proxy_read_timeout` bei nginx oder das Äquivalent) muss über `CSP_ADMIN_WS_HEARTBEAT_INTERVAL_SECONDS` liegen, sonst trennt der Proxy ruhige Verbindungen.
+- Hinter einem TLS-terminierenden Proxy `CSP_TRUST_PROXY=true` setzen (nur für einen vertrauenswürdigen Proxy, der `X-Forwarded-Proto` und `X-Forwarded-Host` setzt) oder den öffentlichen Origin in `CSP_ADMIN_WS_ALLOWED_ORIGINS` eintragen; sonst stimmt der eigene Origin der Anfrage nicht mit dem `Origin` des Browsers überein und der Server antwortet mit 403.
+
+```nginx
+location /admin/ws {
+  proxy_pass http://csp-api:3001;
+  proxy_http_version 1.1;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_read_timeout 120s;
+}
+```
+
 ## Reverse Proxy
 
-Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der statischen Dateien (`/admin/assets/…`, `/admin/client-config.json`, `/admin/auth/callback`) und der API (später auch `/admin/ws`) zum API-Host geroutet werden, nicht zum statischen Frontend. Das Core-CORS erlaubt weiterhin nur `GET` und `POST`. Hinter einem Proxy `CSP_TRUST_PROXY=true` nur für einen vertrauenswürdigen Proxy setzen, damit die Ratenbegrenzung echte Client-IPs sieht.
+Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der statischen Dateien (`/admin/assets/…`, `/admin/client-config.json`, `/admin/auth/callback`) und der API (mit `admin-realtime` auch `/admin/ws`, siehe [Reverse Proxy für WebSockets](#reverse-proxy-für-websockets)) zum API-Host geroutet werden, nicht zum statischen Frontend. Das Core-CORS erlaubt weiterhin nur `GET` und `POST`. Hinter einem Proxy `CSP_TRUST_PROXY=true` nur für einen vertrauenswürdigen Proxy setzen, damit die Ratenbegrenzung echte Client-IPs sieht.
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server, Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Als erstes Fachmodul gibt es [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`): Aufzeichnung der KI-Chats, Aufbewahrung, schreibgeschützte API; die Oberfläche dazu folgt. Nicht enthalten sind die weiteren Fachmodule (Tickets, Themen), Support-Gespräche im Chats-Modul, der Modulvertrag im Browser (Navigationsabschnitte aus Modulen, Browser-API-Client), `/admin/ws`, eine echte `publish`-Implementierung und ein Hell/Dunkel-Umschalter. Das Chats-Modul wurde mit PostgreSQL 17 getestet. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server, Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Als erstes Fachmodul gibt es [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`): Aufzeichnung der KI-Chats, Aufbewahrung, schreibgeschützte API; die Oberfläche dazu folgt. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite (Hook für Themen, Verbindungsstatus in der Shell, Polling-Rückfall, Playwright-Test) folgt in einer eigenen Änderung und ist noch nicht enthalten. Nicht enthalten sind die weiteren Fachmodule (Tickets, Themen), Support-Gespräche im Chats-Modul, der Modulvertrag im Browser (Navigationsabschnitte aus Modulen, Browser-API-Client) und ein Hell/Dunkel-Umschalter. Das Chats-Modul wurde mit PostgreSQL 17 getestet. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

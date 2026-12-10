@@ -20,6 +20,9 @@
       "@kieksme/csp-plugin-admin-chats/*": [
         "./packages/plugin-admin-chats/src/*"
       ],
+      "@kieksme/csp-plugin-admin-realtime/*": [
+        "./packages/plugin-admin-realtime/src/*"
+      ],
       "@kieksme/csp-plugin-kuma/*": ["./packages/plugin-kuma/src/*"],
       "@kieksme/csp-plugin-content/*": ["./packages/plugin-content/src/*"],
       "@kieksme/csp-plugin-chat/*": ["./packages/plugin-chat/src/*"],

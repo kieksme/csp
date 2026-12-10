@@ -121,14 +121,15 @@ Beide Zuordnungen sind optional. IDs haben Vorrang vor normalisierten Namen. Lok
 
 ### Plugins auswählen
 
-| Paket                         | Funktion                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `@kieksme/csp-plugin-contact` | Hotline und Notfallkontakt.                                                                        |
-| `@kieksme/csp-plugin-signl4`  | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.                                       |
-| `@kieksme/csp-plugin-kuma`    | Öffentlicher Systemstatus aus Uptime Kuma.                                                         |
-| `@kieksme/csp-plugin-content` | Prozesse, Ticketlinks/-vorlagen und FAQ.                                                           |
-| `@kieksme/csp-plugin-chat`    | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz.                         |
-| `@kieksme/csp-plugin-admin`   | Geschützte Admin-API unter `/admin/api/v1` und Admin-Oberfläche unter `/admin` mit OIDC-Anmeldung. |
+| Paket                                | Funktion                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `@kieksme/csp-plugin-contact`        | Hotline und Notfallkontakt.                                                                        |
+| `@kieksme/csp-plugin-signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.                                       |
+| `@kieksme/csp-plugin-kuma`           | Öffentlicher Systemstatus aus Uptime Kuma.                                                         |
+| `@kieksme/csp-plugin-content`        | Prozesse, Ticketlinks/-vorlagen und FAQ.                                                           |
+| `@kieksme/csp-plugin-chat`           | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz.                         |
+| `@kieksme/csp-plugin-admin`          | Geschützte Admin-API unter `/admin/api/v1` und Admin-Oberfläche unter `/admin` mit OIDC-Anmeldung. |
+| `@kieksme/csp-plugin-admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (benötigt `admin`; optional).                     |
 
 Die Kunden-Vorlage installiert Kontakt, Inhalte und Chat. Ein Plugin muss installiert, in den Paketabhängigkeiten deklariert und SDK-kompatibel sein. Auch externe kompatible Plugins sind möglich; deren zusätzliche Konfiguration richtet sich nach ihrer eigenen Dokumentation.
 
@@ -371,6 +372,24 @@ Das Plugin `@kieksme/csp-plugin-admin-chats` ([Modul Chats](admin.md#modul-chats
 | `CSP_ADMIN_CHATS_STORE_CONTENT`  | Nachrichtentext (Frage und Antwort) speichern; `false` zählt nur und speichert keinen Text | nein    | `true`   | `true` oder `false`                         | Runtime, Server |
 
 Ohne `CSP_ADMIN_DATABASE_URL` zeichnet das Modul nicht auf (außerhalb des Demo-Modus antworten die Routen mit 503). Datenschutz, Bereinigung und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
+
+## Admin-Realtime-Plugin
+
+Das optionale Plugin `@kieksme/csp-plugin-admin-realtime` ([Echtzeit-Updates](admin.md#echtzeit-updates-adminws)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie sind rein serverseitig und gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Sie werden nur geprüft, wenn das Plugin installiert ist; ein ungültiger Wert bricht den Start ab, die Fehlermeldung nennt nur Variable und Regel, nie den Wert. Alle Variablen sind optional.
+
+| Variable                                    | Zweck                                                                         | Pflicht | Standard                       | Grenzen                                                                    | Build/Runtime   |
+| ------------------------------------------- | ----------------------------------------------------------------------------- | ------- | ------------------------------ | -------------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_WS_ALLOWED_ORIGINS`              | Zusätzlich erlaubte `Origin`-Werte für `/admin/ws` (neben dem eigenen Origin) | nein    | keine                          | Kommaliste aus `http(s)://host[:port]`, ohne Pfad, Query oder Zugangsdaten | Runtime, Server |
+| `CSP_ADMIN_WS_MAX_CONNECTIONS`              | Gesamtzahl der Verbindungen, unauthentifizierte eingeschlossen                | nein    | `100`                          | ganze Zahl von 1 bis 10000                                                 | Runtime, Server |
+| `CSP_ADMIN_WS_MAX_CONNECTIONS_PER_IDENTITY` | Verbindungen je Identität (`provider` plus `id`)                              | nein    | `5`, höchstens das Gesamtlimit | ganze Zahl von 1 bis 100, nicht über `CSP_ADMIN_WS_MAX_CONNECTIONS`        | Runtime, Server |
+| `CSP_ADMIN_WS_MAX_SUBSCRIPTIONS`            | Abonnements je Verbindung                                                     | nein    | `50`                           | ganze Zahl von 1 bis 500                                                   | Runtime, Server |
+| `CSP_ADMIN_WS_MAX_MESSAGE_BYTES`            | Größe einer eingehenden Nachricht (darüber Close 1009)                        | nein    | `16384`                        | ganze Zahl von 1024 bis 65536 (muss ein JWT in der Auth-Nachricht fassen)  | Runtime, Server |
+| `CSP_ADMIN_WS_MAX_BUFFERED_BYTES`           | Sendepuffer je Verbindung (darüber Close 1013)                                | nein    | `1048576`                      | ganze Zahl von 16384 bis 16777216                                          | Runtime, Server |
+| `CSP_ADMIN_WS_HEARTBEAT_INTERVAL_SECONDS`   | Abstand der Ping-Frames; ohne Pong bis zum nächsten Takt wird getrennt        | nein    | `30`                           | ganze Zahl von 1 bis 300                                                   | Runtime, Server |
+| `CSP_ADMIN_WS_IDLE_TIMEOUT_SECONDS`         | Leerlauf ohne Abonnement und ohne Nachricht (Close 4408)                      | nein    | `300`                          | ganze Zahl von 1 bis 3600                                                  | Runtime, Server |
+| `CSP_ADMIN_WS_AUTH_TIMEOUT_SECONDS`         | Zeit bis zur ersten `auth`-Nachricht (Close 4401)                             | nein    | `10`                           | ganze Zahl von 1 bis 60                                                    | Runtime, Server |
+
+Feste Werte ohne Konfiguration: Ereignisgrenze 256 KiB, Snapshot-Timeout 5 Sekunden, Themenformat und höchstens 64 Zeichen je Thema. Der eigene Origin folgt `CSP_TRUST_PROXY`; hinter einem TLS-terminierenden Proxy daher `CSP_TRUST_PROXY=true` oder den öffentlichen Origin in `CSP_ADMIN_WS_ALLOWED_ORIGINS` setzen. Der Hub läuft im API-Prozess: ein Replikat mit der Strategie `Recreate`.
 
 ## Datadog
 
