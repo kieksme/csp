@@ -25,6 +25,7 @@
     "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk"
   },
   "dependencies": {
+    "@fastify/static": "^8.3.0",
     "@kieksme/csp-sdk": "workspace:^",
     "jose": "^6.1.0",
     "zod": "^3.25.76"
@@ -45,5 +46,14 @@
   },
   "bugs": {
     "url": "https://github.com/kieksme/customer-service-portal/issues"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "oidc-client-ts": "^3.5.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "vite": "^7.3.6"
   }
 }
