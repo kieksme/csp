@@ -446,12 +446,46 @@ export interface AdminContext {
   /** Returns `db` or throws `StorageNotConfiguredError` for `module`. */
   requireDb(module: string): AdminDatabase;
 }
+/** A ticket as a source reports it; the admin tickets module counts it once per `source` and `externalId`. */
+export interface TicketEvent {
+  /** Stable and unique per source. */
+  externalId: string;
+  /** Equals the id of the provider that delivers the event. */
+  source: string;
+  /** When the ticket came into existence in the source, epoch ms. */
+  createdAt: number;
+  title: string;
+  /** Source-defined, passed through unchanged. */
+  severity?: number;
+  /** Display text, localized by the provider. */
+  status?: string;
+  /** Absolute `http:` or `https:` URL without credentials. */
+  href?: string;
+}
+/** A source of tickets, polled by the plugin `admin-tickets`. */
+export interface TicketProvider {
+  /** `^[a-z][a-z0-9-]*$`, unique. */
+  id: string;
+  /** Display name. */
+  name: string;
+  /** New or changed tickets since `since` (epoch ms); delivering more is fine, duplicates are dropped. */
+  fetchSince(
+    since: number,
+    options: { signal: AbortSignal },
+  ): Promise<TicketEvent[]>;
+}
+export interface TicketRegistry {
+  /** Only possible during plugin `setup`. Throws on an invalid or duplicate id and after the server has started. */
+  registerProvider(provider: TicketProvider): void;
+}
 export interface ServerContext {
   locale: Locale;
   t: Translate;
   chat?: ChatEngine;
   /** Set by the admin plugin during its `setup`; `undefined` without it. */
   admin?: AdminContext;
+  /** Set by the plugin `admin-tickets` during its `setup`; `undefined` without it. */
+  tickets?: TicketRegistry;
   /** Authentication supplied by the active support transport. */
   authenticateChat?: (
     authorization?: string,
