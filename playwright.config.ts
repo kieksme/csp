@@ -53,7 +53,13 @@ export default defineConfig({
     },
     {
       command:
-        'OTEL_SDK_DISABLED=true CSP_PORT=3019 pnpm exec tsx tests/browser/fixtures/admin-oidc-server.ts',
+        'OTEL_SDK_DISABLED=true pnpm exec tsx tests/helpers/admin-idp.ts',
+      url: 'http://127.0.0.1:3020/__control',
+      reuseExistingServer: false,
+    },
+    {
+      command:
+        'OTEL_SDK_DISABLED=true CSP_PORT=3019 pnpm exec tsx tests/helpers/admin-oidc-server.ts',
       url: 'http://127.0.0.1:3019/health',
       reuseExistingServer: false,
     },

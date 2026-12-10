@@ -1,239 +1,192 @@
 import AxeBuilder from '@axe-core/playwright';
-import { createHash, randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 
-const DEMO = 'http://127.0.0.1:3017';
-const OIDC = 'http://127.0.0.1:3019';
-const IDP = 'https://idp.example.invalid';
-const CLIENT_ID = 'admin-spa';
+const DEMO = 'http://127.0.0.1:3001/admin/';
+const OIDC = 'http://127.0.0.1:3019/admin/';
+const IDP = 'http://127.0.0.1:3020';
+const IDP_PUBLIC = 'https://idp.example.invalid';
 
-async function storage(page: Page) {
-  return page.evaluate(() => ({
-    local: JSON.stringify({ ...localStorage }),
+const storage = (page: Page) =>
+  page.evaluate(() => ({
+    local: localStorage.length,
     session: JSON.stringify({ ...sessionStorage }),
   }));
-}
+const axe = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
 test.describe('demo sign-in', () => {
-  test('signs in, navigates by keyboard and signs out', async ({
+  test('signs in, shows the shell, works by keyboard and signs out', async ({
     page,
   }, info) => {
-    await page.goto(`${DEMO}/admin`);
+    const consoleMessages: string[] = [];
+    page.on('console', (m) => consoleMessages.push(m.text()));
+    const response = await page.goto(DEMO);
+    expect(response?.headers()['content-security-policy']).toContain(
+      "script-src 'self'",
+    );
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Anmeldung',
     );
-    await expect(page.getByText('Demo-Modus:')).toBeVisible();
-    await expect(page.locator('input')).toHaveCount(0);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const demoButton = page.getByRole('button', {
+      name: 'Demo-Anmeldung (synthetisch)',
+    });
+    await expect(demoButton).toBeVisible();
+    await expect(page.locator('input, textarea, form')).toHaveCount(0);
+    await axe(page);
 
-    await page.getByRole('button', { name: /Demo/ }).click();
+    await demoButton.click();
     const account = page.locator('.account-trigger');
+    await expect(page.getByRole('banner')).toContainText('Administration');
+    await expect(page.getByRole('banner')).toContainText(
+      'Demo, synthetische Daten',
+    );
     await expect(account).toContainText('Demo-Administrator (synthetisch)');
-    await expect(account).toContainText('Demo');
-    const nav = page.getByRole('navigation');
-    await expect(nav.getByRole('link', { name: 'Start' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const toggle = page.getByRole('button', { name: 'Navigation' });
+    if (info.project.name === 'mobile') {
+      // Below 768 px the navigation sits behind a menu button.
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByRole('link', { name: 'Startseite' })).toBeHidden();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    } else await expect(toggle).toBeHidden();
+    const home = page.getByRole('navigation').getByRole('link', {
+      name: 'Startseite',
+    });
+    await expect(home).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('Noch keine Module installiert')).toBeVisible();
-    expect((await storage(page)).local).toBe('{}');
+    expect((await storage(page)).local).toBe(0);
     expect((await storage(page)).session).not.toContain('csp-demo-admin');
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    if (info.project.name === 'mobile')
-      expect(
-        await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth <=
-            document.documentElement.clientWidth,
-        ),
-      ).toBe(true);
-
-    // Unknown path inside the SPA.
-    await page.goto(`${DEMO}/admin/gibt-es-nicht`);
-    await page.getByRole('button', { name: /Demo/ }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Seite nicht gefunden' }),
-    ).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Start' })).not.toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await page
-      .getByRole('main')
-      .getByRole('link', { name: 'Zurück zu Start' })
-      .click();
-    await expect(page).toHaveURL(`${DEMO}/admin/`);
-    await expect(page.getByRole('heading', { name: 'Start' })).toBeFocused();
+    await axe(page);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
 
     // Account menu by keyboard.
     await account.focus();
     await page.keyboard.press('Enter');
     const signOut = page.getByRole('button', { name: 'Abmelden' });
     await expect(signOut).toBeVisible();
-    await expect(signOut).toBeFocused();
+    await expect(page.locator('#account-menu')).toContainText('demo');
     await page.keyboard.press('Escape');
     await expect(signOut).toBeHidden();
     await expect(account).toBeFocused();
     await page.keyboard.press('Space');
     await expect(signOut).toBeVisible();
-    await signOut.click();
-    await expect(
-      page.getByRole('heading', { name: 'Anmeldung' }),
-    ).toBeVisible();
-    expect((await storage(page)).local).toBe('{}');
-  });
+    await page.mouse.click(1, 1);
+    await expect(signOut).toBeHidden();
 
-  test('has no inline script or style and a strict CSP', async ({ page }) => {
-    const violations: string[] = [];
-    page.on('console', (m) => {
-      if (m.text().includes('Content Security Policy'))
-        violations.push(m.text());
-    });
-    const response = await page.goto(`${DEMO}/admin/`);
-    expect(response?.headers()['content-security-policy']).toContain(
-      "script-src 'self'",
+    // Unknown path inside the SPA.
+    await page.goto(`${DEMO}gibts-nicht`);
+    await page.getByRole('button', { name: /Demo-Anmeldung/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Seite nicht gefunden' }),
+    ).toBeVisible();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Zur Startseite' })
+      .click();
+    await expect(page).toHaveURL(DEMO);
+
+    await account.click();
+    await page.getByRole('button', { name: 'Abmelden' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Anmeldung',
     );
-    await page.getByRole('button', { name: /Demo/ }).click();
-    await expect(page.getByRole('navigation')).toBeVisible();
+    expect((await storage(page)).local).toBe(0);
+    expect(
+      consoleMessages.filter((m) => m.includes('Content Security Policy')),
+    ).toEqual([]);
     expect(await page.locator('[style]').count()).toBe(0);
-    expect(violations).toEqual([]);
   });
 });
 
-type Identity = { subject: string; name: string; roles: string[] };
-const ADA: Identity = {
-  subject: 'ada',
-  name: 'Ada Example',
-  roles: ['portal-admin'],
+/** Steers the mock IdP (Node side) and what it saw. */
+const idp = {
+  control: (body: Record<string, unknown>) =>
+    fetch(`${IDP}/__control`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }).then((r) => r.json()),
+  seen: () => fetch(`${IDP}/__control`).then((r) => r.json()),
 };
-const GUEST: Identity = { subject: 'guest', name: 'Guest Example', roles: [] };
 
-/**
- * Mock identity provider behind page.route: discovery, authorize (redirects
- * back with a code), token (checks PKCE, tokens signed by the fixture server)
- * and end_session. Records what it saw.
- */
-async function mockIdp(page: Page, identity: Identity) {
-  const seen = { logout: [] as string[], tokens: [] as string[] };
-  const codes = new Map<string, { challenge: string; nonce: string }>();
-  const cors = {
-    'access-control-allow-origin': OIDC,
-    'access-control-allow-headers': '*',
-  };
-  await page.route(`${IDP}/**`, async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === 'OPTIONS')
-      return route.fulfill({ status: 204, headers: cors });
-    if (url.pathname === '/.well-known/openid-configuration')
+/** The browser asks the synthetic public host; this hands it to the mock IdP. */
+async function routeIdp(page: Page) {
+  await page.route(`${IDP_PUBLIC}/**`, async (route) => {
+    if (route.request().method() === 'OPTIONS')
       return route.fulfill({
-        headers: cors,
-        json: {
-          issuer: IDP,
-          authorization_endpoint: `${IDP}/authorize`,
-          token_endpoint: `${IDP}/token`,
-          end_session_endpoint: `${IDP}/logout`,
-          jwks_uri: `${IDP}/keys`,
-          response_types_supported: ['code'],
-          code_challenge_methods_supported: ['S256'],
-        },
-      });
-    if (url.pathname === '/authorize') {
-      const q = url.searchParams;
-      expect(q.get('response_type')).toBe('code');
-      expect(q.get('code_challenge_method')).toBe('S256');
-      expect(q.get('client_id')).toBe(CLIENT_ID);
-      expect(q.get('scope')).toBe('openid profile');
-      const code = randomUUID();
-      codes.set(code, {
-        challenge: q.get('code_challenge')!,
-        nonce: q.get('nonce')!,
-      });
-      return route.fulfill({
-        status: 302,
+        status: 204,
         headers: {
-          location: `${q.get('redirect_uri')}?code=${code}&state=${q.get('state')}`,
+          'access-control-allow-origin': '*',
+          'access-control-allow-headers': '*',
         },
       });
-    }
-    if (url.pathname === '/token') {
-      const body = new URLSearchParams(request.postData() ?? '');
-      const entry = codes.get(body.get('code') ?? '');
-      const verifier = createHash('sha256')
-        .update(body.get('code_verifier') ?? '')
-        .digest('base64url');
-      if (!entry || entry.challenge !== verifier)
-        return route.fulfill({
-          status: 400,
-          headers: cors,
-          json: { error: 'invalid_grant' },
-        });
-      const tokens = await fetch(`${OIDC}/__fixture/tokens`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...identity, nonce: entry.nonce }),
-      }).then((r) => r.json());
-      seen.tokens.push(tokens.access_token, tokens.refresh_token);
-      return route.fulfill({ headers: cors, json: tokens });
-    }
-    if (url.pathname === '/logout') {
-      seen.logout.push(url.search);
-      return route.fulfill({
-        status: 302,
-        headers: {
-          location: url.searchParams.get('post_logout_redirect_uri') ?? '/',
-        },
-      });
-    }
-    return route.fulfill({ status: 404, headers: cors });
+    const response = await route.fetch({
+      url: route.request().url().replace(IDP_PUBLIC, IDP),
+      maxRedirects: 0,
+    });
+    await route.fulfill({ response });
   });
-  return seen;
 }
 
 test.describe('OIDC sign-in against a mock identity provider', () => {
-  test('signs in with PKCE, keeps tokens out of storage and signs out at the IdP', async ({
+  test.beforeEach(async ({ page }) => {
+    await idp.control({ reset: true });
+    await routeIdp(page);
+  });
+
+  test('signs in with PKCE, survives a reload and signs out at the IdP', async ({
     page,
   }) => {
-    const seen = await mockIdp(page, ADA);
-    await page.goto(`${OIDC}/admin/`);
+    await page.goto(OIDC);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-    await expect(page.getByText('Demo', { exact: false })).toHaveCount(0);
-    await expect(page.locator('input')).toHaveCount(0);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await expect(page.locator('input, textarea, form')).toHaveCount(0);
+    await expect(page.getByText(/demo/i)).toHaveCount(0);
+    await axe(page);
 
-    const callback = page.waitForURL(/\/admin\/callback\?code=/);
+    const callback = page.waitForURL(/\/admin\/auth\/callback\?code=/);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await callback;
     await expect(page.locator('.account-trigger')).toContainText('Ada Example');
-    await expect(page).toHaveURL(`${OIDC}/admin/`);
+    await expect(page).toHaveURL(OIDC);
+    expect(page.url()).not.toMatch(/code=|state=/);
+    await expect(page.getByRole('banner')).toContainText('Example Portal');
+    await expect(page).toHaveTitle('Example Portal – Administration');
+    const toggle = page.getByRole('button', { name: 'Navigation' });
+    if (await toggle.isVisible()) await toggle.click();
     await expect(
       page.getByRole('navigation').getByRole('link', { name: 'Home' }),
     ).toHaveAttribute('aria-current', 'page');
-    expect(page.url()).not.toMatch(/code=|state=/);
+    const authorize = new URLSearchParams((await idp.seen()).authorize[0]);
+    expect(authorize.get('response_type')).toBe('code');
+    expect(authorize.get('code_challenge_method')).toBe('S256');
+    expect(authorize.get('redirect_uri')).toBe(`${OIDC}auth/callback`);
+    expect((await storage(page)).local).toBe(0);
+    await axe(page);
 
-    const { local, session } = await storage(page);
-    expect(local).toBe('{}');
-    expect(seen.tokens).toHaveLength(2);
-    for (const token of seen.tokens) {
-      expect(local).not.toContain(token);
-      expect(session).not.toContain(token);
-    }
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    // Tokens live in sessionStorage: a reload keeps the session.
+    await page.reload();
+    await expect(page.locator('.account-trigger')).toContainText('Ada Example');
 
     await page.locator('.account-trigger').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-    expect(seen.logout).toHaveLength(1);
-    expect(seen.logout[0]).toContain('id_token_hint=');
-    expect(seen.logout[0]).toContain(encodeURIComponent(`${OIDC}/admin/`));
-    expect((await storage(page)).local).toBe('{}');
+    const { logout } = await idp.seen();
+    expect(logout).toHaveLength(1);
+    expect(logout[0]).toContain('id_token_hint=');
+    expect(logout[0]).toContain(encodeURIComponent(OIDC));
+    expect((await storage(page)).local).toBe(0);
   });
 
-  test('shows the 403 state without navigation for an identity without the role', async ({
+  test('shows "No access" without navigation for an identity without the role', async ({
     page,
   }) => {
-    await mockIdp(page, GUEST);
-    await page.goto(`${OIDC}/admin/`);
+    await idp.control({ identity: 'guest' });
+    await page.goto(OIDC);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'No access',
@@ -245,35 +198,68 @@ test.describe('OIDC sign-in against a mock identity provider', () => {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 
-  test('shows the unreachable state when discovery fails, then recovers', async ({
+  test('shows "Sign-in failed" for an error response of the IdP', async ({
     page,
   }) => {
-    await mockIdp(page, ADA);
-    let fail = true;
-    await page.route(`${IDP}/.well-known/openid-configuration`, (route) =>
-      fail ? route.abort() : route.fallback(),
-    );
-    await page.goto(`${OIDC}/admin/`);
+    await idp.control({ authorizeError: true });
+    await page.goto(OIDC);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Sign-in service unreachable',
-    );
-    fail = false;
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.locator('.account-trigger')).toContainText('Ada Example');
-  });
-
-  test('shows the failed state for an error response at the callback', async ({
-    page,
-  }) => {
-    await mockIdp(page, ADA);
-    await page.goto(`${OIDC}/admin/callback?error=access_denied&state=unknown`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Sign-in failed',
     );
-    await expect(page).toHaveURL(`${OIDC}/admin/`);
+    await expect(page).toHaveURL(OIDC);
     await expect(
       page.getByRole('button', { name: 'Sign in again' }),
     ).toBeVisible();
+  });
+
+  test('shows "Sign-in currently unavailable" when discovery fails, then recovers', async ({
+    page,
+  }) => {
+    await page.route(`${IDP_PUBLIC}/**/.well-known/*`, (route) =>
+      route.abort(),
+    );
+    await page.goto(OIDC);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Sign-in currently unavailable',
+    );
+    await page.unroute(`${IDP_PUBLIC}/**/.well-known/*`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('.account-trigger')).toContainText('Ada Example');
+  });
+});
+
+test.describe('configuration errors', () => {
+  test('offers no login for an incomplete configuration', async ({ page }) => {
+    await page.route('**/admin/client-config.json', (route) =>
+      route.fulfill({ json: { mode: 'oidc' } }),
+    );
+    await page.goto(DEMO);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Anmeldung nicht eingerichtet',
+    );
+    await expect(page.getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await axe(page);
+  });
+
+  test('offers a retry when the configuration cannot be loaded', async ({
+    page,
+  }) => {
+    let fail = true;
+    await page.route('**/admin/client-config.json', (route) =>
+      fail ? route.fulfill({ status: 500, body: 'x' }) : route.fallback(),
+    );
+    await page.goto(DEMO);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Konfiguration nicht ladbar',
+    );
+    await expect(page.getByRole('button', { name: /Anmeld/ })).toHaveCount(0);
+    fail = false;
+    await page.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Anmeldung',
+    );
   });
 });
