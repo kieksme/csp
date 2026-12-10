@@ -229,6 +229,9 @@ importers:
       '@kieksme/csp-plugin-admin':
         specifier: workspace:^
         version: link:../../packages/plugin-admin
+      '@kieksme/csp-plugin-admin-chats':
+        specifier: workspace:^
+        version: link:../../packages/plugin-admin-chats
       '@kieksme/csp-plugin-chat':
         specifier: workspace:^
         version: link:../../packages/plugin-chat
@@ -485,6 +488,15 @@ importers:
       vite:
         specifier: ^7.3.6
         version: 7.3.6(@types/node@22.20.5)(jiti@1.21.7)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/plugin-admin-chats:
+    dependencies:
+      '@kieksme/csp-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
 
   packages/plugin-chat:
     dependencies:

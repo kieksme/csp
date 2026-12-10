@@ -25,7 +25,8 @@
     "@kieksme/csp-sdk": "workspace:^",
     "@kieksme/csp-plugin-teams": "workspace:^",
     "@kieksme/csp-plugin-datadog": "workspace:^",
-    "@kieksme/csp-plugin-admin": "workspace:^"
+    "@kieksme/csp-plugin-admin": "workspace:^",
+    "@kieksme/csp-plugin-admin-chats": "workspace:^"
   },
   "devDependencies": {
     "vite": "^7.1.9",
