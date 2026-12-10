@@ -147,11 +147,49 @@ export interface ChatEvent {
   type: 'responder' | 'sources' | 'delta' | 'done';
   data: unknown;
 }
+/** A `POST /api/v1/chat` request started processing. */
+export interface ChatRequestEvent {
+  type: 'request';
+  requestId: string;
+  conversationId: string;
+  /** Epoch ms. */
+  at: number;
+  /** Last user message. */
+  message: string;
+}
+/** Exactly one per `request` event, whatever the outcome. */
+export interface ChatFinishedEvent {
+  type: 'finished';
+  requestId: string;
+  conversationId: string;
+  /** Epoch ms. */
+  startedAt: number;
+  /** Epoch ms. */
+  at: number;
+  durationMs: number;
+  /** `aborted`: the client disconnected; a timeout is `error`. */
+  result: 'ok' | 'error' | 'aborted';
+  provider: 'openai' | 'azure' | 'ollama' | 'demo';
+  /** `null` if the failure happened before the responder was known. */
+  responderRole: ChatResponder['role'] | null;
+  sourceIds: string[];
+  message: string;
+  /** Only for `result: 'ok'`, capped at 16000 characters. */
+  answer?: string;
+}
+export type ChatObserverEvent = ChatRequestEvent | ChatFinishedEvent;
+export type ChatObserver = (event: ChatObserverEvent) => void | Promise<void>;
 export interface ChatEngine {
   stream(
     messages: { role: 'user' | 'assistant'; content: string }[],
     signal: AbortSignal,
   ): AsyncIterable<ChatEvent>;
+  /**
+   * Observes `POST /api/v1/chat`. Observers are not awaited, their errors are
+   * swallowed, and events contain message content but no IP or identity.
+   * Returns the unsubscribe function.
+   */
+  observe?(observer: ChatObserver): () => void;
 }
 export interface SwetrixConfig {
   projectId: string;

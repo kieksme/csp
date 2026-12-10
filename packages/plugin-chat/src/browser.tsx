@@ -53,6 +53,10 @@ function LegacyChat(ctx: BrowserContext) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [resolved, setResolved] = useState(false);
+  // Groups the requests of one chat for the admin; memory only, new per chat.
+  const [conversationId, setConversationId] = useState(() =>
+    crypto.randomUUID(),
+  );
   const inputField = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => resizeInput(inputField.current), [input]);
   useEffect(() => {
@@ -107,7 +111,7 @@ function LegacyChat(ctx: BrowserContext) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: bounded }),
+          body: JSON.stringify({ messages: bounded, conversationId }),
           signal: controller.signal,
         },
       );
@@ -420,6 +424,7 @@ function LegacyChat(ctx: BrowserContext) {
               onClick={() => {
                 scroll.follow();
                 setMessages([]);
+                setConversationId(crypto.randomUUID());
                 setResolved(false);
                 setInput('');
                 setError('');
