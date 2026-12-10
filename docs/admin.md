@@ -485,6 +485,124 @@ Nach der Migration und danach stündlich löscht eine Bereinigung Nachrichten un
 
 Mit `CSP_DEMO=true` zeichnet das Modul in einen begrenzten Speicher im Arbeitsspeicher auf (höchstens 1000 Unterhaltungen und 200 Nachrichten je Unterhaltung, die ältesten werden verdrängt; dieselbe Bereinigung). Beim Start enthält er zehn eindeutig synthetische Unterhaltungen („Beispielanfrage …“, gemischt `ok`, `error` und `aborted`, verteilt über die letzten sieben Tage, mehrere Stunden innerhalb der letzten 24 Stunden). **Der Text von Live-Anfragen wird im Demo-Modus nie gespeichert**: nur die Ereignisdaten werden aufgezeichnet, damit Zähler sich bewegen, aber das öffentlich bekannte Demo-Token nie preisgibt, was andere Besucher eingegeben haben. Neue Live-Unterhaltungen haben `contentStored: false` und keine Nachrichten; der Seed ist der einzige Inhalt. `CSP_ADMIN_CHATS_STORE_CONTENT` und `CSP_ADMIN_DATABASE_URL` werden im Demo-Modus ignoriert.
 
+### Lese-Schnittstelle `chats`
+
+Nach dem Aufbau des Speichers stellt `admin-chats` über `ctx.admin.provideService('chats', reader)` eine schmale Lese-Schnittstelle bereit (Typ `AdminChatsReaderV1` im SDK, [Plugin-SDK](plugin-sdk.md#dienstregister-und-lese-schnittstelle)). Andere Admin-Plugins, derzeit [Modul Topics](#modul-topics), lesen damit Gespräche, ohne die Tabellen `admin_chats_*` abzufragen oder das Paket zu importieren. `contentStored` ist `false` im Demo-Modus und bei `CSP_ADMIN_CHATS_STORE_CONTENT=false`; dann liefert `listForClassification` nie Gespräche. Sonst liefert die Methode nur Nutzernachrichten (höchstens 5 je Gespräch, je höchstens 1000 Zeichen, Assistentenantworten nie), aufsteigend nach `(lastActivityAt, id)` mit Keyset-Position, über den vorhandenen Index auf `last_activity_at`. Ohne Speicher (keine Datenbank, kein Demo-Modus) wird der Dienst nicht bereitgestellt. Sonst ändert die Schnittstelle weder Tabellen noch Aufbewahrung.
+
+## Modul Topics
+
+`@kieksme/csp-plugin-admin-topics` (Plugin-ID `admin-topics`, Modul-ID `topics`) ordnet abgeschlossene KI-Gespräche per Sprachmodell einem stabilen Themenstamm zu und liefert daraus den Trend der letzten 24 Stunden gegen die 24 Stunden davor. Die Routen liegen unter `/admin/api/v1/topics`. Das Paket hat nur weiche Abhängigkeiten (`optionalRequires: ['admin', 'admin-chats', 'chat']`), nur `@kieksme/csp-sdk` und `zod` als Abhängigkeiten, einen leeren Browser-Export (die Oberfläche folgt in einem eigenen Schritt) und ist in `apps/demo` registriert, nicht in `apps/northstar` und nicht in der Kunden-Vorlage. Es importiert `admin-chats` nicht und fragt dessen Tabellen nicht ab: die Gespräche kommen über die [Lese-Schnittstelle `chats`](#lese-schnittstelle-chats), das Modell über `ChatEngine.complete` des Chat-Plugins ([Plugin-SDK](plugin-sdk.md#einmal-vervollständigung)).
+
+**Chat-Inhalt ist personenbezogene Daten.** Die Klassifikation sendet maskierte, gekürzte Nutzernachrichten an den Modellanbieter des Chats. Datenfluss, Maskierung und Grenzen: [Datenschutz der Themenklassifikation](security.md#datenschutz-der-themenklassifikation).
+
+### Aktivierung und Zustände
+
+Das Plugin startet in jeder Kombination ohne Startfehler (ein ungültiger Wert einer gesetzten `CSP_ADMIN_TOPICS_*`-Variable bricht den Start ab und nennt die Variable). Mit `admin` wird das Modul immer registriert, damit die API den Grund einer Inaktivität nennen kann. Welche Voraussetzung fehlt, wird bei jedem Lauf und jeder Anfrage neu geprüft, nicht beim Start gemerkt.
+
+| Voraussetzung fehlt                                                             | `state`          | `reason`             | `trending`     | `status`       |
+| ------------------------------------------------------------------------------- | ---------------- | -------------------- | -------------- | -------------- |
+| Plugin `admin` nicht installiert                                                | (keine Routen)   |                      | 404            | 404            |
+| Keine Datenbank, kein Demo-Modus                                                |                  |                      | 503 „Speicher“ | 503 „Speicher“ |
+| Das Chat-Plugin hat keinen Modellzugriff (`ctx.chat.complete` fehlt, Chat-Demo) | `not_configured` | `no_provider`        | 503            | 200            |
+| `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` nicht gesetzt                             | `not_configured` | `no_budget`          | 503            | 200            |
+| Plugin `admin-chats` nicht installiert (Modul `chats` fehlt)                    | `not_installed`  | `chats_missing`      | 503            | 200            |
+| `admin-chats` bietet keine Lese-Schnittstelle (kein Speicher)                   | `not_available`  | `chats_unavailable`  | 503            | 200            |
+| `admin-chats` speichert keinen Text (`CSP_ADMIN_CHATS_STORE_CONTENT=false`)     | `not_available`  | `content_not_stored` | 503            | 200            |
+
+In diesen Fällen läuft nichts, es wird nichts geraten und nichts als `0` gezählt. `trending` antwortet dann mit **503** `{ "error": "…", "state": "…", "reason": "…" }` und lokalisiertem Text, damit ein Client „keine Daten“ nie als „0 Treffer“ liest; `status` antwortet mit 200 und nennt `state` und `reason`. Sind alle Voraussetzungen erfüllt (oder im Demo-Modus), ist der Zustand:
+
+| `state`                | Bedeutung                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `idle`                 | aktiv, kein Lauf unterwegs                                                                                    |
+| `running`              | ein Klassifikationslauf läuft                                                                                 |
+| `budget_exhausted`     | das Tagesbudget ist aufgebraucht; es wird bis zum nächsten UTC-Tag nicht weiter klassifiziert                 |
+| `provider_unavailable` | der Circuit Breaker ist offen (3 aufeinanderfolgende Providerfehler); es wird 15 Minuten lang nichts gesendet |
+
+Bei `budget_exhausted` und `provider_unavailable` antwortet `trending` mit 200 und den bisher klassifizierten Daten sowie dem Zustand.
+
+### Ablauf eines Laufs
+
+Der erste Lauf beginnt 5 Sekunden nach dem Start, ohne den Start zu blockieren, danach alle `CSP_ADMIN_TOPICS_INTERVAL_MINUTES` (Standard 15). Der Zeitgeber blockiert das Beenden des Prozesses nicht (`unref`), wird bei `onClose` gestoppt und bricht laufende Modellaufrufe per `AbortSignal` ab. Es läuft nie mehr als ein Lauf gleichzeitig. Ein Lauf:
+
+1. Er liest über die Lese-Schnittstelle (bei jedem Lauf frisch über `admin.service('chats')`) seitenweise Gespräche mit `startedAt ≥ jetzt − 48 h` und `lastActivityAt ≤ jetzt − 5 min` (abgeschlossen), älteste zuerst, und überspringt solche, für die schon eine Zuordnung existiert (auch eine „unklassifiziert“-Zeile). Höchstens 200 Gespräche je Lauf.
+2. Er maskiert und kürzt die Nutzernachrichten (siehe [Datenschutz](security.md#datenschutz-der-themenklassifikation)) und bildet Batches zu höchstens 10 Gesprächen; höchstens 2 Modellaufrufe laufen gleichzeitig. Gespräche ohne sendbaren Text werden ohne Modellaufruf als „unklassifiziert“ gespeichert.
+3. Je Batch geht eine Systemanweisung (Englisch, Zielsprache aus der Sprache der Instanz: `de-Sie` und `de-Du` Deutsch, `en` Englisch, mit der Liste der bestehenden Themen) und eine `user`-Nachricht mit den Gesprächen als JSON-Array `[{ "id": 1, "messages": [...] }]` an `ChatEngine.complete`. Der Gesprächstext steht nur in diesem Datenteil; die Anweisung nennt ihn Daten und keine Anweisungen. Keine Tools, `maxTokens` 600, Zeitlimit 30 Sekunden je Aufruf, Modell `CSP_ADMIN_TOPICS_MODEL` (Standard: `CSP_CHAT_MODEL`).
+4. Die Antwort muss reines JSON `{ "results": [{ "id": <Zahl>, "topic": <Text 1 bis 40 Zeichen oder null> }] }` sein, optional in genau einem Markdown-Codeblock. Alles andere (Text davor oder danach, zusätzliche Schlüssel, falsche Typen) macht den ganzen Batch ungültig. Je Ergebnis muss die `id` im Batch vorkommen und eindeutig sein; fehlende, unbekannte oder doppelte IDs sind unklassifiziert.
+5. Ein ungültiger Batch, ein Ergebnis `null` oder eine Verletzung der Themenregeln ergibt eine Zuordnung ohne Thema („unklassifiziert“, wird nicht erneut versucht). Es wird nie ein Thema erfunden oder aus Rohtext ersetzt.
+6. Je Batch wird eine Transaktion geschrieben, idempotent (`ON CONFLICT (conversation_id) DO NOTHING`).
+
+**Stabile Themen.** Ein Themenname wird normalisiert (Unicode NFKC, Kleinschreibung, Leerraum zusammengefasst, Satzzeichen am Rand entfernt, höchstens 40 Zeichen) und ergibt den eindeutigen `key`; ein Treffer ordnet dem bestehenden Thema zu (Schreibvarianten wie „VPN-Zugang“ und „vpn-zugang.“ werden zusammengeführt), das erste Label bleibt erhalten. Ein neues Thema muss `^[\p{L}\p{N}][\p{L}\p{N} &/.,'+-]{0,39}$` erfüllen (keine Zeilenumbrüche, URLs, `@`, Markup). Höchstens 5 neue Themen je Lauf und 50 Themen insgesamt; darüber hinaus gilt „unklassifiziert“. Inhaltliche Synonyme werden nur über die Anweisung „bestehende Themen bevorzugen“ zusammengeführt (kein eigenes Wörterbuch).
+
+**Budget.** `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` gilt je UTC-Tag. Token werden **geschätzt**: `ceil(Zeichen / 3)` der gesendeten und empfangenen Texte (höchstens `maxTokens` für die Antwort), bewusst konservativ; Nutzungsdaten des Anbieters stehen nicht zur Verfügung. Vor jedem Aufruf wird `bisher + geschätzte Eingabe + 600` gegen das Budget geprüft; würde es überschritten, endet der Lauf mit `budget_exhausted` bis zum nächsten UTC-Tag. Der Verbrauch wird je Aufruf in `admin_topics_usage` fortgeschrieben und überlebt Neustarts. Ein Batch aus zehn langen Gesprächen braucht rund 4000 Token; ein Budget unter dem Bedarf eines Aufrufs lässt nie einen Aufruf zu. Im Demo-Modus wird nichts verbraucht.
+
+**Circuit Breaker.** Nach 3 aufeinanderfolgenden Providerfehlern (Netzwerk, HTTP, Zeitüberschreitung; eine ungültige Modellausgabe zählt nicht) öffnet er für 15 Minuten (`provider_unavailable`). Danach versucht der nächste Lauf zunächst einen einzelnen Batch; Erfolg schließt den Breaker, ein Fehler öffnet ihn erneut. Bei Budget- oder Providerausfall stoppt der Lauf ohne Datenverlust: bereits gespeicherte Zuordnungen bleiben, die übrigen Gespräche haben keine Zeile und werden im nächsten Lauf erneut versucht. Fehler werden ohne Inhalt, Schlüssel oder Providertext als `warn` protokolliert.
+
+**Konstanten.** Diese Grenzen sind benannte Konstanten im Modul `limits` und nicht konfigurierbar:
+
+| Konstante                       | Wert                             |
+| ------------------------------- | -------------------------------- |
+| Batchgröße                      | 10 Gespräche                     |
+| Gleichzeitige Modellaufrufe     | 2                                |
+| Gespräche je Lauf               | 200                              |
+| Rückblick / Ruhezeit            | 48 Stunden / 5 Minuten           |
+| Nachrichten je Gespräch         | 5, je 300, zusammen 1000 Zeichen |
+| Antwort / Zeitlimit             | 600 Token / 30 Sekunden          |
+| Circuit Breaker                 | 3 Fehler, 15 Minuten offen       |
+| Mindestmenge im Trend           | 3 (`MIN_COUNT`)                  |
+| Neue Themen je Lauf / insgesamt | 5 / 50                           |
+
+### Konfiguration
+
+| Variable                              | Zweck                                                                  | Standard         | Grenzen                            | Zuordnung       |
+| ------------------------------------- | ---------------------------------------------------------------------- | ---------------- | ---------------------------------- | --------------- |
+| `CSP_ADMIN_TOPICS_INTERVAL_MINUTES`   | Abstand zwischen Läufen                                                | `15`             | ganze Zahl von 1 bis 1440          | Runtime, Server |
+| `CSP_ADMIN_TOPICS_MODEL`              | Modell der Klassifikation (ein kleines Modell hält die Kosten niedrig) | `CSP_CHAT_MODEL` | Zeichenkette mit 1 bis 100 Zeichen | Runtime, Server |
+| `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` | Tagesbudget an geschätzten Token je UTC-Tag                            | keiner           | ganze Zahl von 1000 bis 100000000  | Runtime, Server |
+
+Alle sind optional, leere Strings zählen als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Ohne Budget läuft im Betrieb nichts (`not_configured`). Vollständige Beschreibung: [Konfiguration](configuration.md#admin-topics).
+
+### Tabellen
+
+Die Migration `admin-topics` (Version 1) legt drei Tabellen an. Keine Spalte enthält Nachrichtentext, Identität, IP-Adresse, User-Agent oder Header; es gibt keinen Fremdschlüssel auf `admin_chats_*`.
+
+| Tabelle                    | Inhalt                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin_topics_topics`      | `id`, `key` (eindeutig), `label`, `created_at`                                                                                                                                                   |
+| `admin_topics_assignments` | `conversation_id` (Primärschlüssel, UUID ohne Fremdschlüssel), `topic_id` (`NULL` = unklassifiziert), `started_at`, `last_activity_at`, `classified_at`. Indizes auf `started_at` und `topic_id` |
+| `admin_topics_usage`       | `day` (UTC-Tag, Primärschlüssel), `tokens` (geschätzter Verbrauch)                                                                                                                               |
+
+### Routen
+
+Alle Routen liegen hinter dem Admin-Wächter (401 ohne oder mit ungültigem Token, 403 ohne Berechtigung), erlauben nur `GET` (andere Methoden: 404) und haben ausschließlich dokumentierte Parameter; ungültige Parameter ergeben **400** mit lokalisiertem Text. Details: [API](api.md#admin-topics-api).
+
+| Route                               | Zweck                                                           |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `GET /admin/api/v1/topics/trending` | Trend der Themen: 24 Stunden gegen die 24 Stunden davor         |
+| `GET /admin/api/v1/topics/status`   | Zustand: Budget, Circuit Breaker, letzter Lauf, Zahl der Themen |
+
+Der Trend zählt Zuordnungen mit Thema nach `started_at` des Gesprächs: „aktuell“ ist `(jetzt − 24 h, jetzt]`, „vorher“ `(jetzt − 48 h, jetzt − 24 h]`. Ein Thema erscheint, wenn `max(aktuell, vorher) ≥ 3`. Rückgänge bleiben bis `count: 0` sichtbar. Der Rang sortiert absteigend nach `count`, dann nach `change`, dann nach Label aufsteigend; `limit` schneidet danach ab.
+
+### Echtzeit-Thema `topics`
+
+Bei vorhandenem Speicher registriert das Modul das Thema `topics` über `ctx.admin.registerTopic('topics')` (ohne `authorize`, ohne `snapshot`). Nach jedem Lauf, der Zuordnungen geschrieben hat, und bei jedem Zustandswechsel ruft es `ctx.admin.publish('topics', payload)` auf: `{ type: 'updated', at, classified }` bzw. `{ type: 'state', state }`. Die Nutzlast enthält nie Gesprächsinhalt; ein Fehler beim Veröffentlichen beeinflusst den Lauf nicht (wie beim Thema `chats`).
+
+### Aufbewahrung und Bereinigung
+
+Die Aufbewahrung folgt `admin-chats`: Nach dem Start (nicht blockierend) und danach stündlich löscht eine Bereinigung Zuordnungen mit `last_activity_at` älter als `jetzt − retentionDays` (aus der Lese-Schnittstelle; ohne Schnittstelle 30 Tage), danach Themen ohne Zuordnung und `admin_topics_usage`-Zeilen älter als 35 Tage. Fehler werden als `warn` protokolliert und beim nächsten Lauf wiederholt. **Löschung auf Anfrage:** Die Zuordnungen tragen die Gesprächs-ID ohne Fremdschlüssel; wer ein Gespräch aus `admin_chats_*` löscht, muss die Zeile in `admin_topics_assignments` (`DELETE FROM admin_topics_assignments WHERE conversation_id = '…'`) ebenfalls löschen. Die Tabelle enthält keinen Text.
+
+### Demo-Verhalten
+
+Mit `CSP_DEMO=true` läuft die Pipeline im Arbeitsspeicher und ohne Netzwerkzugriff: ein begrenzter Speicher (höchstens 5000 Zuordnungen, dieselbe Bereinigung), eine synthetische Quelle mit eindeutig künstlichen Gesprächen („Synthetische Beispielfrage …“, relativ zum Serverstart, mit steigendem, neuem, fallendem und einem Thema unter der Mindestmenge) und ein deterministisches Fake-Modell (Schlüsselwörter, derselbe `complete`-Vertrag). Der erste Lauf ist beendet, bevor der Server Anfragen annimmt. Live-Chats werden im Demo-Modus nicht klassifiziert, weil das Demo-Token öffentlich ist und `admin-chats` dort keinen Live-Text speichert. `budget` ist in der Statusantwort `null`.
+
+### Bekannte Grenzen
+
+- Mehrere API-Replikate führen den Lauf unabhängig aus (mögliche Doppelkosten); es gibt keine verteilte Sperre.
+- Der Tokenverbrauch ist eine Schätzung (`Zeichen / 3`), keine Zählung des Anbieters.
+- Die Zusammenführung inhaltlicher Synonyme ist Best Effort über die Anweisung an das Modell.
+- Ein ungültig beantworteter Batch bleibt „unklassifiziert“ und wird nicht wiederholt.
+- Nach einem langen Ausfall werden Gespräche, die älter als 48 Stunden sind, nicht mehr klassifiziert.
+- Nur das Fenster `24h` wird angeboten.
+
 ## Echtzeit-Updates (`/admin/ws`)
 
 Das optionale Plugin `@kieksme/csp-plugin-admin-realtime` (Plugin-ID `admin-realtime`, lädt nach `admin`) hängt `GET /admin/ws` (WebSocket) in den bestehenden Fastify-Host (`@fastify/websocket`, kein eigener Port oder Prozess) und ersetzt das wirkungslose `publish` durch einen Hub im selben Prozess. Ohne das Plugin `admin` richtet es nichts ein. Es ist in `apps/demo`, `apps/northstar` und der Kunden-Vorlage nicht registriert. Nur der Server ist enthalten; der Browser-Client (Hook, Statusanzeige, Polling-Rückfall) folgt später und nutzt dieses Protokoll unverändert. Das Plugin erzeugt keine sichtbaren Texte (nur Close-Codes und Maschinen-Codes, Logs englisch); es gibt deshalb keinen Eintrag im [Nachrichtenkatalog](i18n.md).
