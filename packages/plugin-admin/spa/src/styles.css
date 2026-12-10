@@ -179,6 +179,14 @@ button.primary {
 .notice-error h1 {
   color: var(--danger);
 }
+.module-alert {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 0.375rem solid var(--danger);
+  border-radius: 0.25rem;
+}
 .empty {
   padding: 1.5rem;
   background: var(--card);
