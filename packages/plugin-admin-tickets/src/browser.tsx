@@ -73,9 +73,11 @@ function Summary({
         })}
       </p>
       {view === 'partial' ? (
-        <p>{t('admin-tickets.partial', { sources: affected })}</p>
+        <p className="notice-info">
+          {t('admin-tickets.partial', { sources: affected })}
+        </p>
       ) : null}
-      <h3>{t('admin-tickets.sources.heading')}</h3>
+      <h2>{t('admin-tickets.sources.heading')}</h2>
       <ul>
         {summary.sources.map((s) => (
           <li key={s.id}>
@@ -132,10 +134,16 @@ function Tickets({ api, t, locale }: AdminBrowserContext) {
   });
   return (
     <div>
-      {failed ? <p role="alert">{t('admin-tickets.loadError')}</p> : null}
+      {failed ? (
+        <p className="module-alert" role="alert">
+          {t('admin-tickets.loadError')}
+        </p>
+      ) : null}
       {!data ? (
         failed ? null : (
-          <p role="status">{t('admin-tickets.loading')}</p>
+          <p className="loading" role="status">
+            {t('admin-tickets.loading')}
+          </p>
         )
       ) : (
         <>
@@ -152,24 +160,27 @@ function Tickets({ api, t, locale }: AdminBrowserContext) {
                     const href = safeTicketHref(item.href);
                     return (
                       <li key={item.id}>
-                        {item.sourceName} ·{' '}
-                        <time dateTime={item.createdAt}>
-                          {format.format(new Date(item.createdAt))}
-                        </time>
-                        {' · '}
-                        {item.title}
-                        {href ? (
-                          <>
-                            {' · '}
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {t('admin-tickets.list.open')}
-                            </a>
-                          </>
-                        ) : null}
+                        {/* The paragraph margin separates wrapped titles. */}
+                        <p>
+                          {item.sourceName} ·{' '}
+                          <time dateTime={item.createdAt}>
+                            {format.format(new Date(item.createdAt))}
+                          </time>
+                          {' · '}
+                          {item.title}
+                          {href ? (
+                            <>
+                              {' · '}
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {t('admin-tickets.list.open')}
+                              </a>
+                            </>
+                          ) : null}
+                        </p>
                       </li>
                     );
                   })}
