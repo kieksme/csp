@@ -319,7 +319,7 @@ button.primary {
   color: var(--ink);
 }
 .status-item.status-changed {
-  background: #fdecea;
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
   outline: 2px solid var(--danger);
 }
 .status-name {
