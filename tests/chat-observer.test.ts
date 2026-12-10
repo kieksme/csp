@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/build.js';
@@ -119,15 +120,25 @@ describe('chat observer events', () => {
     script.mode = 'hang';
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as { port: number };
-    const client = new AbortController();
-    const response = await fetch(`http://127.0.0.1:${port}/api/v1/chat`, {
+    // node:http with its own agent, not global fetch: on Node 22 an aborted
+    // fetch makes undici open a replacement socket that stays idle, and
+    // app.close() then waits for it until the server's connection timeouts.
+    const client = http.request({
+      host: '127.0.0.1',
+      port,
+      path: '/api/v1/chat',
       method: 'POST',
+      agent: false,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body()),
-      signal: client.signal,
     });
-    await response.body!.getReader().read();
-    client.abort();
+    const firstChunk = new Promise<void>((resolve, reject) => {
+      client.on('response', (res) => res.once('data', () => resolve()));
+      client.on('error', reject);
+    });
+    client.end(JSON.stringify(body()));
+    await firstChunk;
+    client.on('error', () => {});
+    client.destroy();
     await vi.waitFor(() => expect(rec.finished()).toHaveLength(5));
 
     expect(rec.requests()).toHaveLength(5);
