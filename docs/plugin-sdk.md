@@ -100,7 +100,10 @@ Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale
 - `AdminContext.registerModule({ id, routes })` registriert ein `AdminModule`. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` sein und muss eindeutig sein. Nur während `setup` möglich.
 - `AdminContext.modules.has(id)` prüft, ob ein Modul registriert ist.
 - `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen.
-- `AdminContext.publish(topic, payload)` ist eine beschreibbare Eigenschaft und vorerst ein Platzhalter ohne Wirkung.
+- `AdminContext.publish(topic, payload)` übergibt ein Ereignis auf einem registrierten Thema an den angehängten Echtzeit-Transport (Plugin `admin-realtime`, [Echtzeit-Updates](admin.md#echtzeit-updates-adminws)); ohne Transport ist es wirkungslos. Es wirft nie.
+- `AdminContext.registerTopic(topic, { snapshot?, authorize? })` registriert ein Echtzeit-Thema (`isAdminTopic` prüft das Format, es wirft bei ungültigem oder doppeltem Namen); `AdminContext.topic(topic)` liefert die Optionen (`AdminTopicOptions`).
+- `AdminContext.authenticate(token, { ip? })` prüft ein Bearer-Token wie der REST-Wächter und liefert `AdminAuthResult` (`{ ok: true, identity, expiresAt? }` oder `{ ok: false, reason }`).
+- `AdminContext.attachTransport({ publish })` setzt den Transport hinter `publish` (`AdminTransport`); ein zweiter wirft einen Fehler.
 - `AdminContext.db` (`AdminDatabase`) ist der optionale PostgreSQL-Zugriff aus `CSP_ADMIN_DATABASE_URL` mit `query`, `transaction`, `migrate(module, migrations)` und `health`. Er fehlt (`undefined`) ohne URL und im Demo-Modus. Das SDK importiert `pg` nicht; `AdminDbClient` und `AdminDatabase` sind strukturelle Typen.
 - `AdminContext.demo` ist `true` im Demo-Modus (`CSP_DEMO=true`); `db` ist dann `undefined`.
 - `AdminContext.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError` (`code = 'storage_not_configured'`, Feld `module`). Das Admin-Plugin beantwortet ihn in Modulrouten mit 503 „Speicher nicht konfiguriert“. `isStorageNotConfigured(err)` prüft den `code` statt `instanceof`.
