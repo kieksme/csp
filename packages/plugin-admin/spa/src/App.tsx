@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_LOCALE, htmlLang } from '@kieksme/csp-sdk';
-import { fetchMe, type Me } from './api.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_LOCALE,
+  htmlLang,
+  type AdminApiClient,
+  type Locale,
+} from '@kieksme/csp-sdk';
+import loaders from 'csp-admin-modules';
+import { createModuleApi, fetchMe, fetchModules, type Me } from './api.js';
 import { createAuthClient, type AuthClient } from './auth.js';
 import {
   AccountMenu,
@@ -10,6 +16,7 @@ import {
   Nav,
   Notice,
   Page,
+  SectionBoundary,
 } from './components.js';
 import {
   localeOf,
@@ -17,6 +24,12 @@ import {
   type ClientConfig,
 } from './client-config.js';
 import { I18nContext, translatorFor, useT } from './i18n.js';
+import {
+  loadModules,
+  routeOf,
+  type LoadedModules,
+  type LoadedSection,
+} from './modules.js';
 import { AuthError, type FailureState } from './status.js';
 
 type View =
@@ -26,7 +39,13 @@ type View =
   | { kind: 'loading'; text: 'loadingSession' | 'loadingCallback' }
   | { kind: 'signed-out' }
   | { kind: 'failure'; state: FailureState; retry: 'session' | 'signin' }
-  | { kind: 'ready'; me: Me };
+  | {
+      kind: 'ready';
+      me: Me;
+      modules: LoadedModules;
+      /** Ids of the server modules that are registered. */
+      configured: string[];
+    };
 
 const CALLBACK = '/admin/auth/callback';
 
@@ -39,11 +58,6 @@ const failure = (
   state: error instanceof AuthError ? error.state : fallback,
   retry,
 });
-
-const routeOf = (path: string) =>
-  path === '/admin' || path === '/admin/' || path === '/admin/index.html'
-    ? 'home'
-    : 'not-found';
 
 /** Texts of the failure screens; the server's own messages are reused. */
 const NOTICES: Record<
@@ -83,20 +97,31 @@ export function App() {
   const [view, setView] = useState<View>({ kind: 'loading-config' });
   const [path, setPath] = useState(location.pathname);
   const auth = useRef<AuthClient>(undefined);
+  const moduleApi = useRef<AdminApiClient>(undefined);
   const started = useRef(false);
 
   const loadSession = useCallback(async () => {
     setView({ kind: 'loading', text: 'loadingSession' });
     try {
-      const result = await fetchMe(await auth.current!.accessToken());
-      // The API rejected the token: drop it so a reload does not restore it.
-      if ('failure' in result && result.failure === 'expired')
-        await auth.current!.discard();
-      setView(
-        'me' in result
-          ? { kind: 'ready', me: result.me }
-          : { kind: 'failure', state: result.failure, retry: 'session' },
-      );
+      const token = await auth.current!.accessToken();
+      const stop = async (state: FailureState) => {
+        // The API rejected the token: drop it so a reload does not restore it.
+        if (state === 'expired') await auth.current!.discard();
+        setView({ kind: 'failure', state, retry: 'session' });
+      };
+      const me = await fetchMe(token);
+      if ('failure' in me) return stop(me.failure);
+      // `/modules` fails like `/me`: the same screens apply.
+      const registered = await fetchModules(token);
+      if ('failure' in registered) return stop(registered.failure);
+      // A module that cannot be loaded never blocks the shell.
+      const modules = await loadModules(loaders);
+      setView({
+        kind: 'ready',
+        me: me.me,
+        modules,
+        configured: registered.modules,
+      });
     } catch (error) {
       setView(failure(error, 'session'));
     }
@@ -121,6 +146,17 @@ export function App() {
     setConfig(parsed);
     const client = createAuthClient(parsed);
     auth.current = client;
+    moduleApi.current = createModuleApi({
+      token: () => client.accessToken(),
+      onUnauthorized: () => {
+        void client.discard();
+        setView((current) =>
+          current.kind === 'ready'
+            ? { kind: 'failure', state: 'expired', retry: 'session' }
+            : current,
+        );
+      },
+    });
     // A renewal that fails in the background ends the session.
     client.onSessionLost((state) =>
       setView((current) =>
@@ -160,7 +196,8 @@ export function App() {
     return () => removeEventListener('popstate', onPop);
   }, []);
 
-  const t = translatorFor(locale);
+  const messages = view.kind === 'ready' ? view.modules.messages : undefined;
+  const t = useMemo(() => translatorFor(locale, messages), [locale, messages]);
   useEffect(() => {
     document.documentElement.lang = htmlLang(locale);
     document.title = config
@@ -195,6 +232,8 @@ export function App() {
       <Screen
         view={view}
         config={config}
+        locale={locale}
+        api={moduleApi.current}
         path={path}
         onRetryConfig={loadConfig}
         onRetrySession={loadSession}
@@ -209,6 +248,8 @@ export function App() {
 function Screen({
   view,
   config,
+  locale,
+  api,
   path,
   onRetryConfig,
   onRetrySession,
@@ -218,6 +259,8 @@ function Screen({
 }: {
   view: View;
   config?: ClientConfig;
+  locale: Locale;
+  api?: AdminApiClient;
   path: string;
   onRetryConfig: () => void;
   onRetrySession: () => void;
@@ -315,7 +358,8 @@ function Screen({
       </Layout>
     );
   }
-  const route = routeOf(path);
+  const { sections, failed } = view.modules;
+  const route = routeOf(path, sections);
   return (
     <Layout
       {...frame}
@@ -326,15 +370,35 @@ function Screen({
           onSignOut={onSignOut}
         />
       }
-      nav={<Nav route={route} onNavigate={onNavigate} />}
+      nav={<Nav route={route} sections={sections} onNavigate={onNavigate} />}
     >
-      {route === 'home' ? (
+      {route.kind === 'home' ? (
         <Page key="home" title={t('admin.ui.nav.home')}>
-          <section className="empty">
-            <h2>{t('admin.ui.home.empty')}</h2>
-            <p>{t('admin.ui.home.emptyText')}</p>
-          </section>
+          {failed.map((name) => (
+            <p key={name} className="module-alert" role="alert">
+              {t('admin.ui.module.loadFailed', { name })}
+            </p>
+          ))}
+          {sections.length > 0 ? (
+            <p>{t('admin.ui.home.select')}</p>
+          ) : (
+            failed.length === 0 && (
+              <section className="empty">
+                <h2>{t('admin.ui.home.empty')}</h2>
+                <p>{t('admin.ui.home.emptyText')}</p>
+              </section>
+            )
+          )}
         </Page>
+      ) : route.kind === 'section' ? (
+        <SectionView
+          key={route.section.id}
+          section={route.section}
+          registered={view.configured}
+          me={view.me}
+          locale={locale}
+          api={api!}
+        />
       ) : (
         <Page key="not-found" title={t('admin.ui.notFound.title')}>
           <p>{t('admin.ui.notFound.text')}</p>
@@ -345,5 +409,51 @@ function Screen({
         </Page>
       )}
     </Layout>
+  );
+}
+
+/** One module section: hint when the server module is missing, else the module's component. */
+function SectionView({
+  section,
+  registered,
+  me,
+  locale,
+  api,
+}: {
+  section: LoadedSection;
+  registered: string[];
+  me: Me;
+  locale: Locale;
+  api: AdminApiClient;
+}) {
+  const t = useT();
+  const { name, provider, demo } = me;
+  const context = useMemo(
+    () => ({ locale, t, identity: { name, provider, demo }, api }),
+    [locale, t, name, provider, demo, api],
+  );
+  if (section.module && !registered.includes(section.module))
+    return (
+      <Notice
+        kind="info"
+        title={t('admin.ui.module.notConfigured.title')}
+        text={t('admin.ui.module.notConfigured.text')}
+      />
+    );
+  const Section = section.component;
+  return (
+    <SectionBoundary
+      fallback={
+        <Notice
+          kind="error"
+          title={t('admin.ui.module.error.title')}
+          text={t('admin.ui.module.error.text')}
+        />
+      }
+    >
+      <Page title={t(section.label)}>
+        <Section {...context} />
+      </Page>
+    </SectionBoundary>
   );
 }

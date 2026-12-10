@@ -2,7 +2,7 @@
 
 ## Instanzen und Datenfluss
 
-Jede Kundeninstanz besitzt Branding, Inhalte, Plugin-Registrierung und Lockfile. Die Anwendung importiert Core, SDK und Plugins als npm-Pakete. Plugins werden beim Build eingebunden; im Browser findet kein dynamischer Download von Plugin-Code statt.
+Jede Kundeninstanz besitzt Branding, Inhalte, Plugin-Registrierung und Lockfile. Die Anwendung importiert Core, SDK und Plugins als npm-Pakete. Plugins werden beim Build eingebunden; im Browser findet kein dynamischer Download von Plugin-Code statt. Admin-Teile von Plugins gehen nicht in dieses öffentliche Bundle: `csp build-admin` (von `csp build` bei installiertem Plugin `admin` aufgerufen) baut sie mit der Admin-SPA nach `dist-api/admin/`, die der API-Host unter `/admin` ausliefert; `pnpm test:bundle` sichert die Trennung ([Admin-Plugin](admin.md#bundle-trennung)).
 
 ```mermaid
 flowchart LR
@@ -15,6 +15,8 @@ flowchart LR
   API --> AI[OpenAI / Azure OpenAI / Ollama]
   Content[content.json] --> Build
   Content --> API
+  Customer --> AdminBuild[csp build-admin: Admin-SPA mit Modulen]
+  AdminBuild --> AdminSpa[dist-api/admin, vom API-Host ausgeliefert]
 ```
 
 Der Browser enthält ausschließlich die öffentliche Konfiguration aus `publicConfig`. Core registriert außerdem die Tools der installierten Plugins über WebMCP (`packages/core/src/webmcp.ts`, Hilfen im SDK), sofern der Browser die Schnittstelle bietet und `public.webmcp` nicht `false` ist; die Tools rufen dieselben öffentlichen `/api/v1`-Routen wie die Oberfläche, die API bleibt unverändert ([WebMCP](webmcp.md)). Die API validiert die Konfiguration aller Server-Plugins vor ihrer Registrierung. Pro API-Prozess teilen sich Plugins einen `LiveCache` und eine Wissensquellen-Map für den Chat.

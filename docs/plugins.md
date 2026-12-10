@@ -26,11 +26,12 @@ pnpm dlx @kieksme/csp-cli plugin list
 pnpm dlx @kieksme/csp-cli plugin add @kieksme/csp-plugin-signl4
 pnpm dlx @kieksme/csp-cli plugin add @kieksme/csp-plugin-kuma
 pnpm dlx @kieksme/csp-cli plugin remove @kieksme/csp-plugin-kuma
+pnpm dlx @kieksme/csp-cli build-admin
 ```
 
 `add` akzeptiert auch eine Paketversion, beispielsweise `@kieksme/csp-plugin-kuma@<version>`; `<version>` durch die verwendete Release-Version ersetzen. Für `remove` den Paketnamen ohne Versionsangabe verwenden. Alle Pakete der Produktfamilie sollten auf demselben Release-Stand bleiben.
 
-Im Terminal gibt `plugin` eine farbige, formatierte Liste aus; ohne Terminal (Pipe, Skript, CI) bleibt es bei einem Paketnamen pro Zeile. `pnpm dlx @kieksme/csp-cli --help` zeigt alle Befehle; `NO_COLOR=1` schaltet Farben ab.
+Im Terminal gibt `plugin` eine farbige, formatierte Liste aus; ohne Terminal (Pipe, Skript, CI) bleibt es bei einem Paketnamen pro Zeile. `build-admin` baut die Admin-SPA der Instanz (Plugin `admin`) mit den Admin-Teilen der installierten Plugins nach `dist-api/admin/`; `csp build` ruft diesen Schritt bei installiertem `admin` mit auf. `pnpm dlx @kieksme/csp-cli --help` zeigt alle Befehle; `NO_COLOR=1` schaltet Farben ab.
 
 Die CLI führt `pnpm add --save-exact` beziehungsweise `pnpm remove` aus, überprüft Plugin-Metadaten und erzeugt `portal.plugins.json`, `portal.browser.ts` und `portal.server.ts`. Paketdatei, Lockfile und Registrierungen bleiben synchron. Fehlgeschlagene Änderungen stellen gesicherte Dateien wieder her und versuchen, den vorherigen Dependency-Baum zu installieren.
 
@@ -46,7 +47,7 @@ Weiter: [Plugin-SDK](plugin-sdk.md), [Konfiguration](configuration.md), [API](ap
 
 ## Admin
 
-`@kieksme/csp-plugin-admin` stellt eine OIDC-geschützte JSON-API unter `/admin/api/v1`, einen serverseitigen Modulvertrag für Admin-Erweiterungen, optionalen PostgreSQL-Zugriff für Module (`CSP_ADMIN_DATABASE_URL`) und eine Admin-Oberfläche (SPA) unter `/admin` bereit. Es ist in `apps/demo` registriert, in `apps/northstar` und der Kunden-Vorlage nicht; ein Modulvertrag im Browser gehört nicht zu dieser Version. Es hat keine verpflichtenden Plugin-Abhängigkeiten, andere Plugins können es über `requires` oder `optionalRequires` voraussetzen. [Einrichtung, Konfiguration und Modulvertrag](admin.md).
+`@kieksme/csp-plugin-admin` stellt eine OIDC-geschützte JSON-API unter `/admin/api/v1`, einen Modulvertrag für Admin-Erweiterungen (serverseitig und im Browser als `AdminBrowserPlugin`), optionalen PostgreSQL-Zugriff für Module (`CSP_ADMIN_DATABASE_URL`) und eine Admin-Oberfläche (SPA) unter `/admin` bereit. Es ist in `apps/demo` registriert, in `apps/northstar` und der Kunden-Vorlage nicht; Es hat keine verpflichtenden Plugin-Abhängigkeiten, andere Plugins können es über `requires` oder `optionalRequires` voraussetzen. Admin-Teile werden pro Instanz in die SPA gebaut: Pakete `csp-plugin-admin-*` über `./browser` (fehlen deshalb in `portal.browser.ts`), bestehende Plugins mit `cspPlugin.admin` über `./admin`. Der Build läuft mit `csp build` (bei installiertem `admin`) oder einzeln mit `csp build-admin`, Ausgabe `dist-api/admin/`. [Einrichtung, Konfiguration und Modulvertrag](admin.md).
 
 ## Admin-Chats
 

@@ -1,4 +1,5 @@
 import {
+  Component,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useT } from './i18n.js';
+import type { LoadedSection, Route } from './modules.js';
 
 /** Heading that takes the focus when its page appears. */
 export function Page({
@@ -156,13 +158,19 @@ export function AccountMenu({
 /** Below 48rem the list sits behind a toggle button (CSS decides by width). */
 export function Nav({
   route,
+  sections,
   onNavigate,
 }: {
-  route: 'home' | 'not-found';
+  route: Route;
+  sections: LoadedSection[];
   onNavigate: (path: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const go = (path: string) => {
+    setOpen(false);
+    onNavigate(path);
+  };
   return (
     <nav aria-label={t('admin.ui.nav.label')}>
       <button
@@ -177,16 +185,51 @@ export function Nav({
       <ul id="nav-list" data-open={open}>
         <li>
           <HomeLink
-            onNavigate={(path) => {
-              setOpen(false);
-              onNavigate(path);
-            }}
-            current={route === 'home'}
+            onNavigate={go}
+            current={route.kind === 'home'}
             label={t('admin.ui.nav.home')}
           />
         </li>
+        {sections.map((section) => (
+          <li key={section.id}>
+            <NavLink
+              href={`/admin/${section.id}`}
+              onNavigate={go}
+              current={
+                route.kind === 'section' && route.section.id === section.id
+              }
+              label={t(section.label)}
+            />
+          </li>
+        ))}
       </ul>
     </nav>
+  );
+}
+
+/** Same-document link that keeps the real `href` for new tabs and reloads. */
+function NavLink({
+  href,
+  onNavigate,
+  current,
+  label,
+}: {
+  href: string;
+  onNavigate: (path: string) => void;
+  current?: boolean;
+  label: string;
+}) {
+  return (
+    <a
+      href={href}
+      aria-current={current ? 'page' : undefined}
+      onClick={(event) => {
+        event.preventDefault();
+        onNavigate(href);
+      }}
+    >
+      {label}
+    </a>
   );
 }
 
@@ -200,15 +243,25 @@ export function HomeLink({
   label: string;
 }) {
   return (
-    <a
+    <NavLink
       href="/admin/"
-      aria-current={current ? 'page' : undefined}
-      onClick={(event) => {
-        event.preventDefault();
-        onNavigate('/admin/');
-      }}
-    >
-      {label}
-    </a>
+      onNavigate={onNavigate}
+      current={current}
+      label={label}
+    />
   );
+}
+
+/** Contains a failing module component, so the rest of the shell stays usable. */
+export class SectionBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }

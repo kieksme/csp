@@ -95,9 +95,9 @@ CLI-Mutationen sind für eigenständige Kundenrepos vorgesehen. Ein `pnpm-worksp
 
 `optionalRequires` (Liste von Plugin-IDs, in Manifest und Exporten identisch wie `requires`) beeinflusst nur die Ladereihenfolge: Ist eine dieser IDs in der Plugin-Liste, wird dieses Plugin zuerst eingerichtet; fehlende IDs werden ignoriert. `validatePlugins` verlangt ein Array wohlgeformter IDs, prüft sonst aber nichts. Zyklen über optionale Kanten enden wie bisher in `Circular plugin dependencies`.
 
-Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale Feld `ServerContext.admin` (`AdminContext`); ohne das Plugin ist es `undefined`. Rein serverseitig:
+Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale Feld `ServerContext.admin` (`AdminContext`); ohne das Plugin ist es `undefined`. Serverseitig:
 
-- `AdminContext.registerModule({ id, routes })` registriert ein `AdminModule`. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` sein und muss eindeutig sein. Nur während `setup` möglich.
+- `AdminContext.registerModule({ id, routes })` registriert ein `AdminModule`. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` oder `modules` sein und muss eindeutig sein. Nur während `setup` möglich. Das Admin-Plugin liefert die IDs der registrierten Module über `GET /admin/api/v1/modules`.
 - `AdminContext.modules.has(id)` prüft, ob ein Modul registriert ist.
 - `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen.
 - `AdminContext.publish(topic, payload)` übergibt ein Ereignis auf einem registrierten Thema an den angehängten Echtzeit-Transport (Plugin `admin-realtime`, [Echtzeit-Updates](admin.md#echtzeit-updates-adminws)); ohne Transport ist es wirkungslos. Es wirft nie.
@@ -109,7 +109,33 @@ Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale
 - `AdminContext.requireDb(module)` liefert `db` oder wirft `StorageNotConfiguredError` (`code = 'storage_not_configured'`, Feld `module`). Das Admin-Plugin beantwortet ihn in Modulrouten mit 503 „Speicher nicht konfiguriert“. `isStorageNotConfigured(err)` prüft den `code` statt `instanceof`.
 - `AdminMigration` (`{ version, name, sql }`) beschreibt eine Vorwärts-Migration für `db.migrate`. Format, Reihenfolge, Prüfsumme und Lock: [Datenbank und Migrationen](admin.md#datenbank-und-migrationen).
 
-Ein Paket kann im Manifest optional `"admin": "./admin"` deklarieren und `./admin` exportieren. Die CLI lehnt andere Werte oder einen fehlenden Export ab, importiert `./admin` aber nicht in `portal.browser.ts` oder `portal.server.ts`.
+Ein Paket kann im Manifest optional `"admin": "./admin"` deklarieren und `./admin` exportieren. Die CLI lehnt andere Werte oder einen fehlenden Export ab, importiert `./admin` aber nicht in `portal.browser.ts` oder `portal.server.ts`; `csp build-admin` baut den Admin-Teil stattdessen in die Admin-SPA der Instanz.
+
+### Browser-Teil: `AdminBrowserPlugin`
+
+Der Browser-Teil eines Admin-Moduls ist ein `AdminBrowserPlugin` (nur Typen im SDK, dazu `AdminApiError` und `isAdminApiError`). Er beschreibt Navigationsabschnitte; die Admin-SPA rendert deren Komponenten mit einem `AdminBrowserContext` (`locale`, `t`, `identity` ohne Token, `api`).
+
+```tsx
+import type { AdminBrowserContext, AdminBrowserPlugin } from '@kieksme/csp-sdk';
+
+function Items({ api, identity, t }: AdminBrowserContext) {
+  // `api` ergänzt das Bearer-Token und ruft nur /admin/api/v1/… auf.
+  // Pfad: GET /admin/api/v1/example/items
+  // …
+  return <p>{t('admin-example.hello', { name: identity.name })}</p>;
+}
+
+export default {
+  id: 'admin-example',
+  sdkVersion: '^1.1.0',
+  module: 'example', // ID des Server-Moduls; ohne `module` immer konfiguriert
+  sections: [
+    { id: 'example', label: 'admin-example.nav', order: 10, component: Items },
+  ],
+} satisfies AdminBrowserPlugin;
+```
+
+Es gibt zwei Wege: Ein Paket `csp-plugin-admin-<name>` exportiert den Admin-Teil als `./browser` (die CLI lässt es in `portal.browser.ts` weg), ein bestehendes Plugin mit `cspPlugin.admin` exportiert ihn als `./admin`. Abschnitte erscheinen unter `/admin/<id>`; fehlt das Server-Modul, zeigt die Shell „Modul nicht konfiguriert“. Der Client erlaubt nur `GET` und `POST` unter `/admin/api/v1/`. Modulcode läuft im selben Dokument wie die Shell und ist vertrauenswürdiger Code. Alle Einzelheiten (Prüfung, Zustände, Sicherheit, Build): [Browser-Modulvertrag](admin.md#browser-modulvertrag).
 
 ## Mehrsprachigkeit
 

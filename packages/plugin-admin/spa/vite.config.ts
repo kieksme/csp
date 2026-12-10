@@ -8,6 +8,14 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: '/admin/',
   plugins: [react()],
+  // Instance builds (`csp build-admin`) alias this to the generated module list.
+  resolve: {
+    alias: {
+      'csp-admin-modules': fileURLToPath(
+        new URL('./src/no-modules.ts', import.meta.url),
+      ),
+    },
+  },
   build: {
     outDir: '../dist/spa',
     emptyOutDir: true,

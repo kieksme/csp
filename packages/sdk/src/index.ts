@@ -274,6 +274,65 @@ export interface BrowserPlugin extends PluginMeta {
   /** Optional WebMCP tools; names must start with the plugin id. */
   tools?: WebMcpTool[];
 }
+/** Signed-in admin user as the browser shell passes it to modules; never carries a token. */
+export interface AdminBrowserIdentity {
+  name: string;
+  provider: string;
+  demo: boolean;
+}
+/** Thrown by `AdminApiClient` for an error status; `status` is the HTTP status. */
+export class AdminApiError extends Error {
+  readonly code = 'admin_api_error';
+  constructor(readonly status: number) {
+    super(`Admin API request failed with status ${status}`);
+    this.name = 'AdminApiError';
+  }
+}
+/** Checks `code` instead of `instanceof`, because packages can bundle their own SDK copy. */
+export function isAdminApiError(err: unknown): err is AdminApiError {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: unknown }).code === 'admin_api_error'
+  );
+}
+/**
+ * Calls `/admin/api/v1<path>` with the bearer token of the session. `path`
+ * starts with `/` and stays below `/admin/api/v1/`. Throws `AdminApiError`
+ * for an error status.
+ */
+export type AdminApiClient = <T>(
+  path: string,
+  init?: {
+    method?: 'GET' | 'POST';
+    /** Serialised as JSON. */
+    body?: unknown;
+    signal?: AbortSignal;
+  },
+) => Promise<T>;
+export interface AdminBrowserContext {
+  locale: Locale;
+  /** Translates with `adminMessages` plus the `messages` of all admin modules. */
+  t: Translate;
+  identity: AdminBrowserIdentity;
+  api: AdminApiClient;
+}
+export interface AdminSection {
+  /** Lowercase id (`^[a-z][a-z0-9-]*$`), route `/admin/<id>`; not `auth`, `assets`, `api`, `ws`. */
+  id: string;
+  /** Message key (translated by the shell) or plain text. */
+  label: string;
+  order: number;
+  component: ComponentType<AdminBrowserContext>;
+}
+/** Browser part of an admin module, built into the admin SPA of one instance. */
+export interface AdminBrowserPlugin extends PluginMeta {
+  /** Id of the server `AdminModule`; without it the module counts as always configured. */
+  module?: string;
+  sections: AdminSection[];
+  /** Translations for this module; keys are `<plugin id>.<key>`. */
+  messages?: Catalogs;
+}
 /** Signed-in admin user, attached to the request by the admin plugin. */
 export interface AdminIdentity {
   id: string;
