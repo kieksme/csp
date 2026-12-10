@@ -17,7 +17,10 @@ import {
   createAdminPlugin,
 } from '../packages/plugin-admin/src/server.js';
 import { ADMIN_DEMO_TOKEN as SHARED_DEMO_TOKEN } from '../packages/plugin-admin/src/demo-token.js';
-import { userManagerSettings } from '../packages/plugin-admin/spa/src/auth.js';
+import {
+  createAuthClient,
+  userManagerSettings,
+} from '../packages/plugin-admin/spa/src/auth.js';
 import {
   localeOf,
   parseClientConfig,
@@ -517,5 +520,51 @@ describe('SPA OIDC client settings', () => {
     await settings.userStore!.set('user', 'token');
     await settings.stateStore!.set('state', 'verifier');
     expect(storage.length).toBe(2);
+  });
+});
+
+describe('SPA session discard', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('forgets the demo session', async () => {
+    const client = createAuthClient({
+      mode: 'demo',
+      locale: 'en',
+      name: 'Example',
+    });
+    await client.signIn();
+    expect(await client.accessToken()).toBe(ADMIN_DEMO_TOKEN);
+    await client.discard();
+    await expect(client.accessToken()).rejects.toMatchObject({
+      state: 'expired',
+    });
+  });
+  it('removes the stored OIDC user so a reload does not restore it', async () => {
+    const storage = new MemoryStorage();
+    vi.stubGlobal('sessionStorage', storage);
+    vi.stubGlobal('location', { origin: 'https://portal.example.invalid' });
+    const config = parseClientConfig({
+      mode: 'oidc',
+      locale: 'en',
+      name: 'Example',
+      issuer: KEYCLOAK,
+      clientId: 'test-client',
+      scope: 'openid profile',
+    });
+    if (config?.mode !== 'oidc') throw new Error('invalid fixture');
+    storage.setItem(
+      `oidc.user:${KEYCLOAK}:test-client`,
+      JSON.stringify({
+        access_token: 'rejected-by-the-api',
+        token_type: 'Bearer',
+        scope: 'openid profile',
+        profile: { sub: 'u1' },
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    );
+    const client = createAuthClient(config);
+    expect(await client.restore()).toBe(true);
+    await client.discard();
+    expect(storage.length).toBe(0);
+    expect(await client.restore()).toBe(false);
   });
 });

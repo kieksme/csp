@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_LOCALE } from '@kieksme/csp-sdk';
+import { DEFAULT_LOCALE, htmlLang } from '@kieksme/csp-sdk';
 import { fetchMe, type Me } from './api.js';
 import { createAuthClient, type AuthClient } from './auth.js';
 import {
@@ -89,6 +89,9 @@ export function App() {
     setView({ kind: 'loading', text: 'loadingSession' });
     try {
       const result = await fetchMe(await auth.current!.accessToken());
+      // The API rejected the token: drop it so a reload does not restore it.
+      if ('failure' in result && result.failure === 'expired')
+        await auth.current!.discard();
       setView(
         'me' in result
           ? { kind: 'ready', me: result.me }
@@ -159,7 +162,7 @@ export function App() {
 
   const t = translatorFor(locale);
   useEffect(() => {
-    document.documentElement.lang = locale === 'en' ? 'en' : 'de';
+    document.documentElement.lang = htmlLang(locale);
     document.title = config
       ? t('admin.ui.documentTitle', { name: config.name })
       : t('admin.ui.title');

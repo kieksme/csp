@@ -18,6 +18,8 @@ export interface AuthClient {
   accessToken(): Promise<string>;
   /** Drops the session; with an `end_session_endpoint` it redirects to it. */
   signOut(): Promise<void>;
+  /** Forgets the local session without contacting the identity provider. */
+  discard(): Promise<void>;
   /** Background renewal failed or the token ran out: the session is gone. */
   onSessionLost(handler: (state: FailureState) => void): void;
 }
@@ -62,6 +64,9 @@ function demoClient(): AuthClient {
       return ADMIN_DEMO_TOKEN;
     },
     async signOut() {
+      signedIn = false;
+    },
+    async discard() {
       signedIn = false;
     },
     onSessionLost() {},
@@ -114,6 +119,9 @@ function oidcClient(
         // No end_session_endpoint or the IdP is unreachable: sign out locally.
         await manager.removeUser();
       }
+    },
+    async discard() {
+      await manager.removeUser();
     },
     onSessionLost(handler) {
       const lost = (state: FailureState) => {
