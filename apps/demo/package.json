@@ -41,5 +41,5 @@
     "node": ">=22.12"
   },
   "packageManager": "pnpm@12.8.1",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

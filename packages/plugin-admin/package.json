@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-admin",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [
@@ -40,7 +40,7 @@
   },
   "cspPlugin": {
     "id": "admin",
-    "sdkVersion": "^1.1.0",
+    "sdkVersion": "^1.2.0",
     "browser": "./browser",
     "server": "./server"
   },
