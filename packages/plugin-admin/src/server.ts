@@ -5,11 +5,15 @@ import { adminSettings, clientConfig, configSchema } from './config.js';
 import { createRateLimiter } from './limiter.js';
 import { loadSpa, resolveSpa, spaCsp } from './ui.js';
 import { IdpUnavailable, createKeyResolver, verifyToken } from './oidc.js';
-import type {
-  AdminContext,
-  AdminIdentity,
-  ServerContext,
-  ServerPlugin,
+import { openAdminDatabase } from './db.js';
+import {
+  StorageNotConfiguredError,
+  isStorageNotConfigured,
+  type AdminContext,
+  type AdminDatabase,
+  type AdminIdentity,
+  type ServerContext,
+  type ServerPlugin,
 } from '@kieksme/csp-sdk';
 
 export { configSchema } from './config.js';
@@ -127,6 +131,18 @@ export function createAdminPlugin(
           reply.header('Content-Security-Policy', spa);
       });
 
+      let db: AdminDatabase | undefined;
+      if (settings.databaseUrl && ctx.demo)
+        // Demo data stays synthetic: a demo server must never reach a real database.
+        ctx.app.log.warn(
+          'CSP_ADMIN_DATABASE_URL is ignored in demo mode (CSP_DEMO=true).',
+        );
+      else if (settings.databaseUrl) {
+        const opened = await openAdminDatabase(settings.databaseUrl);
+        db = opened.db;
+        ctx.app.addHook('onClose', opened.close);
+      }
+
       const claimed = new Set<string>();
       const registered = new Set<string>();
       const admin: AdminContext = {
@@ -138,9 +154,19 @@ export function createAdminPlugin(
           )
             throw new Error(`Invalid or duplicate admin module: ${module.id}`);
           claimed.add(module.id);
-          await ctx.app.register((scope) => module.routes(scope), {
-            prefix: `/admin/api/v1/${module.id}`,
-          });
+          await ctx.app.register(
+            (scope) => {
+              // Scoped to this module; every other error reaches the parent handler.
+              scope.setErrorHandler((err, _request, reply) => {
+                if (!isStorageNotConfigured(err)) throw err;
+                return reply
+                  .code(503)
+                  .send({ error: ctx.t('admin.error.storageNotConfigured') });
+              });
+              return module.routes(scope);
+            },
+            { prefix: `/admin/api/v1/${module.id}` },
+          );
           registered.add(module.id);
         },
         modules: { has: (id) => registered.has(id) },
@@ -150,6 +176,12 @@ export function createAdminPlugin(
           return identity;
         },
         publish: () => {},
+        db,
+        demo: ctx.demo,
+        requireDb(module) {
+          if (!db) throw new StorageNotConfiguredError(module);
+          return db;
+        },
       };
       ctx.admin = admin;
 

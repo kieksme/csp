@@ -38,6 +38,17 @@ TLS am Reverse-Proxy/Host terminieren. `CSP_TRUST_PROXY=true` nur setzen, wenn d
 
 Das Kunden-API-Image enthält `curl`, damit Hosting-Plattformen ihren HTTP-Healthcheck im Container ausführen können. In Coolify den Typ **HTTP**, `GET /health`, Host `localhost`, internen Port `3001` und erwarteten Status `200` verwenden. Als Intervall `30` Sekunden, Timeout `5` Sekunden und Startzeit `15` Sekunden setzen. Diese Prüfung bestätigt die Erreichbarkeit der API, nicht die Anmeldung bei OpenAI oder anderen Providern. Ein neuer Runtime-Dockerfile-Stand benötigt einen Image-Neubau.
 
+## Admin-Datenbank betreiben
+
+Nur für Instanzen mit dem [Admin-Plugin](admin.md) und Modulen, die Daten speichern. Ohne `CSP_ADMIN_DATABASE_URL` startet die API unverändert; speicherabhängige Module antworten mit 503 „Speicher nicht konfiguriert“. Mit `CSP_DEMO=true` wird die URL ignoriert.
+
+- **Vorab anlegen:** Datenbank, Schema und Benutzer mit minimalen Rechten legt ein Administrator an (Beispiel: [Sicherheit und Daten](security.md#admin-api)); der Code legt sie nicht an. Der `search_path` des Benutzers zeigt auf das eigene Schema, dort entstehen `csp_admin_migrations` und alle Modul-Tabellen.
+- **Secret:** `CSP_ADMIN_DATABASE_URL` nur über die Hosting-Secret-Verwaltung oder eine nicht eingecheckte Env-Datei setzen, mit TLS (`sslmode`). Sie gehört weder in Build-Variablen noch in das Image oder in Logs.
+- **Migrationen:** Sie laufen beim Start des API-Hosts, bevor er Anfragen annimmt. Eine nicht erreichbare Datenbank oder eine fehlgeschlagene Migration bricht den Start ab; die neue Version nimmt keine Anfragen an, bis die Ursache behoben ist.
+- **Mehrere Replikas:** Ein Advisory-Lock serialisiert parallele Starts, jede Migration wird genau einmal angewendet. Neue Replikas warten auf den Lock (bis zu 120 Sekunden).
+- **Rollback:** Migrationen sind nur vorwärts gerichtet und werden nicht zurückgenommen. Beim Rollback des Images bleiben neuere Versionen in der Datenbank erhalten und werden vom älteren Code ignoriert. Abwärtskompatible Schemaänderungen (erst erweitern, später entfernen) halten das möglich.
+- **Backup und Netz:** Die Datenbank braucht eigene Sicherungen und Wiederherstellungstests. Den Port nur aus dem Netz des API-Hosts erreichbar machen. Der Pool nutzt höchstens 5 Verbindungen je API-Prozess; bei mehreren Replikas das Verbindungslimit des Servers einplanen.
+
 ## Änderungen und Rollback
 
 Branding und Inhalte benötigen einen neuen Frontend-Build; Runtime-/Inhaltsänderungen benötigen einen API-Neustart. Plugin-Änderungen erfordern den Neubau beider Teile. Für Rollbacks das vorherige Kunden-Lockfile, Frontend-Artefakt, API-Image und passende Runtime-Konfiguration gemeinsam verwenden.

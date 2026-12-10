@@ -34,6 +34,7 @@ export const configSchema = z
     CSP_ADMIN_REQUIRED_ROLE: text,
     CSP_ADMIN_ALLOWED_SUBJECTS: text,
     CSP_ADMIN_RATE_LIMIT_PER_MINUTE: text,
+    CSP_ADMIN_DATABASE_URL: text,
   })
   .superRefine((e, ctx) => {
     const issue = (path: keyof typeof e, message: string) =>
@@ -92,6 +93,20 @@ export const configSchema = z
         'CSP_ADMIN_RATE_LIMIT_PER_MINUTE',
         'Must be an integer from 1 to 10000',
       );
+    if (e.CSP_ADMIN_DATABASE_URL !== undefined) {
+      // Never echo the value or the URL exception: both contain the input.
+      let protocol: string | undefined;
+      try {
+        protocol = new URL(e.CSP_ADMIN_DATABASE_URL).protocol;
+      } catch {
+        protocol = undefined;
+      }
+      if (protocol !== 'postgres:' && protocol !== 'postgresql:')
+        issue(
+          'CSP_ADMIN_DATABASE_URL',
+          'Must be a postgres:// or postgresql:// URL',
+        );
+    }
     const idpSet = OIDC_KEYS.some((k) => e[k] !== undefined);
     if (e.CSP_DEMO === 'true' && !idpSet) return;
     if (!preset)
@@ -134,6 +149,8 @@ export interface AdminSettings {
   /** `undefined` means demo mode: no IdP, no authorization rule. */
   oidc?: OidcSettings;
   rateLimitPerMinute: number;
+  /** Runtime secret; never log it. */
+  databaseUrl?: string;
 }
 const DEFAULT_ROLES_CLAIM: Record<Preset, string> = {
   entra: 'roles',
@@ -144,9 +161,11 @@ export function adminSettings(env: Env): AdminSettings {
   const e = configSchema.parse(env);
   const rateLimitPerMinute = Number(e.CSP_ADMIN_RATE_LIMIT_PER_MINUTE ?? 120);
   const preset = e.CSP_ADMIN_OIDC_PRESET;
-  if (!preset) return { rateLimitPerMinute };
+  const databaseUrl = e.CSP_ADMIN_DATABASE_URL;
+  if (!preset) return { rateLimitPerMinute, databaseUrl };
   return {
     rateLimitPerMinute,
+    databaseUrl,
     oidc: {
       preset,
       issuer:

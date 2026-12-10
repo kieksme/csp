@@ -41,8 +41,28 @@ Das optionale Plugin `admin` schützt `/admin/api/v1` mit OIDC (Entra, Keycloak 
 - **Header:** Antworten unter `/admin` sind nicht einbettbar, nicht cachebar und von Suchmaschinen ausgeschlossen.
 - **Admin-Oberfläche:** Die SPA unter `/admin` trägt eine eigene strikte CSP (`default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `connect-src` nur `'self'` und die Issuer-Origin, kein `unsafe-inline`, kein `unsafe-eval`, keine externen Hosts). Sie enthält kein Passwortformular; die Anmeldung läuft per Authorization Code Flow mit PKCE beim Identitätsanbieter. Tokens und Anmeldezustand liegen in `sessionStorage` (tab-gebunden, nie `localStorage`); das erhält die Sitzung über ein Neuladen, macht die Tokens aber per XSS lesbar, was die strikte CSP abmildert. Das Demo-Token liegt nur im Arbeitsspeicher. Die Erneuerung läuft über das Refresh-Token (kein iframe). Die SPA bietet ohne gültige Konfiguration keinen Login an. `GET /admin/client-config.json` enthält keine Geheimnisse und keine Berechtigungsregeln. Der Service Worker des öffentlichen Portals fasst `BASE + 'admin'` und `BASE + 'admin/…'` nicht an (kein Cache, kein Offline-Fallback), damit ein Portal auf `basePath: '/'` am selben Origin die Admin-Seiten nicht cacht.
 - **Demo-Hinweis:** Im Demo-Modus zeigt die SPA einen dauerhaft sichtbaren Demo-Hinweis; der Demo-Login gehört nie in Produktion.
+- **Datenbank (`CSP_ADMIN_DATABASE_URL`):** Die URL wird nur als Runtime-Secret gesetzt (Hosting-Secret-Verwaltung) und erscheint nie in Logs, Fehlermeldungen, `publicConfig` oder im Browser-Bundle. Startfehler sind generisch und tragen weder URL noch Host noch Passwort; `db.health()` liefert nur `ok`. Die Datenbank ist getrennt vom Support-Speicher (`CSP_CHAT_DATABASE_URL`) mit eigenem Benutzer. Im Demo-Modus wird die URL ignoriert.
+- **Verschlüsselung:** TLS zur Datenbank über die URL erzwingen, zum Beispiel `?sslmode=verify-full` (Zertifikat und Host prüfen), und den Datenbankport nur aus dem Netz des API-Hosts erreichbar machen.
+- **Least Privilege:** Eigener Benutzer ohne Superuser-, `CREATEDB`- und `CREATEROLE`-Rechte, mit einem eigenen Schema und ohne Rechte auf andere Schemas. Der Code legt Schema und Benutzer nicht an; das erledigt ein Administrator vorab (Beispiel mit synthetischen Namen):
 
-Konfiguration, Anbieter-Einrichtung und Modulvertrag: [Admin-Plugin](admin.md).
+```sql
+-- Als Datenbank-Administrator, einmalig. Platzhalter-Passwort ersetzen.
+CREATE ROLE csp_admin LOGIN PASSWORD 'change-me-placeholder' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE SCHEMA csp_admin AUTHORIZATION csp_admin;
+-- Die Versionstabelle csp_admin_migrations und alle Modul-Tabellen landen im ersten Schema des search_path.
+ALTER ROLE csp_admin SET search_path = csp_admin;
+-- Kein Zugriff auf andere Schemas, insbesondere nicht auf den Support-Speicher.
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON DATABASE portal FROM PUBLIC;
+GRANT CONNECT ON DATABASE portal TO csp_admin;
+```
+
+```sh
+# Runtime-Secret, nie einchecken oder protokollieren (synthetisches Beispiel).
+CSP_ADMIN_DATABASE_URL=postgres://csp_admin:change-me-placeholder@db.example.invalid:5432/portal?sslmode=verify-full
+```
+
+Konfiguration, Anbieter-Einrichtung, Datenbank und Modulvertrag: [Admin-Plugin](admin.md).
 
 ## Speicherung und Betriebsgrenzen
 

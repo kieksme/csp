@@ -44,7 +44,7 @@ Weiter: [Plugin-SDK](plugin-sdk.md), [Konfiguration](configuration.md), [API](ap
 
 ## Admin
 
-`@kieksme/csp-plugin-admin` stellt eine OIDC-geschützte JSON-API unter `/admin/api/v1`, einen serverseitigen Modulvertrag für Admin-Erweiterungen und eine Admin-Oberfläche (SPA) unter `/admin` bereit. Es ist in `apps/demo` registriert, in `apps/northstar` und der Kunden-Vorlage nicht; ein Modulvertrag im Browser gehört nicht zu dieser Version. Es hat keine verpflichtenden Plugin-Abhängigkeiten, andere Plugins können es über `requires` oder `optionalRequires` voraussetzen. [Einrichtung, Konfiguration und Modulvertrag](admin.md).
+`@kieksme/csp-plugin-admin` stellt eine OIDC-geschützte JSON-API unter `/admin/api/v1`, einen serverseitigen Modulvertrag für Admin-Erweiterungen, optionalen PostgreSQL-Zugriff für Module (`CSP_ADMIN_DATABASE_URL`) und eine Admin-Oberfläche (SPA) unter `/admin` bereit. Es ist in `apps/demo` registriert, in `apps/northstar` und der Kunden-Vorlage nicht; ein Modulvertrag im Browser gehört nicht zu dieser Version. Es hat keine verpflichtenden Plugin-Abhängigkeiten, andere Plugins können es über `requires` oder `optionalRequires` voraussetzen. [Einrichtung, Konfiguration und Modulvertrag](admin.md).
 
 ## Teams-Support
 
