@@ -182,7 +182,13 @@ Statusauskünfte beziehen sich ausschließlich auf einen zum Problem passenden M
 
 ## Chat-Engine und Support-Plugin
 
-`ServerContext.chat` ist optional und wird vom Chat-Plugin als `ChatEngine` mit `stream(messages, signal)` bereitgestellt. Ereignisse: `responder`, `sources`, `delta`, `done`. Der Core initialisiert `requires` vor dem abhängigen Plugin und lehnt zyklische Abhängigkeiten ab. `PublicConfig.chatSupport` wählt die gespeicherte Support-UI; `ChatResponder` beschreibt weiter nur KI-Absender. Menschliche Absender werden durch Support-Nachrichten getrennt gekennzeichnet. Siehe [Teams-Support](teams-support.md).
+`ServerContext.chat` ist optional und wird vom Chat-Plugin als `ChatEngine` mit `stream(messages, signal)` und `observe(observer)` bereitgestellt. Ereignisse: `responder`, `sources`, `delta`, `done`. Der Core initialisiert `requires` vor dem abhängigen Plugin und lehnt zyklische Abhängigkeiten ab. `PublicConfig.chatSupport` wählt die gespeicherte Support-UI; `ChatResponder` beschreibt weiter nur KI-Absender. Menschliche Absender werden durch Support-Nachrichten getrennt gekennzeichnet. Siehe [Teams-Support](teams-support.md).
+
+### Chat-Beobachter
+
+`ChatEngine.observe?(observer: ChatObserver): () => void` ist ein optionales Mitglied (bestehende Implementierungen bleiben gültig, wer es braucht, prüft `ctx.chat?.observe`) und liefert die Funktion zum Abmelden. Das Chat-Plugin ruft die Beobachter für jede `POST /api/v1/chat`-Anfrage auf, die die Prüfungen 409, 400 und 429 bestanden hat, mit genau einem `ChatRequestEvent` (`type: 'request'`: `requestId`, `conversationId`, `at`, `message`) und genau einem `ChatFinishedEvent` (`type: 'finished'`: zusätzlich `startedAt`, `durationMs`, `result` `ok`/`error`/`aborted`, `provider` `openai`/`azure`/`ollama`/`demo`, `responderRole` oder `null`, `sourceIds`, `answer` nur bei `ok`, höchstens 16000 Zeichen). Ein Zeitlimit zählt als `error`, nur ein getrennter Client als `aborted`.
+
+Semantik: Die Aufrufe werden **nicht erwartet** (Rückgabe `void` oder `Promise`), synchrone Ausnahmen und abgelehnte Promises werden verworfen und ändern weder Statuscode noch Header oder SSE-Bytes noch das Zeitverhalten des Chats. Die Ereignisse enthalten Nachrichtentext (Frage und Antwort), aber nie IP-Adresse, Header oder Identität; Beobachter müssen den Text als personenbezogene Daten behandeln. Sie gelten nur für `POST /api/v1/chat`, nicht für Support-Gespräche (Teams, Slack, Telegram) und nicht für `ChatEngine.stream`. Ohne Beobachter fällt keine Mehrarbeit an. Der Body von `POST /api/v1/chat` akzeptiert dazu optional `conversationId` (UUID); ohne ihn erzeugt der Server je Anfrage eine neue. Ein Beispiel ist das Modul [Chats](admin.md#modul-chats).
 
 ### MCP-Server und MCP Apps
 

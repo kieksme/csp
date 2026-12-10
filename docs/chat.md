@@ -12,6 +12,10 @@ Eingabe, Senden, Tastenkürzel und optionale Spracheingabe bilden einen zusammen
 
 Sind im Profil [MCP-Server](chat-mcp-apps.md) freigegeben, zeigt der Chat unter einer Antwort eine Zeile je Tool-Aufruf („… abgefragt“) und gegebenenfalls eine interaktive Ansicht des Tools. Die Ansicht läuft abgeschottet in einem iframe mit dem Titel „Interaktive Ansicht: …“, ist 80–560 px hoch und folgt dem hellen oder dunklen Portal-Design über Variablen. Ist sie nicht erreichbar, erscheint ein Hinweis; die Textantwort bleibt davon unberührt. Das gilt nur für den KI-Chat, nicht für den Support-Chat.
 
+## Aufzeichnung durch Admin-Chats
+
+Ist das optionale Plugin `@kieksme/csp-plugin-admin-chats` zusammen mit `admin` installiert, zeichnet es jeden KI-Chat auf, der die Verarbeitung erreicht ([Modul Chats](admin.md#modul-chats)). Die Chat-Oberfläche erzeugt dafür beim Start eines Chats eine zufällige `conversationId` (UUID) im Arbeitsspeicher, sendet sie in jedem `POST /api/v1/chat` und erneuert sie bei **Neuen Chat starten**; sie wird nie im Browser gespeichert und enthält keine Identität. Ohne ID (zum Beispiel bei direkter API-Nutzung) ist jede Anfrage eine eigene Unterhaltung. Aufbewahrung, gespeicherte Daten und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
+
 ## Eingabe und Verlauf
 
 `Enter` sendet über denselben Ablauf wie der Senden-Button. Der Hinweis steht innerhalb des Eingabefelds unten rechts, mit reserviertem Platz unter dem bearbeitbaren Text, und ist als Eingabebeschreibung zugänglich. Auf Viewports bis 450 px entfällt der reservierte Platz; der Hinweis steht dann direkt unter dem Textfeld. `Shift+Enter` fügt einen Zeilenumbruch ein; der Hinweis lautet „Enter zum Senden, Shift+Enter für neue Zeile“. Leere Eingaben, wiederholte Tastendrücke, IME-Komposition und bereits laufende Sendevorgänge lösen keine weitere Nachricht aus.

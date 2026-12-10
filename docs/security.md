@@ -62,11 +62,26 @@ GRANT CONNECT ON DATABASE portal TO csp_admin;
 CSP_ADMIN_DATABASE_URL=postgres://csp_admin:change-me-placeholder@db.example.invalid:5432/portal?sslmode=verify-full
 ```
 
+### Datenschutz der Chat-Aufzeichnung
+
+Das optionale Modul `admin-chats` ([Admin-Plugin](admin.md#modul-chats)) speichert KI-Chats. **Chat-Inhalt ist personenbezogene Daten**: Besucher können in freien Texten Namen, Kontaktdaten oder Vorfallsdetails nennen. Betreiber müssen vor dem Einsatz Rechtsgrundlage, Hinweis an die Besucher und Aufbewahrung prüfen; diese Seite beschreibt nur das technische Verhalten.
+
+- **Zweck:** Betriebsüberwachung der KI-Antworten (Fehler, Abbrüche), Qualitätskontrolle und Nutzungszählung. Nicht gedacht für Profiling einzelner Personen.
+- **Was gespeichert wird:** je Anfrage ein Ereignis (Zeitpunkt, Ergebnis `ok`, `error` oder `aborted`, Dauer, Anbieter, Absender-Rolle `on-duty` oder `service-team`, IDs der verwendeten Quellen) und bei gespeicherten Inhalten die Nutzerfrage und die Antwort (höchstens 16000 Zeichen). Die Unterhaltungs-ID ist ein vom Browser im Arbeitsspeicher erzeugter Zufallswert.
+- **Was nie gespeichert wird:** IP-Adresse, User-Agent, Header, Cookies, Identität oder Name der Besucher, Identität des lesenden Administrators und bei abgebrochenen oder fehlgeschlagenen Anfragen eine Teilantwort. Beobachter-Ereignisse tragen keine dieser Angaben, die Tabellen haben keine entsprechenden Spalten. Abgewiesene Anfragen (400, 409, 429) werden nicht aufgezeichnet.
+- **Aufbewahrung:** `CSP_ADMIN_CHATS_RETENTION_DAYS`, Standard **30 Tage**, zulässig 1 bis 365; es gibt kein „unbegrenzt“. Nachrichten und Ereignisse werden nach ihrem eigenen Zeitstempel gelöscht, Unterhaltungen nach `last_activity_at`. Die Bereinigung läuft nach der Migration und danach stündlich.
+- **Datenminimierung:** `CSP_ADMIN_CHATS_STORE_CONTENT=false` speichert keinen Text, weder in der Datenbank noch in Logs oder Echtzeit-Nutzlasten. Zähler, Fehlerrate und Stundenreihe bleiben erhalten, die Textsuche liefert eine leere Liste. Der Standard ist `true`, weil das Portal Inhalte für Suche und Detailansicht braucht; wer nur zählen will, setzt `false`.
+- **Demo:** Im Demo-Modus wird der Text von Live-Anfragen nie gespeichert, weil das Demo-Token öffentlich bekannt ist. Sichtbar ist nur der synthetische Seed.
+- **Löschkonzept:** automatisch durch die Bereinigung. Eine manuelle Löschung (zum Beispiel auf Anfrage einer betroffenen Person) erfolgt in dieser Version per SQL auf `admin_chats_*` durch den Datenbankbetrieb (`DELETE FROM admin_chats_conversations WHERE id = …` löscht Nachrichten und Ereignisse mit). Es gibt keine Lösch- oder Export-API und keine personenbezogene Zuordnung, die ein Auffinden nach Person erlauben würde; gefunden wird nur über Textsuche (`?q=`) im Admin-Zugriff.
+- **Inhalt ist nicht vertrauenswürdig:** Nachrichtentext wird nur als JSON-Daten geliefert, nie vom Server als HTML interpretiert. Eine Oberfläche muss ihn als reinen Text darstellen; ein Modell, das den Text später liest, muss ihn als Daten und nicht als Anweisung behandeln (Prompt-Injection). Die Unterhaltungs-ID ist untrusted Eingabe und nur ein Gruppierungsschlüssel.
+- **Datenbankrechte:** wie für die Admin-Datenbank (eigener Benutzer, eigenes Schema, TLS, siehe oben); die Tabellen `admin_chats_*` entstehen in diesem Schema. Backups enthalten die Chat-Daten bis zu ihrem eigenen Ablauf; Aufbewahrung der Backups bei der Löschfrist berücksichtigen.
+- **Schreibzugriff:** Nur der Chat-Prozess schreibt (über die Warteschlange); die API des Moduls ist rein lesend (nur `GET`).
+
 Konfiguration, Anbieter-Einrichtung, Datenbank und Modulvertrag: [Admin-Plugin](admin.md).
 
 ## Speicherung und Betriebsgrenzen
 
-Live-Caches und Chat-Limits liegen im Speicher des API-Prozesses. Ohne Support-Plugin speichert das Portal Gesprächsverläufe weder in einer Datenbank noch im Browser-Storage. Das Frontend hält den aktuellen Verlauf im Arbeitsspeicher und speichert lediglich die Designpräferenz unter `csp-theme`. Statische PWA-Inhalte/Assets werden gecacht; API-/Chat-Antworten nicht.
+Live-Caches und Chat-Limits liegen im Speicher des API-Prozesses. Ohne Support-Plugin und ohne das optionale Modul `admin-chats` (siehe [Datenschutz der Chat-Aufzeichnung](#datenschutz-der-chat-aufzeichnung)) speichert das Portal Gesprächsverläufe weder in einer Datenbank noch im Browser-Storage. Das Frontend hält den aktuellen Verlauf im Arbeitsspeicher und speichert lediglich die Designpräferenz unter `csp-theme`. Statische PWA-Inhalte/Assets werden gecacht; API-/Chat-Antworten nicht.
 
 TLS am Host/Reverse-Proxy bereitstellen. `CSP_TRUST_PROXY` bleibt standardmäßig aus; nur für einen vertrauenswürdigen Proxy einschalten. Chat besitzt IP- und Parallelitätslimits je Prozess. Bei mehreren API-Replikas ist zusätzlich eine gemeinsame Limitierung am Gateway erforderlich. Der API-Body ist auf 64 KiB begrenzt; Providerabfragen und Streams besitzen Zeitlimits.
 

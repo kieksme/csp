@@ -361,6 +361,17 @@ Beide Berechtigungsregeln zusammen: eine genügt. Mit `CSP_DEMO=true` und ohne j
 
 `CSP_ADMIN_DATABASE_URL` ist ein Runtime-Secret: nie in `publicConfig`, Browser-Bundle, Logs oder Fehlermeldungen. Ohne Wert startet das Portal unverändert, speicherabhängige Admin-Module antworten mit 503 „Speicher nicht konfiguriert“. Mit `CSP_DEMO=true` wird der Wert ignoriert. Ein ungültiger Wert bricht den Start ab, auch im Demo-Modus. Die Datenbank ist unabhängig von `CSP_CHAT_DATABASE_URL`. Details: [Datenbank und Migrationen](admin.md#datenbank-und-migrationen).
 
+### Admin-Chats
+
+Das Plugin `@kieksme/csp-plugin-admin-chats` ([Modul Chats](admin.md#modul-chats)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie sind rein serverseitig und gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt; ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Sie werden nur geprüft, wenn das Plugin installiert ist. Im Demo-Modus (`CSP_DEMO=true`) wird `CSP_ADMIN_CHATS_STORE_CONTENT` ignoriert (Live-Text wird dort nie gespeichert).
+
+| Variable                         | Zweck                                                                                      | Pflicht | Standard | Grenzen                                     | Build/Runtime   |
+| -------------------------------- | ------------------------------------------------------------------------------------------ | ------- | -------- | ------------------------------------------- | --------------- |
+| `CSP_ADMIN_CHATS_RETENTION_DAYS` | Aufbewahrung von Nachrichten, Ereignissen und Unterhaltungen in Tagen                      | nein    | `30`     | ganze Zahl von 1 bis 365; kein „unbegrenzt“ | Runtime, Server |
+| `CSP_ADMIN_CHATS_STORE_CONTENT`  | Nachrichtentext (Frage und Antwort) speichern; `false` zählt nur und speichert keinen Text | nein    | `true`   | `true` oder `false`                         | Runtime, Server |
+
+Ohne `CSP_ADMIN_DATABASE_URL` zeichnet das Modul nicht auf (außerhalb des Demo-Modus antworten die Routen mit 503). Datenschutz, Bereinigung und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
+
 ## Datadog
 
 Optionales Plugin: `@kieksme/csp-plugin-datadog`. Alle nachfolgenden Optionen sind **Server-Runtime** und werden beim API-Start geprüft. Sie gehören nicht in `public`, `VITE_*` oder das Browser-Bundle. [Einrichtung und Betriebsgrenzen](datadog.md).
