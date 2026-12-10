@@ -22,12 +22,22 @@ type View =
   | { kind: 'config-error' }
   | { kind: 'loading'; text: 'loadingSession' | 'loadingCallback' }
   | { kind: 'signed-out' }
-  | { kind: 'failure'; state: FailureState }
+  | { kind: 'failure'; state: FailureState; retry: 'session' | 'signin' }
   | { kind: 'ready'; me: Me };
 
 const CALLBACK = '/admin/callback';
 /** How often the session is checked for a token that needs renewal. */
 const SESSION_CHECK_MS = 15000;
+
+const failure = (
+  error: unknown,
+  retry: 'session' | 'signin',
+  fallback: FailureState = 'error',
+): View => ({
+  kind: 'failure',
+  state: error instanceof AuthError ? error.state : fallback,
+  retry,
+});
 
 const routeOf = (path: string) =>
   path === '/admin' || path === '/admin/' ? 'home' : 'not-found';
@@ -58,13 +68,10 @@ export function App() {
       setView(
         'me' in result
           ? { kind: 'ready', me: result.me }
-          : { kind: 'failure', state: result.failure },
+          : { kind: 'failure', state: result.failure, retry: 'session' },
       );
     } catch (error) {
-      setView({
-        kind: 'failure',
-        state: error instanceof AuthError ? error.state : 'error',
-      });
+      setView(failure(error, 'session'));
     }
   }, []);
 
@@ -92,10 +99,7 @@ export function App() {
     } catch (error) {
       history.replaceState(null, '', '/admin/');
       setPath('/admin/');
-      return setView({
-        kind: 'failure',
-        state: error instanceof AuthError ? error.state : 'signin-failed',
-      });
+      return setView(failure(error, 'signin', 'signin-failed'));
     }
     // Removes code and state from the address bar.
     history.replaceState(null, '', '/admin/');
@@ -127,12 +131,9 @@ export function App() {
   useEffect(() => {
     if (!ready) return;
     const timer = setInterval(() => {
-      auth.current!.accessToken().catch((error: unknown) =>
-        setView({
-          kind: 'failure',
-          state: error instanceof AuthError ? error.state : 'error',
-        }),
-      );
+      auth
+        .current!.accessToken()
+        .catch((error: unknown) => setView(failure(error, 'session')));
     }, SESSION_CHECK_MS);
     return () => clearInterval(timer);
   }, [ready]);
@@ -141,10 +142,7 @@ export function App() {
     try {
       await auth.current!.signIn();
     } catch (error) {
-      return setView({
-        kind: 'failure',
-        state: error instanceof AuthError ? error.state : 'error',
-      });
+      return setView(failure(error, 'signin'));
     }
     // Demo sign-in is local; OIDC has left the page by now.
     if (config?.mode === 'demo') await loadSession();
@@ -253,7 +251,10 @@ function Screen({
     const { prefix, action } = NOTICES[view.state];
     const title = t(`admin.ui.${prefix}.title`);
     const actions = {
-      retry: button(retry, onRetrySession),
+      retry: button(
+        retry,
+        view.retry === 'session' ? onRetrySession : onSignIn,
+      ),
       login: button(t('admin.ui.login.button'), onSignIn),
       relogin: button(t('admin.ui.failed.retry'), onSignIn),
       signOut: button(t('admin.ui.account.signOut'), onSignOut),

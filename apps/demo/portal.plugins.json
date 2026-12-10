@@ -1,8 +1,8 @@
 [
+  "@kieksme/csp-plugin-admin",
   "@kieksme/csp-plugin-contact",
   "@kieksme/csp-plugin-signl4",
   "@kieksme/csp-plugin-kuma",
   "@kieksme/csp-plugin-content",
-  "@kieksme/csp-plugin-chat",
-  "@kieksme/csp-plugin-admin"
+  "@kieksme/csp-plugin-chat"
 ]
