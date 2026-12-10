@@ -188,7 +188,7 @@ function clientScope(oidc: OidcSettings) {
   ].join(' ');
 }
 
-/** Exactly what the unauthenticated `GET /admin/config.json` returns. */
+/** Exactly what the unauthenticated `GET /admin/client-config.json` returns. */
 export function clientConfig(
   settings: AdminSettings,
   { locale, name }: Pick<PublicConfig, 'locale' | 'name'>,

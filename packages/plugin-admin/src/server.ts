@@ -39,7 +39,7 @@ const under = (path: string, prefix: string) =>
   path === prefix || path.startsWith(prefix + '/');
 
 export interface AdminPluginOptions {
-  /** Directory with the built SPA; defaults to `spa/` next to the built `server.js`. */
+  /** Directory with the built SPA; defaults to `../dist/spa/` relative to the built `server.js`. */
   assetsDir?: string | URL;
 }
 

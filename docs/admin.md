@@ -22,9 +22,11 @@ Die Admin-SPA ist ein eigener Vite-Build im Paket (Quellen `packages/plugin-admi
 | `/admin/client-config.json`                         | Konfiguration für die SPA, siehe unten                                                                          |
 | `/admin/api/…`                                      | nie vom Fallback beantwortet; unbekannte Pfade bleiben 404 hinter dem Wächter                                   |
 
-Andere Methoden als `GET` und `HEAD` auf Nicht-API-Pfaden ergeben 404. Pfad-Traversal (`..`, kodiert, mit Backslash oder NUL) liefert nie Dateien außerhalb des Index, sondern 404 oder `index.html`. Ist das Paket nicht gebaut und fehlt `dist/spa/index.html`, startet der Host trotzdem, schreibt beim Start eine `warn`-Meldung mit dem Hinweis, die SPA zu bauen, und `/admin` sowie Pfade darunter außerhalb der API antworten 404; die API und `config.json` bleiben unberührt.
+Andere Methoden als `GET` und `HEAD` auf Nicht-API-Pfaden ergeben 404. Pfad-Traversal (`..`, kodiert, mit Backslash oder NUL) liefert nie Dateien außerhalb des Index, sondern 404 oder `index.html`. Ist das Paket nicht gebaut und fehlt `dist/spa/index.html`, startet der Host trotzdem, schreibt beim Start eine `warn`-Meldung mit dem Hinweis, die SPA zu bauen, und `/admin` sowie Pfade darunter außerhalb der API antworten 404; die API und `client-config.json` bleiben unberührt.
 
 Die Oberfläche zeigt im angemeldeten Zustand eine Kopfzeile mit Titel „Administration“ plus Instanzname, im Demo-Modus mit der Kennzeichnung „Demo, synthetische Daten“, und dem Konto-Menü (Menü-Button mit dem Namen aus `/admin/api/v1/me`; das Menü enthält Name, Anbieter und „Abmelden“), die Navigation (unter 768 px Breite hinter einem Menü-Button) mit dem Eintrag „Startseite“ und eine Startseite mit dem Leerzustand „Noch keine Module installiert“. Texte, `lang` und Dokumenttitel folgen der Instanz-Locale (`de-Sie`, `de-Du`, `en`, siehe [Mehrsprachigkeit](i18n.md)); die Texte stehen im Katalog des Plugins unter `admin.ui.*`. Bedienung per Tastatur, Skip-Link, Fokusführung und ein responsives Layout ab 320 px Breite sind Teil der Oberfläche. Es gibt nur ein helles Theme.
+
+Die SPA hat ein eigenes, schmales Stylesheet mit festen Farben und folgt nicht `theme.tokens` des Portals: Akzent `--accent` (Blau, `#0b5cad`) und Fehlerfarbe `--danger` (Rot, `#b42318`, im Portal heißt `--danger` ebenfalls so, ist dort aber orange). Der Demo-Hinweis ist eine Information mit Akzentbalken; `--danger` ist Fehlern, dem Hinweis „Sitzung abgelaufen“ und der Demo-Kennzeichnung in der Kopfzeile vorbehalten.
 
 ### Konfigurationsendpunkt
 
@@ -112,7 +114,7 @@ Antworten, die die SPA ausliefern (`index.html`, der Fallback und statische Date
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' <Issuer-Origin>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
-Die Issuer-Origin steht nur im OIDC-Modus in `connect-src`. Es gibt kein `unsafe-inline`, kein `unsafe-eval` und keine weiteren externen Hosts. Die restriktive CSP aus der Tabelle behalten API-Antworten, Fehlerantworten, `config.json` und der 404 für fehlende Dateien. Der Vergleich arbeitet auf Pfadsegmenten; `/administrator` ist nicht betroffen. Andere Antworten bleiben unverändert.
+Die Issuer-Origin steht nur im OIDC-Modus in `connect-src`. Es gibt kein `unsafe-inline`, kein `unsafe-eval` und keine weiteren externen Hosts. Die restriktive CSP aus der Tabelle behalten API-Antworten, Fehlerantworten, `client-config.json` und der 404 für fehlende Dateien. Der Vergleich arbeitet auf Pfadsegmenten; `/administrator` ist nicht betroffen. Andere Antworten bleiben unverändert.
 
 ## `GET /admin/api/v1/me`
 
