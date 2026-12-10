@@ -17,6 +17,15 @@ import {
   createAdminPlugin,
 } from '../packages/plugin-admin/src/server.js';
 import { ADMIN_DEMO_TOKEN as SHARED_DEMO_TOKEN } from '../packages/plugin-admin/src/demo-token.js';
+import { userManagerSettings } from '../packages/plugin-admin/spa/auth.js';
+import {
+  localeOf,
+  parseClientConfig,
+} from '../packages/plugin-admin/spa/client-config.js';
+import {
+  classifyAuthError,
+  stateForStatus,
+} from '../packages/plugin-admin/spa/status.js';
 
 const TENANT = '11111111-2222-4333-8444-555555555555';
 const KEYCLOAK = 'https://sso.example.invalid/realms/test';
@@ -340,4 +349,131 @@ describe('edge cases', () => {
 
 it('shares the demo token between server and browser bundle', () => {
   expect(SHARED_DEMO_TOKEN).toBe(ADMIN_DEMO_TOKEN);
+});
+
+describe('SPA configuration parser', () => {
+  const oidc = {
+    mode: 'oidc',
+    locale: 'en',
+    issuer: KEYCLOAK,
+    clientId: 'test-client',
+    scope: 'openid profile',
+  };
+  it('accepts the two documented shapes', () => {
+    expect(parseClientConfig({ mode: 'demo', locale: 'de-Du' })).toEqual({
+      mode: 'demo',
+      locale: 'de-Du',
+    });
+    expect(parseClientConfig(oidc)).toEqual(oidc);
+  });
+  it('rejects anything else, so no login is offered', () => {
+    const bad: unknown[] = [
+      undefined,
+      null,
+      'demo',
+      [],
+      {},
+      { mode: 'other', locale: 'en' },
+      { mode: 'demo', locale: 'fr' },
+      { mode: 'demo' },
+      { ...oidc, issuer: undefined },
+      { ...oidc, clientId: '' },
+      { ...oidc, scope: undefined },
+      { ...oidc, issuer: 'http://sso.example.invalid' },
+      { ...oidc, issuer: 'not a url' },
+      { ...oidc, issuer: 'https://user:pw@sso.example.invalid' },
+    ];
+    for (const input of bad)
+      expect(parseClientConfig(input), JSON.stringify(input)).toBeUndefined();
+  });
+  it('picks a locale for the error screen', () => {
+    expect(localeOf({ locale: 'en' })).toBe('en');
+    expect(localeOf({ locale: 'xx' })).toBe('de-Sie');
+    expect(localeOf(null)).toBe('de-Sie');
+  });
+});
+
+describe('SPA status mapping', () => {
+  it('maps API results to screens', () => {
+    expect(stateForStatus(403)).toBe('forbidden');
+    expect(stateForStatus(503)).toBe('idp-unavailable');
+    expect(stateForStatus(401)).toBe('expired');
+    expect(stateForStatus(429)).toBe('error');
+    expect(stateForStatus(500)).toBe('error');
+    expect(stateForStatus('network')).toBe('error');
+  });
+  it('classifies failures of the identity provider by step', () => {
+    const network = new TypeError('Failed to fetch');
+    const rejected = Object.assign(new Error('invalid_grant'), {
+      name: 'ErrorResponse',
+    });
+    for (const step of ['start', 'callback', 'refresh'] as const)
+      expect(classifyAuthError(network, step)).toBe('idp-unavailable');
+    expect(classifyAuthError(new Error('Bad Gateway (502)'), 'refresh')).toBe(
+      'idp-unavailable',
+    );
+    expect(classifyAuthError(rejected, 'callback')).toBe('signin-failed');
+    expect(classifyAuthError(rejected, 'refresh')).toBe('expired');
+    expect(classifyAuthError(rejected, 'start')).toBe('error');
+  });
+});
+
+/** Minimal Storage; counts what is written to it. */
+class MemoryStorage {
+  private items = new Map<string, string>();
+  get length() {
+    return this.items.size;
+  }
+  getItem = (key: string) => this.items.get(key) ?? null;
+  setItem = (key: string, value: string) => void this.items.set(key, value);
+  removeItem = (key: string) => void this.items.delete(key);
+  key = (index: number) => [...this.items.keys()][index] ?? null;
+  clear = () => this.items.clear();
+}
+
+describe('SPA OIDC client settings', () => {
+  const settings = () => {
+    const user = new MemoryStorage();
+    const state = new MemoryStorage();
+    const origin = 'https://portal.example.invalid';
+    const config = parseClientConfig({
+      mode: 'oidc',
+      locale: 'en',
+      issuer: KEYCLOAK,
+      clientId: 'test-client',
+      scope: 'openid profile',
+    });
+    if (config?.mode !== 'oidc') throw new Error('invalid fixture');
+    return {
+      user,
+      state,
+      settings: userManagerSettings(config, origin, {
+        user: user as unknown as Storage,
+        state: state as unknown as Storage,
+      }),
+    };
+  };
+  it('uses the code flow with fixed redirect URIs and no background renewal', () => {
+    const { settings: s } = settings();
+    expect(s).toMatchObject({
+      authority: KEYCLOAK,
+      client_id: 'test-client',
+      scope: 'openid profile',
+      response_type: 'code',
+      redirect_uri: 'https://portal.example.invalid/admin/callback',
+      post_logout_redirect_uri: 'https://portal.example.invalid/admin/',
+      automaticSilentRenew: false,
+      monitorSession: false,
+      loadUserInfo: false,
+    });
+  });
+  it('keeps tokens in the memory store and sign-in state in the state store', async () => {
+    const { settings: s, user, state } = settings();
+    await s.userStore!.set('user', 'token');
+    expect(user.length).toBe(1);
+    expect(state.length).toBe(0);
+    await s.stateStore!.set('state', 'verifier');
+    expect(state.length).toBe(1);
+    expect(user.length).toBe(1);
+  });
 });
