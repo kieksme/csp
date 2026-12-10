@@ -1,4 +1,4 @@
-import type { ChatFinishedEvent } from '@kieksme/csp-sdk';
+import type { AdminChatsReaderV1, ChatFinishedEvent } from '@kieksme/csp-sdk';
 
 export type ChatResult = 'ok' | 'error' | 'aborted';
 export type ChatSource = 'ai';
@@ -13,6 +13,16 @@ export const WINDOW_MS: Record<StatsWindow, number> = {
 export const MAX_ANSWER_CHARS = 16000;
 export const PREVIEW_CHARS = 120;
 export const DETAIL_LIMIT = 500;
+/** Limits of `listForClassification`: user messages per conversation and characters per message. */
+export const CLASSIFICATION_MESSAGES = 5;
+export const CLASSIFICATION_MESSAGE_CHARS = 1000;
+
+export type ClassificationQuery = Parameters<
+  AdminChatsReaderV1['listForClassification']
+>[0];
+export type ClassificationPage = Awaited<
+  ReturnType<AdminChatsReaderV1['listForClassification']>
+>;
 
 export interface ListQuery {
   status?: ChatResult;
@@ -83,6 +93,10 @@ export interface ChatStore {
   list(query: ListQuery): Promise<ChatListPage>;
   detail(id: string): Promise<ChatDetail | null>;
   stats(window: StatsWindow, now: number): Promise<ChatStats>;
+  /** Backs the `chats` service; empty when no content is stored. */
+  listForClassification(
+    query: ClassificationQuery,
+  ): Promise<ClassificationPage>;
   /** Deletes everything older than `now - retentionDays`. */
   purge(now: number): Promise<void>;
 }
