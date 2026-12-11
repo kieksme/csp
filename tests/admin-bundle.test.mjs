@@ -34,6 +34,7 @@ const MARKERS = [
   'csp-admin-fixture-unconfigured',
   'csp-admin-fixture-broken',
   'kuma.admin.',
+  'admin-chats.heading',
 ];
 const EXTENSIONS = /\.(js|css|html|map)$/;
 
@@ -102,6 +103,11 @@ describe('the scanner does not run empty', () => {
     const found = (await scan(join(root, SPA))).join('\n');
     for (const marker of ['/admin/api/v1', 'admin.ui.', 'csp-admin-spa'])
       assert.ok(found.includes(marker), marker);
+  });
+
+  it('finds chats in the instance admin build', async () => {
+    const found = (await scan(join(root, 'apps/demo/dist-api/admin'))).join('\n');
+    assert.ok(found.includes('admin-chats.heading'));
   });
 
   it('finds an injected marker in a temporary directory', async () => {

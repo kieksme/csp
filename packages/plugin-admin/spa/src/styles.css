@@ -1,4 +1,4 @@
-/* Same token names as the portal, so a later dark theme only swaps values. */
+/* Shared portal token names; follow the system colour scheme. */
 :root {
   color-scheme: light;
   --paper: #f3f5f8;
@@ -364,3 +364,29 @@ button.primary {
     max-width: 20rem;
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #111820;
+    --card: #1b2531;
+    --ink: #edf2f7;
+    --muted: #b9c6d6;
+    --line: #56677c;
+    --accent: #8bc4ff;
+    --danger: #ffaba3;
+  }
+  nav a[aria-current='page'], button.primary { color: var(--paper); }
+}
+.chats-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.chats-filters label { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+.chats-filters input, .chats-filters select { font: inherit; max-width: 100%; min-width: 0; padding: .5rem; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: .25rem; }
+.chats-list { list-style: none; padding: 0; max-height: 28rem; overflow: auto; overflow-anchor: auto; }
+.chats-list li { margin-bottom: .5rem; }
+.chats-list button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.chats-preview { display: block; margin: .5rem 0; }
+.chats-detail { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.chats-detail-scroll { max-height: 32rem; overflow: auto; }
+.chats-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chats-detail dd { margin-left: 1rem; overflow-wrap: anywhere; }
+button:disabled { cursor: wait; opacity: .7; }

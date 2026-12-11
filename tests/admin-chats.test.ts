@@ -186,11 +186,12 @@ describe('configuration', () => {
       expect(error).toBeInstanceOf(Error);
       expect(String(error.message)).toContain(name);
     });
-  it('has an empty browser export and a manifest that matches the server export', async () => {
+  it('has a chats admin module and a manifest that matches the server export', async () => {
     const manifest = (
       await import('../packages/plugin-admin-chats/package.json')
     ).default;
-    expect(browserAdminChats.sections).toEqual([]);
+    expect(browserAdminChats.module).toBe('chats');
+    expect(browserAdminChats.sections[0]).toMatchObject({ id: 'chats', label: 'admin-chats.heading' });
     expect(browserAdminChats.id).toBe('admin-chats');
     expect(adminChats).toMatchObject({
       id: 'admin-chats',
