@@ -22,7 +22,7 @@
     "registry": "https://registry.npmjs.org"
   },
   "scripts": {
-    "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk"
+    "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk --external react --external react-dom"
   },
   "dependencies": {
     "@kieksme/csp-sdk": "workspace:^",
@@ -30,6 +30,9 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
   },
   "cspPlugin": {
     "id": "admin-chats",

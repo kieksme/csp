@@ -1,0 +1,197 @@
+import { isAdminApiError, type AdminApiClient } from '@kieksme/csp-sdk';
+import type { ChatDetail, ChatListItem } from './store.js';
+
+export const POLL_MS = 15_000;
+export interface Filters {
+  status: string;
+  from: string;
+  to: string;
+  q: string;
+}
+export function filterQuery(filters: Filters): string | undefined {
+  const q = filters.q.trim();
+  if (q && (q.length < 2 || q.length > 100)) return;
+  const params = new URLSearchParams();
+  for (const key of ['from', 'to'] as const) {
+    if (!filters[key]) continue;
+    const date = new Date(filters[key]);
+    if (!Number.isFinite(date.getTime())) return;
+    params.set(key, date.toISOString());
+  }
+  if (
+    filters.from &&
+    filters.to &&
+    new Date(filters.from) > new Date(filters.to)
+  )
+    return;
+  if (filters.status) params.set('status', filters.status);
+  if (q) params.set('q', q);
+  return params.toString();
+}
+export interface ChatsState {
+  items: ChatListItem[];
+  pending: ChatListItem[];
+  cursor: string | null;
+  loading: boolean;
+  loaded: boolean;
+  error?: string;
+  selected?: string;
+  detail?: ChatDetail;
+  detailError?: string;
+}
+const failure = (error: unknown) =>
+  isAdminApiError(error) ? String(error.status) : 'network';
+
+/** A serialized REST reader. Refresh walks fresh cursors over the entire loaded range. */
+export class ChatsReader {
+  state: ChatsState = {
+    items: [],
+    pending: [],
+    cursor: null,
+    loading: false,
+    loaded: false,
+  };
+  atTop = true;
+  private controller = new AbortController();
+  /** The running refresh loop; later calls queue one more pass and share it. */
+  private running?: Promise<void>;
+  private queued = false;
+  private pages = 1;
+  private active = true;
+  constructor(
+    private api: AdminApiClient,
+    private query: string,
+    private changed: (state: ChatsState) => void,
+  ) {}
+  private emit(patch: Partial<ChatsState>) {
+    if (!this.active) return;
+    this.state = { ...this.state, ...patch };
+    this.changed(this.state);
+  }
+  select(id?: string) {
+    this.emit({ selected: id, detail: undefined, detailError: undefined });
+    if (id) void this.refresh();
+  }
+  more() {
+    if (this.running || !this.state.cursor) return;
+    this.pages++;
+    void this.refresh();
+  }
+  accept() {
+    const merged = new Map(
+      [...this.state.items, ...this.state.pending].map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+    this.emit({
+      items: [...merged.values()].sort(
+        (a, b) =>
+          b.lastActivityAt.localeCompare(a.lastActivityAt) ||
+          b.id.localeCompare(a.id),
+      ),
+      pending: [],
+    });
+  }
+  refresh(): Promise<void> {
+    if (!this.active) return Promise.resolve();
+    if (this.running) {
+      this.queued = true;
+      return this.running;
+    }
+    this.running = this.drain();
+    return this.running;
+  }
+  private async drain() {
+    this.emit({ loading: true });
+    try {
+      do {
+        this.queued = false;
+        await this.pass();
+      } while (this.queued && this.active);
+    } finally {
+      this.running = undefined;
+      this.emit({ loading: false });
+    }
+  }
+  private async pass() {
+    try {
+      const items = new Map<string, ChatListItem>();
+      let cursor: string | null = null;
+      const tail = this.state.items.at(-1);
+      for (let page = 0; ; page++) {
+        const params = new URLSearchParams(this.query);
+        if (cursor) params.set('cursor', cursor);
+        const next = await this.api<{
+          items: ChatListItem[];
+          nextCursor: string | null;
+        }>(`/chats?${params}`, { signal: this.controller.signal });
+        for (const item of next.items) items.set(item.id, item);
+        cursor = next.nextCursor;
+        const last = next.items.at(-1);
+        const coversTail =
+          !tail ||
+          !last ||
+          last.lastActivityAt < tail.lastActivityAt ||
+          (last.lastActivityAt === tail.lastActivityAt && last.id <= tail.id);
+        if (!cursor || (page + 1 >= this.pages && coversTail)) break;
+      }
+      if (!this.active) return;
+      const all = [...items.values()];
+      if (this.atTop || !this.state.loaded)
+        this.emit({
+          items: all,
+          pending: [],
+          cursor,
+          loaded: true,
+          error: undefined,
+        });
+      else {
+        const known = new Set(this.state.items.map((item) => item.id));
+        const boundary = this.state.items[0];
+        const isNew = (item: ChatListItem) =>
+          !known.has(item.id) &&
+          boundary &&
+          (item.lastActivityAt > boundary.lastActivityAt ||
+            (item.lastActivityAt === boundary.lastActivityAt &&
+              item.id > boundary.id));
+        const pending = all.filter(isNew);
+        // Keep the existing visual order while reading. Include newly fetched older rows.
+        const kept = this.state.items.flatMap((item) =>
+          items.has(item.id) ? [items.get(item.id)!] : [],
+        );
+        this.emit({
+          items: [
+            ...kept,
+            ...all.filter((item) => !known.has(item.id) && !isNew(item)),
+          ],
+          pending,
+          cursor,
+          loaded: true,
+          error: undefined,
+        });
+      }
+    } catch (error) {
+      if (!this.controller.signal.aborted) this.emit({ error: failure(error) });
+    }
+    const selected = this.state.selected;
+    if (selected && this.active) {
+      try {
+        const detail = await this.api<ChatDetail>(
+          `/chats/${encodeURIComponent(selected)}`,
+          { signal: this.controller.signal },
+        );
+        if (this.state.selected === selected)
+          this.emit({ detail, detailError: undefined });
+      } catch (error) {
+        if (!this.controller.signal.aborted && this.state.selected === selected)
+          this.emit({ detailError: failure(error) });
+      }
+    }
+  }
+  dispose() {
+    this.active = false;
+    this.queued = false;
+    this.controller.abort();
+  }
+}
