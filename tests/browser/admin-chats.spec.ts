@@ -389,16 +389,10 @@ test.describe('chats admin part', () => {
     allGet(requests);
 
     // Leaving the section ends polling and requests.
-    await page
-      .getByRole('link', { name: 'Startseite' })
-      .click()
-      .catch(() => {
-        // On narrow screens the navigation sits behind the menu button.
-      });
-    if (await page.getByRole('button', { name: 'Navigation' }).isVisible()) {
-      await page.getByRole('button', { name: 'Navigation' }).click();
-      await page.getByRole('link', { name: 'Startseite' }).click();
-    }
+    // On narrow screens the navigation sits behind the menu button.
+    const toggle = page.getByRole('button', { name: 'Navigation' });
+    if (await toggle.isVisible()) await toggle.click();
+    await page.getByRole('link', { name: 'Startseite' }).click();
     await expect(page.locator('.chats-view')).toHaveCount(0);
     const count = requests.length;
     await page.waitForTimeout(POLL_MS + 3000);
