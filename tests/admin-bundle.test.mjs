@@ -23,7 +23,8 @@ const PUBLIC_BUNDLES = [
 ];
 const SPA = 'packages/plugin-admin/dist/spa';
 // The admin API path, the admin message keys, the marker of the SPA
-// (`spa/src/main.tsx`) and one marker per test module (tests/fixtures/admin-modules).
+// (`spa/src/main.tsx`), one marker per test module (tests/fixtures/admin-modules)
+// and the message keys of the Kuma admin part.
 const MARKERS = [
   '/admin/api/v1',
   'admin.ui.',
@@ -32,6 +33,7 @@ const MARKERS = [
   'csp-admin-fixture-part',
   'csp-admin-fixture-unconfigured',
   'csp-admin-fixture-broken',
+  'kuma.admin.',
 ];
 const EXTENSIONS = /\.(js|css|html|map)$/;
 
