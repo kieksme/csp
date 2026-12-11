@@ -310,12 +310,30 @@ export type AdminApiClient = <T>(
     signal?: AbortSignal;
   },
 ) => Promise<T>;
+/** Connection to `/admin/ws` as seen by one subscriber. */
+export type AdminRealtimeState = 'connecting' | 'live' | 'offline';
+export interface AdminRealtimeHandlers<T = unknown> {
+  /** The full state: on every (re)subscription, with the snapshot of the topic. */
+  onState(payload: T | undefined): void;
+  /** A later event; its payload replaces the state. */
+  onEvent(payload: T): void;
+  onConnection(state: AdminRealtimeState): void;
+}
 export interface AdminBrowserContext {
   locale: Locale;
   /** Translates with `adminMessages` plus the `messages` of all admin modules. */
   t: Translate;
   identity: AdminBrowserIdentity;
   api: AdminApiClient;
+  /**
+   * Subscribes to a realtime topic over the shared `/admin/ws` connection of
+   * the shell, which holds the token. The returned function ends the
+   * subscription.
+   */
+  subscribe<T = unknown>(
+    topic: string,
+    handlers: AdminRealtimeHandlers<T>,
+  ): () => void;
 }
 export interface AdminSection {
   /** Lowercase id (`^[a-z][a-z0-9-]*$`), route `/admin/<id>`; not `auth`, `assets`, `api`, `ws`. */

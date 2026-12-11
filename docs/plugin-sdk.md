@@ -113,7 +113,7 @@ Ein Paket kann im Manifest optional `"admin": "./admin"` deklarieren und `./admi
 
 ### Browser-Teil: `AdminBrowserPlugin`
 
-Der Browser-Teil eines Admin-Moduls ist ein `AdminBrowserPlugin` (nur Typen im SDK, dazu `AdminApiError` und `isAdminApiError`). Er beschreibt Navigationsabschnitte; die Admin-SPA rendert deren Komponenten mit einem `AdminBrowserContext` (`locale`, `t`, `identity` ohne Token, `api`).
+Der Browser-Teil eines Admin-Moduls ist ein `AdminBrowserPlugin` (nur Typen im SDK, dazu `AdminApiError` und `isAdminApiError`). Er beschreibt Navigationsabschnitte; die Admin-SPA rendert deren Komponenten mit einem `AdminBrowserContext` (`locale`, `t`, `identity` ohne Token, `api`, `subscribe`). `subscribe<T>(topic, { onState, onEvent, onConnection })` abonniert ein Echtzeit-Thema über den geteilten WebSocket der Admin-SPA (`/admin/ws`) und gibt eine Funktion zurück, die das Abonnement beendet; das Token erhält der Modulcode nie. Ohne `admin-realtime` meldet `onConnection` `offline`, und das Modul fragt seine REST-Route selbst ab.
 
 ```tsx
 import type { AdminBrowserContext, AdminBrowserPlugin } from '@kieksme/csp-sdk';
