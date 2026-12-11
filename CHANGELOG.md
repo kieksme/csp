@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.0](https://github.com/kieksme/csp/compare/v1.2.0...v1.3.0) (2026-12-11)
+
+
+### Features
+
+* **admin:** Browser-Modulvertrag – AdminBrowserPlugin, Export ./admin und Bundle-Trennung ([#128](https://github.com/kieksme/csp/issues/128)) ([b34dada](https://github.com/kieksme/csp/commit/b34dadaba84f2159fbb5c75a0d2f1c09dc93ad1a))
+* **admin:** Plugin csp-plugin-admin-chats – Chats und KI-Anfragen persistieren, Admin-API ([#129](https://github.com/kieksme/csp/issues/129)) ([2ba088c](https://github.com/kieksme/csp/commit/2ba088c82e35669aebf432c9d58fe88d03aca59e))
+* **admin:** Plugin csp-plugin-admin-tickets mit Provider-Schnittstelle und SIGNL4-Provider ([#134](https://github.com/kieksme/csp/issues/134)) ([5b96dcc](https://github.com/kieksme/csp/commit/5b96dcc033508ed155a0619979cd09eed5499289))
+* **admin:** Plugin csp-plugin-admin-topics – trendende Themen per LLM-Klassifikation ([#135](https://github.com/kieksme/csp/issues/135)) ([fe144a3](https://github.com/kieksme/csp/commit/fe144a3a68308a3c3bd7eb48a80ab76ea0818844))
+* **kuma:** Admin-Teil im Plugin csp-plugin-kuma – Statusmonitor live im Admin-Portal ([#133](https://github.com/kieksme/csp/issues/133)) ([81897f9](https://github.com/kieksme/csp/commit/81897f906bb2dff576f6edce3951418bf94eabcb))
+
 ## [1.2.0](https://github.com/kieksme/csp/compare/v1.1.0...v1.2.0) (2026-12-10)
 
 
