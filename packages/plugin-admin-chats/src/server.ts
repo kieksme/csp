@@ -1,5 +1,6 @@
 import { cspPlugin } from '../package.json';
 import type {
+  AdminChatsReaderV1,
   ChatFinishedEvent,
   ServerContext,
   ServerPlugin,
@@ -64,6 +65,19 @@ export function createAdminChatsPlugin(
       } else if (admin.db) {
         await admin.db.migrate('admin-chats', migrations);
         store = createPgStore(admin.db, settings);
+      }
+
+      // Narrow read interface for classification plugins (admin-topics); no table access.
+      const current = store;
+      if (current) {
+        const reader: AdminChatsReaderV1 = {
+          version: 1,
+          contentStored: !admin.demo && settings.storeContent,
+          retentionDays: settings.retentionDays,
+          listForClassification: (query) =>
+            current.listForClassification(query),
+        };
+        admin.provideService('chats', reader);
       }
 
       // Without a store (no database, not demo) every route answers 503 and nothing is observed.

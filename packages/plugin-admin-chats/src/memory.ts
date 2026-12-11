@@ -1,5 +1,7 @@
 import type { ChatFinishedEvent } from '@kieksme/csp-sdk';
 import {
+  CLASSIFICATION_MESSAGES,
+  CLASSIFICATION_MESSAGE_CHARS,
   DETAIL_LIMIT,
   HOUR_MS,
   MAX_ANSWER_CHARS,
@@ -13,6 +15,8 @@ import {
   type ChatListItem,
   type ChatResult,
   type ChatStore,
+  type ClassificationPage,
+  type ClassificationQuery,
   type HourCount,
   type ListQuery,
   type StatsWindow,
@@ -260,6 +264,44 @@ export function createMemoryStore(options: {
         }
       totals.conversations = inWindow.size;
       return assembleStats(window, now, totals, [...hours.values()]);
+    },
+    async listForClassification(
+      query: ClassificationQuery,
+    ): Promise<ClassificationPage> {
+      if (!options.storeContent) return { items: [], next: null };
+      const items = [...conversations.values()]
+        .filter(
+          (c) =>
+            c.lastActivityAt >= query.lastActivityFrom &&
+            c.lastActivityAt <= query.lastActivityTo &&
+            (!query.after ||
+              c.lastActivityAt > query.after.at ||
+              (c.lastActivityAt === query.after.at && c.id > query.after.id)),
+        )
+        .sort(
+          (a, b) =>
+            a.lastActivityAt - b.lastActivityAt || (a.id < b.id ? -1 : 1),
+        )
+        .map((c) => ({
+          id: c.id,
+          startedAt: c.startedAt,
+          lastActivityAt: c.lastActivityAt,
+          userMessages: c.messages
+            .filter((m) => m.role === 'user')
+            .sort((a, b) => a.at - b.at || a.id - b.id)
+            .slice(0, CLASSIFICATION_MESSAGES)
+            .map((m) => m.content.slice(0, CLASSIFICATION_MESSAGE_CHARS)),
+        }))
+        .filter((c) => c.userMessages.length > 0)
+        .slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items,
+        next:
+          last && items.length === query.limit
+            ? { at: last.lastActivityAt, id: last.id }
+            : null,
+      };
     },
     async purge(now) {
       const cutoff = retentionCutoff(now, options.retentionDays);

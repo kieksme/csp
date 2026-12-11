@@ -21,6 +21,8 @@ Die API gehört jeweils zu einer Kundeninstanz. Der Browser ergänzt an `CSP_API
 | GET     | `/admin/api/v1/tickets/summary` | Admin-Tickets  | Summen, Vorfenster und Zahlen je Quelle; Bearer-Token erforderlich ([Admin-Tickets-API](#admin-tickets-api)) |
 | GET     | `/admin/api/v1/tickets/series`  | Admin-Tickets  | lückenlose Zeitreihe in UTC-Eimern; Bearer-Token erforderlich                                                |
 | GET     | `/admin/api/v1/tickets`         | Admin-Tickets  | letzte Tickets mit Cursor; Bearer-Token erforderlich                                                         |
+| GET     | `/admin/api/v1/topics/trending` | Admin-Topics   | Trend der Themen (24 h gegen 24 h davor); Bearer-Token erforderlich ([Admin-Topics-API](#admin-topics-api))  |
+| GET     | `/admin/api/v1/topics/status`   | Admin-Topics   | Zustand, Budget, Circuit Breaker, letzter Lauf; Bearer-Token erforderlich                                    |
 | GET     | `/admin/client-config.json`     | Admin          | `{ mode, locale, name, issuer?, clientId?, scope? }` für die Admin-SPA; ohne Authentifizierung               |
 | GET     | `/admin`, `/admin/*`            | Admin          | Admin-SPA (`index.html`, SPA-Fallback und statische Dateien); ohne Authentifizierung                         |
 
@@ -292,6 +294,102 @@ Sortierung: `createdAt` absteigend, dann die interne ID absteigend. `nextCursor`
 ```
 
 `severity`, `status` und `href` fehlen, wenn die Quelle sie nicht lieferte (`href` nur für `http:` und `https:` ohne Zugangsdaten). `title` und alle Quellenfelder sind reine Daten-Zeichenketten (JSON), die der Server nie als HTML interpretiert; eine Oberfläche muss sie als Text darstellen. `sourceName` ist der Anzeigename des angemeldeten Providers.
+
+## Admin-Topics-API
+
+Mit den Plugins `admin` und `admin-topics` ([Modul Topics](admin.md#modul-topics)) gibt es zwei schreibgeschützte Routen. Sie liegen hinter dem Admin-Wächter: 401 ohne oder mit ungültigem Token, 403 ohne Berechtigung. Es gibt nur `GET` (andere Methoden: 404). Ohne Datenbank (außerhalb des Demo-Modus) antworten beide mit 503 „Speicher nicht konfiguriert“. Ungültige oder unbekannte Parameter ergeben 400 `{ "error": "…" }` mit lokalisiertem Text. Beispiele sind synthetisch.
+
+### `GET /admin/api/v1/topics/trending`
+
+| Parameter | Regel                                |
+| --------- | ------------------------------------ |
+| `window`  | nur `24h` (Standard)                 |
+| `limit`   | ganze Zahl von 1 bis 50, Standard 10 |
+
+Der Trend vergleicht die 24 Stunden vor `generatedAt` mit den 24 Stunden davor, nach Start des Gesprächs (`(jetzt − 24 h, jetzt]` gegen `(jetzt − 48 h, jetzt − 24 h]`). Ein Thema erscheint, wenn es in einem der beiden Fenster mindestens `minCount` (3) Gespräche hat. Sortierung: `count` absteigend, dann `change` absteigend, dann `topic` aufsteigend; `limit` schneidet danach ab. Rückgänge bleiben bis `count: 0` sichtbar.
+
+```json
+{
+  "window": "24h",
+  "from": "2026-06-14T12:30:00.000Z",
+  "to": "2026-06-15T12:30:00.000Z",
+  "generatedAt": "2026-06-15T12:30:00.000Z",
+  "minCount": 3,
+  "state": "idle",
+  "unclassified": 1,
+  "items": [
+    {
+      "rank": 1,
+      "topic": "VPN-Zugang",
+      "count": 7,
+      "previousCount": 4,
+      "change": 3,
+      "changePercent": 75,
+      "isNew": false
+    },
+    {
+      "rank": 2,
+      "topic": "Ausfall Cloud-Dienst",
+      "count": 5,
+      "previousCount": 0,
+      "change": 5,
+      "changePercent": null,
+      "isNew": true
+    },
+    {
+      "rank": 3,
+      "topic": "Druckerstörung",
+      "count": 0,
+      "previousCount": 4,
+      "change": -4,
+      "changePercent": -100,
+      "isNew": false
+    }
+  ]
+}
+```
+
+`change` ist `count − previousCount` (kann negativ sein), `changePercent` ist `change / previousCount × 100` mit einer Nachkommastelle und `null`, wenn `previousCount` 0 ist, `isNew` ist `previousCount === 0`. `unclassified` zählt die Gespräche des aktuellen Fensters ohne Thema. `state` ist der aktuelle Zustand ([Zustände](admin.md#aktivierung-und-zustände)). Bei `budget_exhausted` und `provider_unavailable` antwortet die Route weiter mit 200 und den bisher klassifizierten Daten.
+
+Ist die Funktion nicht aktiv, antwortet die Route mit **503** und nie mit erfundenen oder auf 0 gesetzten Werten:
+
+```json
+{
+  "error": "Die Themenklassifikation ist nicht konfiguriert: CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET fehlt.",
+  "state": "not_configured",
+  "reason": "no_budget"
+}
+```
+
+`reason` ist `no_provider`, `no_budget` (`not_configured`), `chats_missing` (`not_installed`), `chats_unavailable` oder `content_not_stored` (`not_available`).
+
+### `GET /admin/api/v1/topics/status`
+
+Keine Parameter. Antwort 200 bei vorhandenem Speicher, auch wenn die Funktion nicht aktiv ist:
+
+```json
+{
+  "state": "idle",
+  "reason": null,
+  "demo": false,
+  "budget": {
+    "dailyTokens": 200000,
+    "usedToday": 41230,
+    "resetsAt": "2026-06-16T00:00:00.000Z"
+  },
+  "circuit": { "open": false, "until": null },
+  "lastRun": {
+    "at": "2026-06-15T12:15:00.000Z",
+    "durationMs": 4120,
+    "classified": 18,
+    "unclassified": 2,
+    "result": "ok"
+  },
+  "topicCount": 9
+}
+```
+
+`budget` ist `null` ohne Budget und im Demo-Modus, `lastRun` ist `null`, solange seit dem Start kein Lauf stattgefunden hat (`result`: `ok`, `budget_exhausted`, `provider_unavailable` oder `error`). `usedToday` ist eine Schätzung. Die Antwort enthält nie Schlüssel, URLs, Modelltexte oder Gesprächsinhalt.
 
 ## Gespeicherte Support-Gespräche
 

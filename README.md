@@ -91,6 +91,7 @@ Alle acht Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identische
 | `@kieksme/csp-plugin-admin`         | Geschützte Admin-API mit OIDC-Anmeldung und Modulvertrag                           |
 | `@kieksme/csp-plugin-admin-chats`   | Optional: KI-Chats aufzeichnen, schreibgeschützte Admin-API                        |
 | `@kieksme/csp-plugin-admin-tickets` | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“ |
+| `@kieksme/csp-plugin-admin-topics`  | Optional: trendende Themen der KI-Chats per Modellklassifikation                   |
 
 Vollständige Kontaktinformationen und Alert-Beschreibungen sind öffentlich. Provider-Schlüssel bleiben im API-Service. Der Chat liest statische Inhalte und die Live-Daten **seiner eigenen Instanz**, führt aber keine Aktionen aus. Die Plugins contact, signl4, kuma, content, chat und datadog stellen zusätzlich lesende [WebMCP](docs/webmcp.md)-Tools für Browser-Agenten bereit (Dienst und Schichten, Team, Alerts, Status, Hotline, FAQ, Ticketvorlagen, Datadog, Chat); standardmäßig an, mit `public.webmcp: false` abschaltbar. Gesprächsverläufe werden standardmäßig weder in einer Datenbank noch im Browser-Storage gespeichert; nur das optionale Modul `admin-chats` zeichnet KI-Chats auf (Aufbewahrung, Datenschutz: [Sicherheit und Daten](docs/security.md#datenschutz-der-chat-aufzeichnung)).
 

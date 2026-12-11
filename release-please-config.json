@@ -42,7 +42,17 @@
         },
         {
           "type": "json",
+          "path": "packages/plugin-admin-topics/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
           "path": "packages/plugin-admin-tickets/package.json",
+          "jsonpath": "$.cspPlugin.sdkVersion"
+        },
+        {
+          "type": "json",
+          "path": "packages/plugin-admin-topics/package.json",
           "jsonpath": "$.cspPlugin.sdkVersion"
         },
         {

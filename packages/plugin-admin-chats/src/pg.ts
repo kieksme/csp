@@ -4,6 +4,8 @@ import type {
   ChatFinishedEvent,
 } from '@kieksme/csp-sdk';
 import {
+  CLASSIFICATION_MESSAGES,
+  CLASSIFICATION_MESSAGE_CHARS,
   DETAIL_LIMIT,
   MAX_ANSWER_CHARS,
   PREVIEW_CHARS,
@@ -16,6 +18,8 @@ import {
   type ChatResult,
   type ChatStore,
   type ChatSource,
+  type ClassificationPage,
+  type ClassificationQuery,
   type ListQuery,
   type StatsWindow,
 } from './store.js';
@@ -282,6 +286,65 @@ export function createPgStore(
         totals.rows[0],
         hours.rows.map((h) => ({ ...h, hour: Number(h.hour) })),
       );
+    },
+
+    async listForClassification(
+      query: ClassificationQuery,
+    ): Promise<ClassificationPage> {
+      if (!options.storeContent) return { items: [], next: null };
+      const params: unknown[] = [
+        iso(query.lastActivityFrom),
+        iso(query.lastActivityTo),
+      ];
+      const bind = (value: unknown) => `$${params.push(value)}`;
+      const after = query.after
+        ? `AND (c.last_activity_at, c.id) > (${bind(iso(query.after.at))}::timestamptz, ${bind(query.after.id)}::uuid)`
+        : '';
+      const page = await db.query<{
+        id: string;
+        started_at: Time;
+        last_activity_at: Time;
+      }>(
+        `SELECT c.id, c.started_at, c.last_activity_at FROM admin_chats_conversations c
+         WHERE c.last_activity_at >= $1::timestamptz AND c.last_activity_at <= $2::timestamptz ${after}
+           AND EXISTS (SELECT 1 FROM admin_chats_messages m WHERE m.conversation_id = c.id AND m.role = 'user')
+         ORDER BY c.last_activity_at, c.id
+         LIMIT ${bind(query.limit)}`,
+        params,
+      );
+      if (!page.rows.length) return { items: [], next: null };
+      const messages = await db.query<{
+        conversation_id: string;
+        content: string;
+      }>(
+        `SELECT conversation_id, content FROM (
+           SELECT m.conversation_id, left(m.content, ${CLASSIFICATION_MESSAGE_CHARS}) AS content, m.created_at, m.id,
+             row_number() OVER (PARTITION BY m.conversation_id ORDER BY m.created_at, m.id) AS n
+           FROM admin_chats_messages m
+           WHERE m.conversation_id = ANY($1::uuid[]) AND m.role = 'user'
+         ) x WHERE n <= ${CLASSIFICATION_MESSAGES} ORDER BY conversation_id, n`,
+        [page.rows.map((r) => r.id)],
+      );
+      const byConversation = new Map<string, string[]>();
+      for (const m of messages.rows)
+        byConversation.set(m.conversation_id, [
+          ...(byConversation.get(m.conversation_id) ?? []),
+          m.content,
+        ]);
+      const items = page.rows.map((r) => ({
+        id: r.id,
+        startedAt: ms(r.started_at),
+        lastActivityAt: ms(r.last_activity_at),
+        userMessages: byConversation.get(r.id) ?? [],
+      }));
+      const last = items.at(-1);
+      return {
+        items: items.filter((i) => i.userMessages.length > 0),
+        next:
+          last && items.length === query.limit
+            ? { at: last.lastActivityAt, id: last.id }
+            : null,
+      };
     },
 
     async purge(now) {

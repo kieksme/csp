@@ -189,20 +189,34 @@ export default {
     );
     ctx.app.addHook('onClose', transport.close);
     setupTranscription(ctx, c, demo, transport.fetch);
+    const providerEnv = {
+      ...ctx.env,
+      ...Object.fromEntries(
+        Object.entries(c).map(([k, v]) => [
+          k,
+          v === undefined ? undefined : String(v),
+        ]),
+      ),
+    };
     const provider = demo
       ? undefined
-      : createProvider(
-          {
-            ...ctx.env,
-            ...Object.fromEntries(
-              Object.entries(c).map(([k, v]) => [
-                k,
-                v === undefined ? undefined : String(v),
-              ]),
-            ),
-          },
+      : createProvider(providerEnv, transport.fetch);
+    // One provider per model override for `complete`.
+    const completionProviders = new Map<
+      string,
+      ReturnType<typeof createProvider>
+    >();
+    const completionProvider = (model: string) => {
+      let p = completionProviders.get(model);
+      if (!p) {
+        p = createProvider(
+          { ...providerEnv, CSP_CHAT_MODEL: model },
           transport.fetch,
         );
+        completionProviders.set(model, p);
+      }
+      return p;
+    };
     const observers = new Set<ChatObserver>();
     // Observers never affect the chat: not awaited, every failure swallowed.
     const emit = (event: ChatObserverEvent) => {
@@ -215,6 +229,25 @@ export default {
         }
     };
     ctx.chat = {
+      // One-shot text completion without tools; not part of the chat rate limit,
+      // concurrency or observer events. Not available in the chat demo.
+      ...(provider
+        ? {
+            async complete({ messages, model, maxTokens, signal }) {
+              try {
+                let text = '';
+                for await (const part of completionProvider(
+                  model ?? c.CSP_CHAT_MODEL!,
+                ).stream({ messages, maxTokens, signal }))
+                  text += part;
+                return text;
+              } catch {
+                // Never forward provider error text, URLs or keys.
+                throw new Error('AI completion failed');
+              }
+            },
+          }
+        : {}),
       observe(observer) {
         observers.add(observer);
         return () => {
