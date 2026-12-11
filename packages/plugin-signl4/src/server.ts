@@ -181,6 +181,8 @@ function demoTeam(): Person[] {
 export default {
   id: 'signl4',
   sdkVersion: cspPlugin.sdkVersion,
+  // Load-order hint only: `admin-tickets` is set up first when it is installed.
+  optionalRequires: ['admin-tickets'],
   messages: signl4Messages,
   configSchema,
   setup(ctx: ServerContext) {
@@ -301,6 +303,31 @@ export default {
       };
     ctx.app.get('/api/v1/schedule', schedule);
     ctx.app.get('/api/v1/alerts', alerts);
+    // Counts alerts as tickets for `admin-tickets`; read-only, through the same `alerts()` and cache.
+    ctx.tickets?.registerProvider({
+      id: 'signl4',
+      name: 'SIGNL4',
+      async fetchSince(since) {
+        const list = await alerts();
+        // No data or stale data is a failed source, never an empty one.
+        if (!list.data || list.stale)
+          throw new Error('No current SIGNL4 alerts available');
+        return list.data.flatMap((a) => {
+          const createdAt = Date.parse(a.createdAt);
+          if (!Number.isFinite(createdAt) || createdAt < since) return [];
+          return [
+            {
+              externalId: a.id,
+              source: 'signl4',
+              createdAt,
+              title: a.title,
+              severity: a.severity,
+              status: a.status,
+            },
+          ];
+        });
+      },
+    });
     ctx.app.get<{ Params: { id: string } }>(
       '/api/v1/team/:id/vcard',
       async (req, reply) => {

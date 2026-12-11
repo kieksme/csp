@@ -137,6 +137,16 @@ export default {
 
 Es gibt zwei Wege: Ein Paket `csp-plugin-admin-<name>` exportiert den Admin-Teil als `./browser` (die CLI lässt es in `portal.browser.ts` weg), ein bestehendes Plugin mit `cspPlugin.admin` exportiert ihn als `./admin`. Abschnitte erscheinen unter `/admin/<id>`; fehlt das Server-Modul, zeigt die Shell „Modul nicht konfiguriert“. Der Client erlaubt nur `GET` und `POST` unter `/admin/api/v1/`. Modulcode läuft im selben Dokument wie die Shell und ist vertrauenswürdiger Code. Alle Einzelheiten (Prüfung, Zustände, Sicherheit, Build): [Browser-Modulvertrag](admin.md#browser-modulvertrag).
 
+### Ticket-Quellen: `TicketProvider` und `ServerContext.tickets`
+
+Das Plugin `admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) setzt während `setup` das optionale Feld `ServerContext.tickets` (`TicketRegistry`); ohne das Plugin ist es `undefined`. Andere Plugins melden darüber Ticketquellen an, ohne den Kern zu ändern; `optionalRequires: ['admin-tickets']` sichert die Ladereihenfolge.
+
+- `TicketRegistry.registerProvider(provider)` meldet einen `TicketProvider` an. Es wirft bei ungültiger (`^[a-z][a-z0-9-]*$`) oder doppelter ID und nach dem Start des Servers (nach `onReady`); die Anmeldung ist nur während `setup` möglich.
+- `TicketProvider`: `id`, `name` (Anzeigename) und `fetchSince(since, { signal })`. `since` ist eine Epoche in Millisekunden; die Funktion liefert neue oder geänderte Tickets seit dann (mehr zu liefern ist erlaubt) und wirft bei einem Fehler, statt ein leeres Array zu liefern.
+- `TicketEvent`: `externalId` (stabil, je Quelle eindeutig), `source` (gleich der Provider-ID), `createdAt` (Epoche in Millisekunden, Zeitpunkt der Entstehung in der Quelle), `title`, optional `severity` (ganze Zahl, quellendefiniert), `status` (vom Provider lokalisierter Anzeigetext) und `href` (absolutes `http:` oder `https:` ohne Zugangsdaten).
+
+Regeln, Zustände und ein vollständiges Beispiel: [Eigenen Ticket-Provider anbinden](admin.md#eigenen-ticket-provider-anbinden).
+
 ## Mehrsprachigkeit
 
 Plugins deklarieren `messages` (Katalog je Locale `de-Sie`, `de-Du`, `en`) und nutzen `ctx.t` / `ctx.locale`. Details und Beispiel: [Mehrsprachigkeit](i18n.md).
@@ -218,6 +228,16 @@ Statusauskünfte beziehen sich ausschließlich auf einen zum Problem passenden M
 `ChatEngine.observe?(observer: ChatObserver): () => void` ist ein optionales Mitglied (bestehende Implementierungen bleiben gültig, wer es braucht, prüft `ctx.chat?.observe`) und liefert die Funktion zum Abmelden. Das Chat-Plugin ruft die Beobachter für jede `POST /api/v1/chat`-Anfrage auf, die die Prüfungen 409, 400 und 429 bestanden hat, mit genau einem `ChatRequestEvent` (`type: 'request'`: `requestId`, `conversationId`, `at`, `message`) und genau einem `ChatFinishedEvent` (`type: 'finished'`: zusätzlich `startedAt`, `durationMs`, `result` `ok`/`error`/`aborted`, `provider` `openai`/`azure`/`ollama`/`demo`, `responderRole` oder `null`, `sourceIds`, `answer` nur bei `ok`, höchstens 16000 Zeichen). Ein Zeitlimit zählt als `error`, nur ein getrennter Client als `aborted`.
 
 Semantik: Die Aufrufe werden **nicht erwartet** (Rückgabe `void` oder `Promise`), synchrone Ausnahmen und abgelehnte Promises werden verworfen und ändern weder Statuscode noch Header oder SSE-Bytes noch das Zeitverhalten des Chats. Die Ereignisse enthalten Nachrichtentext (Frage und Antwort), aber nie IP-Adresse, Header oder Identität; Beobachter müssen den Text als personenbezogene Daten behandeln. Sie gelten nur für `POST /api/v1/chat`, nicht für Support-Gespräche (Teams, Slack, Telegram) und nicht für `ChatEngine.stream`. Ohne Beobachter fällt keine Mehrarbeit an. Der Body von `POST /api/v1/chat` akzeptiert dazu optional `conversationId` (UUID); ohne ihn erzeugt der Server je Anfrage eine neue. Ein Beispiel ist das Modul [Chats](admin.md#modul-chats).
+
+### Einmal-Vervollständigung
+
+`ChatEngine.complete?(input: ChatCompletionInput): Promise<string>` ist ein weiteres optionales Mitglied (wer es braucht, prüft `ctx.chat?.complete`). `ChatCompletionInput` ist `{ messages: { role: 'system' | 'user' | 'assistant'; content: string }[]; model?: string; maxTokens: number; signal: AbortSignal }`. Das Chat-Plugin führt damit eine einmalige Vervollständigung **ohne Tools** mit dem Provider des Chats (`CSP_CHAT_PROVIDER`), demselben Transport (optionaler Proxy) und `store: false` bei OpenAI und Azure aus; `model` überschreibt `CSP_CHAT_MODEL` (je Modell wird ein Provider zwischengespeichert). Die Methode liefert nur den Text, nie Schlüssel, URLs oder Providertexte; Fehler sind ein generischer `Error`. Sie zählt nicht gegen `CSP_CHAT_RATE_LIMIT` oder `CSP_CHAT_CONCURRENCY` und löst keine Beobachter-Ereignisse aus. Im Chat-Demo-Modus (kein Provider) ist sie nicht definiert. Der Aufrufer ist für Kosten, Zeitlimit und den Datenschutz der gesendeten Texte verantwortlich ([Datenschutz der Themenklassifikation](security.md#datenschutz-der-themenklassifikation)).
+
+### Dienstregister und Lese-Schnittstelle
+
+`AdminContext` hat ein kleines Dienstregister, über das ein Admin-Plugin einem anderen eine schmale, versionierte Schnittstelle anbietet, ohne es zu importieren: `provideService(name: string, service: unknown): void` (Name `^[a-z][a-z0-9-]*$`; wirft bei ungültigem oder doppeltem Namen) und `service<T>(name: string): T | undefined` (`undefined`, solange niemand den Dienst anbietet). Der Aufrufer sollte den Dienst bei Bedarf abfragen und nicht beim Start merken; die Typangabe `T` wird nicht geprüft.
+
+Der Typ `AdminChatsReaderV1` beschreibt den Dienst `chats` von `admin-chats`: `{ version: 1; contentStored: boolean; retentionDays: number; listForClassification(query): Promise<{ items; next }> }`. `query` ist `{ lastActivityFrom: number; lastActivityTo: number; limit: number; after?: { at: number; id: string } }` (Epoch-ms, beide Grenzen inklusive), `items` sind `{ id, startedAt, lastActivityAt, userMessages: string[] }`, `next` ist die Position des letzten Eintrags einer vollen Seite oder `null`. Die Schnittstelle liefert nur Nutzernachrichten (höchstens 5 je Gespräch, je höchstens 1000 Zeichen), aufsteigend nach `(lastActivityAt, id)`; Gespräche ohne Nutzertext entfallen, bei `contentStored: false` ist das Ergebnis leer ([Lese-Schnittstelle `chats`](admin.md#lese-schnittstelle-chats)).
 
 ### MCP-Server und MCP Apps
 

@@ -5,6 +5,7 @@ import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/build.js';
 import {
   SDK_VERSION,
+  type AdminChatsReaderV1,
   type AdminContext,
   type AdminDatabase,
   type ChatFinishedEvent,
@@ -310,6 +311,51 @@ describe('activation', () => {
         ).toBe(401);
       }
     }
+  });
+});
+
+describe('chats service for classification plugins', () => {
+  const reader = async (
+    env: Record<string, string>,
+    plugins: ServerPlugin[],
+  ) => {
+    let service: AdminChatsReaderV1 | undefined;
+    const app = await start(env, [
+      ...plugins,
+      {
+        ...base,
+        id: 'probe',
+        setup: (ctx) =>
+          void (service = ctx.admin?.service<AdminChatsReaderV1>('chats')),
+      },
+    ]);
+    return { app, service };
+  };
+  it('offers a reader without stored text in the demo', async () => {
+    const { service } = await reader({ CSP_DEMO: 'true' }, [
+      admin,
+      chat,
+      adminChats,
+    ]);
+    expect(service).toMatchObject({
+      version: 1,
+      contentStored: false,
+      retentionDays: 30,
+    });
+    expect(
+      await service!.listForClassification({
+        lastActivityFrom: 0,
+        lastActivityTo: NOW + DAY * 3650,
+        limit: 10,
+      }),
+    ).toEqual({ items: [], next: null });
+  });
+  it('offers none without a store', async () => {
+    const { service } = await reader(
+      { ...OIDC, CSP_DEMO: 'false', CSP_CHAT_DEMO: 'true' },
+      [admin, chat, adminChats],
+    );
+    expect(service).toBeUndefined();
   });
 });
 
@@ -832,6 +878,116 @@ describe.each(stores)('%s store', (name, make) => {
       expect((await list(store)).items).toHaveLength(1);
     },
   );
+
+  it_(
+    'lists conversations for classification: keyset order, user text only, cut and capped',
+    async () => {
+      const store = await make();
+      const MIN = 60_000;
+      const [a, b, c, d] = [
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+      ];
+      for (let i = 0; i < 7; i++)
+        await store.record(
+          event({
+            conversationId: a,
+            at: NOW - 20 * MIN + i * 1000,
+            message: `Frage A${i}`,
+          }),
+        );
+      await store.record(
+        event({
+          conversationId: b,
+          at: NOW - 10 * MIN,
+          message: 'x'.repeat(1500),
+        }),
+      );
+      await store.record(
+        event({ conversationId: c, at: NOW - HOUR, message: 'Frage C' }),
+      );
+      // Same last activity as `b`: the id decides.
+      await store.record(
+        event({ conversationId: d, at: NOW - 10 * MIN, message: 'Frage D' }),
+      );
+      const query = {
+        lastActivityFrom: NOW - DAY,
+        lastActivityTo: NOW,
+        limit: 10,
+      };
+      const all = await store.listForClassification(query);
+      const tied = [b, d].sort();
+      expect(all.items.map((i) => i.id)).toEqual([c, a, ...tied]);
+      expect(all.next).toBeNull();
+      const first = all.items.find((i) => i.id === a)!;
+      expect(first.userMessages).toEqual([
+        'Frage A0',
+        'Frage A1',
+        'Frage A2',
+        'Frage A3',
+        'Frage A4',
+      ]);
+      expect(first.startedAt).toBe(NOW - 20 * MIN - 500);
+      expect(first.lastActivityAt).toBe(NOW - 20 * MIN + 6000);
+      expect(all.items.find((i) => i.id === b)!.userMessages[0]).toHaveLength(
+        1000,
+      );
+      // Assistant answers never appear.
+      expect(JSON.stringify(all)).not.toContain('Synthetische Antwort');
+      // Keyset paging reproduces the full order.
+      const one = await store.listForClassification({ ...query, limit: 2 });
+      expect(one.items.map((i) => i.id)).toEqual([c, a]);
+      expect(one.next).toEqual({ at: first.lastActivityAt, id: a });
+      const two = await store.listForClassification({
+        ...query,
+        limit: 2,
+        after: one.next!,
+      });
+      expect(two.items.map((i) => i.id)).toEqual(tied);
+      expect(two.next).toEqual({
+        at: NOW - 10 * MIN,
+        id: tied[1],
+      });
+      const three = await store.listForClassification({
+        ...query,
+        limit: 2,
+        after: two.next!,
+      });
+      expect(three).toEqual({ items: [], next: null });
+      // Bounds on the last activity: from and to are inclusive.
+      const ranged = await store.listForClassification({
+        ...query,
+        lastActivityFrom: NOW - HOUR,
+        lastActivityTo: NOW - 20 * MIN + 6000,
+      });
+      expect(ranged.items.map((i) => i.id)).toEqual([c, a]);
+      expect(
+        (
+          await store.listForClassification({
+            ...query,
+            lastActivityTo: NOW - HOUR - 1,
+          })
+        ).items,
+      ).toEqual([]);
+    },
+  );
+
+  it_(
+    'lists nothing for classification when no content is stored',
+    async () => {
+      const store = await make({ storeContent: false });
+      await store.record(event({ message: 'Frage' }));
+      expect(
+        await store.listForClassification({
+          lastActivityFrom: 0,
+          lastActivityTo: NOW,
+          limit: 10,
+        }),
+      ).toEqual({ items: [], next: null });
+    },
+  );
 });
 
 describe('memory store bounds', () => {
@@ -1147,6 +1303,8 @@ describe('recording', () => {
           requireDb: () => {
             throw new Error('unused');
           },
+          provideService: () => {},
+          service: () => undefined,
         } as AdminContext;
       },
     };

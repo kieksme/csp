@@ -38,7 +38,10 @@
     "id": "signl4",
     "sdkVersion": "^1.2.0",
     "browser": "./browser",
-    "server": "./server"
+    "server": "./server",
+    "optionalRequires": [
+      "admin-tickets"
+    ]
   },
   "repository": {
     "type": "git",

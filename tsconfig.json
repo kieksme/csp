@@ -20,6 +20,12 @@
       "@kieksme/csp-plugin-admin-chats/*": [
         "./packages/plugin-admin-chats/src/*"
       ],
+      "@kieksme/csp-plugin-admin-tickets/*": [
+        "./packages/plugin-admin-tickets/src/*"
+      ],
+      "@kieksme/csp-plugin-admin-topics/*": [
+        "./packages/plugin-admin-topics/src/*"
+      ],
       "@kieksme/csp-plugin-admin-realtime/*": [
         "./packages/plugin-admin-realtime/src/*"
       ],

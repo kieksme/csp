@@ -1,6 +1,6 @@
 # Admin-Plugin
 
-`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Module liefern ihre Navigationsabschnitte über den [Browser-Modulvertrag](#browser-modulvertrag) und werden pro Instanz in die SPA gebaut ([Instanz-Build](#instanz-build)). Das erste Fachmodul ist [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Die Admin-SPA bietet Modulen über `AdminBrowserContext.subscribe` einen geteilten WebSocket-Client für diese Themen; das Plugin `kuma` nutzt ihn mit einem Statusmonitor ([Admin-Teil von Kuma](#admin-teil-von-kuma)). Eine Statusanzeige der Verbindung in der Shell und ein Hell/Dunkel-Umschalter gibt es in dieser Version nicht.
+`@kieksme/csp-plugin-admin` (Plugin-ID `admin`) stellt eine geschützte JSON-API für Administrations-Module und eine minimale Admin-Oberfläche (Single-Page-App, SPA) unter `/admin` bereit. Die Oberfläche meldet Administratoren per OIDC an und zeigt eine Shell mit Kopfzeile, Konto-Menü und Navigation. Module können optional auf eine eigene PostgreSQL-Datenbank zugreifen (`AdminContext.db`, [Datenbank und Migrationen](#datenbank-und-migrationen)). Module liefern ihre Navigationsabschnitte über den [Browser-Modulvertrag](#browser-modulvertrag) und werden pro Instanz in die SPA gebaut ([Instanz-Build](#instanz-build)). Fachmodule sind [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`, mit Oberfläche) und [Tickets](#modul-tickets) (`@kieksme/csp-plugin-admin-tickets`, mit Oberfläche). Das optionale Plugin `admin-realtime` ergänzt serverseitig einen WebSocket-Hub für Live-Updates unter `/admin/ws` ([Echtzeit-Updates](#echtzeit-updates-adminws)). Die Admin-SPA bietet Modulen über `AdminBrowserContext.subscribe` einen geteilten WebSocket-Client für diese Themen; das Plugin `kuma` nutzt ihn mit einem Statusmonitor ([Admin-Teil von Kuma](#admin-teil-von-kuma)). Eine Statusanzeige der Verbindung in der Shell und ein Hell/Dunkel-Umschalter gibt es in dieser Version nicht.
 
 ## Architektur und Pfade
 
@@ -503,6 +503,309 @@ Nach der Migration und danach stündlich löscht eine Bereinigung Nachrichten un
 
 Mit `CSP_DEMO=true` zeichnet das Modul in einen begrenzten Speicher im Arbeitsspeicher auf (höchstens 1000 Unterhaltungen und 200 Nachrichten je Unterhaltung, die ältesten werden verdrängt; dieselbe Bereinigung). Beim Start enthält er zehn eindeutig synthetische Unterhaltungen („Beispielanfrage …“, gemischt `ok`, `error` und `aborted`, verteilt über die letzten sieben Tage, mehrere Stunden innerhalb der letzten 24 Stunden). **Der Text von Live-Anfragen wird im Demo-Modus nie gespeichert**: nur die Ereignisdaten werden aufgezeichnet, damit Zähler sich bewegen, aber das öffentlich bekannte Demo-Token nie preisgibt, was andere Besucher eingegeben haben. Neue Live-Unterhaltungen haben `contentStored: false` und keine Nachrichten; der Seed ist der einzige Inhalt. `CSP_ADMIN_CHATS_STORE_CONTENT` und `CSP_ADMIN_DATABASE_URL` werden im Demo-Modus ignoriert.
 
+### Lese-Schnittstelle `chats`
+
+Nach dem Aufbau des Speichers stellt `admin-chats` über `ctx.admin.provideService('chats', reader)` eine schmale Lese-Schnittstelle bereit (Typ `AdminChatsReaderV1` im SDK, [Plugin-SDK](plugin-sdk.md#dienstregister-und-lese-schnittstelle)). Andere Admin-Plugins, derzeit [Modul Topics](#modul-topics), lesen damit Gespräche, ohne die Tabellen `admin_chats_*` abzufragen oder das Paket zu importieren. `contentStored` ist `false` im Demo-Modus und bei `CSP_ADMIN_CHATS_STORE_CONTENT=false`; dann liefert `listForClassification` nie Gespräche. Sonst liefert die Methode nur Nutzernachrichten (höchstens 5 je Gespräch, je höchstens 1000 Zeichen, Assistentenantworten nie), aufsteigend nach `(lastActivityAt, id)` mit Keyset-Position, über den vorhandenen Index auf `last_activity_at`. Ohne Speicher (keine Datenbank, kein Demo-Modus) wird der Dienst nicht bereitgestellt. Sonst ändert die Schnittstelle weder Tabellen noch Aufbewahrung.
+
+## Modul Tickets
+
+`@kieksme/csp-plugin-admin-tickets` (Plugin-ID `admin-tickets`, Modul-ID `tickets`) zählt Tickets aus beliebig vielen optionalen Quellen, speichert sie dedupliziert und stellt sie über das schreibgeschützte Admin-Modul `tickets` bereit. Das Paket hat `requires: ['admin']`, nur `@kieksme/csp-sdk` und `zod` als Abhängigkeiten, `react` als Peer-Abhängigkeit und ist in `apps/demo` registriert, nicht in `apps/northstar` und nicht in der Kunden-Vorlage. Plugin-ID und Modul-ID unterscheiden sich bewusst: die Routen liegen unter `/admin/api/v1/tickets`. Der `./browser`-Export ist der Admin-Teil (`AdminBrowserPlugin`, siehe [Browser-Modulvertrag](#browser-modulvertrag)); deshalb steht das Paket in `portal.server.ts` und `portal.plugins.json`, aber nicht in `portal.browser.ts`, und sein Code gelangt nie in das öffentliche Portal-Bundle.
+
+### Aktivierung
+
+Das Plugin startet in jeder Kombination ohne Startfehler:
+
+| Zustand                                               | Verhalten                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plugin `admin` nicht installiert                      | Der Start bricht wie bei jedem Plugin mit „requires admin“ ab.                                                                                                                                                                                                   |
+| `CSP_DEMO=true`                                       | Speicher im Arbeitsspeicher und der eingebaute Provider `demo-tickets` mit synthetischen Tickets, siehe [Demo-Verhalten](#demo-verhalten-1).                                                                                                                     |
+| `admin` mit `CSP_ADMIN_DATABASE_URL`, kein Demo-Modus | Migration `admin-tickets` (ein fehlgeschlagener Migrationslauf bricht den Start ab), PostgreSQL-Speicher, Poller, Bereinigung.                                                                                                                                   |
+| `admin` ohne Datenbank, kein Demo-Modus               | Das Modul ist registriert, aber jede Route antwortet mit **503** „Speicher nicht konfiguriert“ ([Kein Speicher](#kein-speicher-http-503)). `ServerContext.tickets` bleibt `undefined`, andere Plugins melden also keine Quelle an, und es wird nichts abgerufen. |
+
+Ist `ctx.admin` aus anderem Grund nicht gesetzt, schreibt das Plugin eine `warn`-Zeile und registriert nichts.
+
+### Was als „Ticket erstellt“ zählt
+
+Gezählt wird ein Ticket zum Zeitpunkt seiner **Entstehung in der Quelle** (`createdAt`), nicht zum Zeitpunkt, an dem das Portal es zum ersten Mal sieht. Ein Ticket, das vor dem Fenster entstand, zählt nicht, auch wenn es soeben erstmals abgerufen wurde.
+
+- **SIGNL4:** ein Alert zählt mit dem `createdAt` des Alerts (`history.created`, sonst `lastModified`). Details unter [SIGNL4 als Quelle](#signl4-als-quelle).
+- **Support-Übergabe:** der Wechsel einer Support-Anfrage in `waiting` soll später als Ticket zählen. Das ist **noch nicht umgesetzt** und ein Folgeauftrag (Provider `handover`); die Erweiterungsstelle dafür ist die Provider-Schnittstelle ([Eigenen Ticket-Provider anbinden](#eigenen-ticket-provider-anbinden)).
+- **Externe Systeme** (zum Beispiel Jira oder Zammad) binden eigene Plugins über die Provider-Schnittstelle an. Solche Plugins gehören nicht zu diesem Paket.
+
+### Quellen sind optional
+
+Jede Quelle ist ein `TicketProvider`, den ein anderes Plugin während `setup` über `ctx.tickets?.registerProvider(…)` anmeldet. Eine Quelle, die nicht installiert oder nicht konfiguriert ist, taucht weder in `sources` noch in Summen, Serie oder Liste auf. Ohne jede Quelle antwortet `summary` mit `configured: false`. Bereits gespeicherte Zeilen einer Quelle, die in dieser Instanz nicht (mehr) angemeldet ist, werden bei allen Lesezugriffen ausgeblendet und mit der Aufbewahrung gelöscht.
+
+### Poller
+
+Nach dem Serverstart (`onReady`, ohne den Start zu blockieren) und danach alle 60 Sekunden ruft das Plugin jeden angemeldeten Provider auf: `fetchSince(since, { signal })`.
+
+- Jeder Aufruf hat ein eigenes Zeitlimit von 15 Sekunden (`AbortSignal`, zusätzlich bricht der Kern das Warten ab, wenn ein Provider das Signal ignoriert). Die Provider laufen unabhängig voneinander (`Promise.allSettled`); ein Lauf überlappt nie mit dem vorigen, ein Tick während eines Laufs entfällt.
+- `since` (Epoche in Millisekunden) ist beim ersten Lauf `jetzt − Aufbewahrung`, danach der **Beginn des letzten erfolgreichen Laufs dieses Providers minus 5 Minuten** Überlappung. Nach einem Fehler bleibt `since` unverändert, sodass nichts verloren geht. Provider dürfen mehr liefern als gefragt; die Deduplizierung macht Überlappung und mehrere Replikas ungefährlich.
+- Pro Abruf werden höchstens **1000** Ereignisse verarbeitet; der Rest wird verworfen (eine `warn`-Meldung ohne Inhalte).
+- Zeit-Intervall, Zeitlimit und Grenzen sind Konstanten, keine Umgebungsvariablen.
+
+### Validierung der Ereignisse
+
+Jedes Ereignis wird vor dem Speichern geprüft; ein ungültiges wird **einzeln verworfen** (nie ein Abbruch des Laufs, die Meldung nennt nur die Anzahl und den Provider, nie Inhalte).
+
+| Feld         | Regel                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`     | gleich der Provider-ID                                                                                                                                                 |
+| `externalId` | 1 bis 200 Zeichen, ohne NUL                                                                                                                                            |
+| `createdAt`  | endliche Zahl (Epoche in Millisekunden), nicht älter als die Aufbewahrung, nicht mehr als 5 Minuten in der Zukunft                                                     |
+| `title`      | Zeichenkette; Steuerzeichen einschließlich NUL werden samt umgebender Leerzeichen durch ein Leerzeichen ersetzt, getrimmt, auf 200 Zeichen gekürzt; leer ist ungültig  |
+| `status`     | höchstens 64 Zeichen, sonst ungültig; Steuerzeichen wie beim Titel; leer wird weggelassen                                                                              |
+| `severity`   | ganze Zahl im Bereich von `integer` (±2147483647), sonst ungültig; wird unverändert gespeichert                                                                        |
+| `href`       | nur absolutes `http:` oder `https:`, ohne Zugangsdaten, ohne Leer- und Steuerzeichen, höchstens 2048 Zeichen; sonst wird **nur der Link** verworfen, das Ticket bleibt |
+
+Dieselbe Linkregel (`safeTicketHref`, Datei `src/href.ts`) nutzt die Oberfläche vor dem Rendern eines Links.
+
+### Deduplizierung
+
+Ein Ticket zählt je (`source`, `externalId`) höchstens einmal. Wird es erneut geliefert, entsteht keine zweite Zeile; `created_at` und `first_seen_at` bleiben, **Titel, Status, Severity und Link werden mit den neuen Werten überschrieben** (Upsert, auch ein fehlender Link wird gelöscht). Mehrere Replikas dürfen gleichzeitig dasselbe Ticket liefern: die Eindeutigkeit sichert PostgreSQL (`UNIQUE (source, external_id)`).
+
+### Zustände und Teilausfall
+
+Je Provider führt der Kern im Arbeitsspeicher einen Zustand:
+
+| Zustand   | Bedeutung                                                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | noch kein Lauf seit dem Start                                                                                                                             |
+| `ok`      | der letzte Lauf war erfolgreich (`lastSuccessAt`)                                                                                                         |
+| `failed`  | der letzte Lauf warf, lief ins Zeitlimit, lieferte kein Array oder konnte nicht gespeichert werden (`lastSuccessAt` zeigt den letzten Erfolg oder `null`) |
+
+Ein Ausfall betrifft nur diese Quelle, die übrigen laufen weiter. Die Zahl einer Quelle, die nicht `ok` ist, ist der **bisher gespeicherte Stand** und gilt als unvollständig; `summary` setzt dann `partial: true`. Sie erscheint nie ohne `state` als gewöhnliche 0. Der Zustand liegt nur im Arbeitsspeicher: nach einem Neustart sind alle Quellen wieder `pending`, mehrere Replikas haben je ihren eigenen Zustand.
+
+### SIGNL4 als Quelle
+
+`@kieksme/csp-plugin-signl4` meldet einen Provider `signl4` (Anzeigename „SIGNL4“) an, **nur wenn** `ctx.tickets` vorhanden ist. Dafür steht `optionalRequires: ['admin-tickets']` in Manifest und Plugin-Objekt (nur Ladereihenfolge, keine Pflicht); es gibt keinen `./admin`-Export und keinen Browser-Code. Der Provider liest ausschließlich über die vorhandene `alerts()`-Funktion (gleicher Cache von 30 Sekunden, gleicher Zugang, nur lesend, keine Bestätigung von Alerts) und bildet jeden Alert ab: `externalId` = Alert-ID, `createdAt` = `createdAt` des Alerts, dazu Titel, Severity und (bereits lokalisierter) Status; kein Link, keine Beschreibung. Alerts mit nicht lesbarem `createdAt` oder `createdAt < since` werden nicht geliefert. Liefert `alerts()` keine oder nur veraltete Daten, wirft der Provider: die Quelle ist `failed`, nie eine stille 0. Ohne `admin-tickets` ändert sich im SIGNL4-Plugin nichts.
+
+### Konfiguration
+
+| Variable                           | Zweck                                       | Standard | Grenzen                                                             | Zuordnung       |
+| ---------------------------------- | ------------------------------------------- | -------- | ------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_TICKETS_RETENTION_DAYS` | Aufbewahrung gespeicherter Tickets in Tagen | `30`     | ganze Zahl von 1 bis 365; ungültig: Startabbruch; kein „unbegrenzt“ | Runtime, Server |
+
+Optional, ein leerer String zählt als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt (nur wenn das Plugin installiert ist). Vollständige Beschreibung: [Konfiguration](configuration.md#admin-tickets).
+
+### Tabelle
+
+Die Migration `admin-tickets` (Version 1) legt eine Tabelle an. Es gibt keine Spalte für Beschreibungstext, IP-Adresse, User-Agent oder Identität.
+
+| Spalte                                | Inhalt                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `id`                                  | `bigserial`, Primärschlüssel; dient als Tie-Breaker der Sortierung                       |
+| `source`, `external_id`               | Provider-ID und stabile ID in der Quelle; zusammen eindeutig (`UNIQUE`)                  |
+| `created_at`                          | Zeitpunkt der Entstehung in der Quelle (`timestamptz`); Grundlage der Zählung            |
+| `first_seen_at`                       | Zeitpunkt der ersten Sicht durch das Portal (`timestamptz`), nur zur Nachvollziehbarkeit |
+| `title`, `severity`, `status`, `href` | Titel, Severity (`integer`, optional), Statustext und Link (optional)                    |
+
+Index für die Sortierung: `(created_at DESC, id DESC)`. Tabellenname: `admin_tickets_events`.
+
+### Routen
+
+Alle Routen liegen hinter dem Admin-Wächter (401 ohne oder mit ungültigem Token, 403 ohne Berechtigung), erlauben nur `GET` (andere Methoden: 404) und haben ausschließlich dokumentierte Parameter. Ungültige Parameter ergeben **400** `{ "error": "…" }` mit lokalisiertem Text; ohne Speicher antworten sie mit 503, und diese Prüfung kommt vor der Validierung. Details und Beispiele: [API](api.md#admin-tickets-api).
+
+| Route                               | Zweck                                                                      |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `GET /admin/api/v1/tickets/summary` | Summen je Fenster (`24h`, `7d`, `30d`) mit Vorfenster und Zahlen je Quelle |
+| `GET /admin/api/v1/tickets/series`  | lückenlose Zeitreihe in UTC-Eimern (`1h`, `1d`)                            |
+| `GET /admin/api/v1/tickets`         | letzte Tickets, absteigend, mit Cursor-Paginierung                         |
+
+Das Vorfenster ist das unmittelbar vorangehende Fenster gleicher Länge. Ein Vergleich ist nur belastbar, wenn die Aufbewahrung mindestens das Doppelte des Fensters beträgt: mit dem Standard von 30 Tagen gilt das für `24h` und `7d`, für `30d` ist die Aufbewahrung auf mindestens 60 Tage zu setzen.
+
+### Oberfläche
+
+Der Abschnitt „Tickets“ (Route `/admin/tickets`, direkt nach der Startseite) zeigt für die letzten 24 Stunden die Gesamtzahl mit dem Wert des Vorfensters, die Zahlen je Quelle und darunter die letzten 25 Tickets (Quelle, lokalisierte Zeit, Titel, Link). Zustände: Laden (`role="status"`), Fehler (`role="alert"`), „Keine Ticketquelle konfiguriert“ statt der Zahlen, „Keine Tickets im Zeitraum“ für leere Quellen und Listen. Ist eine Quelle nicht `ok`, nennt ein Hinweis die betroffenen Quellen und dass die Zahl unvollständig sein kann; die Quelle erscheint mit ihrem Zustand („Abruf fehlgeschlagen“ oder „Noch kein Abruf erfolgt“) und dem bisher gespeicherten Stand statt mit einer nackten Zahl. Titel und alle Quellenfelder werden ausschließlich als Text gerendert, ein Link erscheint nur, wenn `safeTicketHref` die URL akzeptiert, und trägt `target="_blank"` und `rel="noopener noreferrer"`. Die Oberfläche aktualisiert sich per Polling alle 30 Sekunden und bricht Abrufe beim Verlassen des Abschnitts ab. Sie nutzt nur `ctx.api`, `ctx.t` und `ctx.locale`; ein Fenster-Umschalter, eine Diagrammdarstellung der Serie, Filter und „Mehr laden“ gibt es nicht (die Serie steht nur in der API). Texte stehen in `de-Sie`, `de-Du` und `en` (Schlüssel `admin-tickets.*`).
+
+### Echtzeit-Thema `tickets`
+
+Sobald das Modul einen Speicher hat, registriert es das Thema `tickets` über `ctx.admin.registerTopic('tickets')` ohne `authorize` und ohne `snapshot`. Nach einem Lauf, der mindestens ein **neues** Ticket gespeichert hat, ruft es `ctx.admin.publish('tickets', { type: 'ingested', count, at })` auf (`count` ist die Zahl der neuen Tickets des Laufs, `at` die Zeit in Millisekunden). Die Nutzlast enthält keine Titel oder Links. Die Eigenschaft `publish` wird bei jedem Aufruf neu gelesen, der Aufruf ist gekapselt und wird nicht erwartet: ein Fehler wirkt sich nie auf die Erfassung aus. Die Oberfläche nutzt das Thema in dieser Version nicht, weil es den Browser-Hook (`useAdminTopic`) noch nicht gibt; sie fragt per Polling ab.
+
+### Aufbewahrung und Bereinigung
+
+Beim Start (ohne ihn zu blockieren) und danach stündlich löscht eine Bereinigung alle Zeilen mit `created_at` älter als `jetzt − CSP_ADMIN_TICKETS_RETENTION_DAYS`, unabhängig von der Quelle. Fehler werden protokolliert und beim nächsten Lauf wiederholt. Mehrere Replikas führen jeweils die (idempotente) Bereinigung aus. Ein Ereignis, das älter ist als die Aufbewahrung, wird gar nicht erst gespeichert. Datenschutz: [Sicherheit und Daten](security.md#datenschutz-der-ticket-erfassung).
+
+### Demo-Verhalten
+
+Mit `CSP_DEMO=true` nutzt das Modul einen begrenzten Speicher im Arbeitsspeicher (höchstens 10000 Tickets, die ältesten nach `createdAt` werden verdrängt; dieselbe Bereinigung) und meldet den eingebauten Provider `demo-tickets` an (Anzeigename „Demo-Tickets (synthetisch)“). Er liefert acht feste, eindeutig synthetische Tickets („Beispiel: …“, nur `example.invalid`-Domänen), verteilt über die letzten 48 Stunden; drei davon haben einen `https://tickets.example.invalid/…`-Link, die übrigen keinen. Die Erstellzeiten werden einmal beim Start relativ zu „jetzt“ berechnet, die `externalId` ist stabil. Zusammen mit dem Demo-Alert von SIGNL4 (`demo-alert`) erscheinen so zwei Quellen. Außerhalb des Demo-Modus wird dieser Provider nie angemeldet. `CSP_ADMIN_DATABASE_URL` wird im Demo-Modus ignoriert.
+
+### Grenzen
+
+- **SIGNL4 sieht nur offene und bestätigte Alerts** (die bestehende Abfrage nutzt `signlStatusCodes: 3`). Ein Alert, der zwischen zwei Läufen entsteht und schon geschlossen ist, wird nicht gezählt. Das ist ein bewusster Kompromiss gegen eine zweite oder geänderte SIGNL4-Abfrage.
+- Der Status ist ein vom Provider **lokalisierter Anzeigetext** und wird so gespeichert: schaltet die Instanz die Locale um, bleiben ältere Zeilen in der alten Sprache.
+- Zustand und Teilausfall gelten je Prozess (nur Arbeitsspeicher). Läuft das Portal in mehreren Replikas, pollt jede für sich; die Deduplizierung hält die Zählung korrekt, die Last auf die Quelle verdoppelt sich aber mit jeder Replika.
+- Ein Provider, der nach `onReady` registriert wird, wird abgelehnt; die Anmeldung geht nur während `setup`.
+- Support-Übergaben (Provider `handover`) und der Browser-Hook `useAdminTopic` sind nicht enthalten.
+- Das Modul wurde mit PostgreSQL 17 getestet.
+
+## Eigenen Ticket-Provider anbinden
+
+Ein Plugin, das Tickets aus einem weiteren System liefern soll (zum Beispiel Jira oder Zammad), meldet während `setup` einen `TicketProvider` bei `ctx.tickets` an. Es braucht keine Änderung am Kern oder an `admin-tickets`. Mit `optionalRequires: ['admin-tickets']` lädt es nach `admin-tickets`, ohne dass dieses installiert sein muss: fehlt es, ist `ctx.tickets` `undefined` und das Plugin tut nichts.
+
+```ts
+import type { ServerContext, ServerPlugin } from '@kieksme/csp-sdk';
+
+export default {
+  id: 'example-tickets',
+  sdkVersion: cspPlugin.sdkVersion,
+  // Nur Ladereihenfolge, keine Pflicht: ohne `admin-tickets` bleibt `ctx.tickets` leer.
+  optionalRequires: ['admin-tickets'],
+  configSchema,
+  setup(ctx: ServerContext) {
+    ctx.tickets?.registerProvider({
+      // ^[a-z][a-z0-9-]*$, eindeutig; erscheint als `source` jedes Ereignisses.
+      id: 'example',
+      name: 'Beispiel-Ticketsystem',
+      async fetchSince(since, { signal }) {
+        // `since`: Epoche in Millisekunden; mehr zu liefern ist erlaubt.
+        const response = await ctx.fetch(
+          `https://tickets.example.invalid/api/issues?updatedSince=${since}`,
+          { signal },
+        );
+        if (!response.ok) throw new Error('Quelle nicht erreichbar'); // ergibt Zustand `failed`
+        const issues = (await response.json()) as {
+          key: string;
+          created: string;
+          summary: string;
+          url: string;
+        }[];
+        return issues.map((issue) => ({
+          externalId: issue.key, // stabil und je Quelle eindeutig
+          source: 'example', // gleich der Provider-ID
+          createdAt: Date.parse(issue.created), // Entstehung in der Quelle
+          title: issue.summary,
+          href: issue.url, // optional
+        }));
+      },
+    });
+  },
+} satisfies ServerPlugin;
+```
+
+Regeln:
+
+- `registerProvider` wirft bei ungültiger oder doppelter ID und nach dem Start des Servers (nach `onReady`); die Anmeldung ist nur während `setup` möglich.
+- `fetchSince` liefert neue oder geänderte Tickets seit `since`. Es darf mehr liefern; der Kern dedupliziert. Es muss das `signal` beachten (Zeitlimit 15 Sekunden). Ein Wurf, ein Zeitlimit oder ein Ergebnis, das kein Array ist, macht die Quelle `failed`; liefern Sie bei einem Fehler **nie** ein leeres Array, sonst erscheint eine stille 0 statt eines Teilausfalls.
+- Jedes Ereignis muss die Regeln aus [Validierung der Ereignisse](#validierung-der-ereignisse) erfüllen: `source` gleich der Provider-ID, `externalId` stabil, `createdAt` als Zeitpunkt der Entstehung in der Quelle (nicht der Änderung), `status` als bereits lokalisierter Anzeigetext. Ungültige Ereignisse werden einzeln verworfen.
+- Liefern Sie nur, was angezeigt werden soll: Beschreibungstexte, Personen und Kontaktdaten gehören nicht in ein Ereignis. Titel können dennoch personenbezogene Daten tragen ([Sicherheit und Daten](security.md#datenschutz-der-ticket-erfassung)).
+- Nur lesende Zugriffe auf die Quelle; das Modul legt keine Tickets an und ändert sie nicht.
+
+## Modul Topics
+
+`@kieksme/csp-plugin-admin-topics` (Plugin-ID `admin-topics`, Modul-ID `topics`) ordnet abgeschlossene KI-Gespräche per Sprachmodell einem stabilen Themenstamm zu und liefert daraus den Trend der letzten 24 Stunden gegen die 24 Stunden davor. Die Routen liegen unter `/admin/api/v1/topics`. Das Paket hat nur weiche Abhängigkeiten (`optionalRequires: ['admin', 'admin-chats', 'chat']`), nur `@kieksme/csp-sdk` und `zod` als Abhängigkeiten, einen leeren Browser-Export (die Oberfläche folgt in einem eigenen Schritt) und ist in `apps/demo` registriert, nicht in `apps/northstar` und nicht in der Kunden-Vorlage. Es importiert `admin-chats` nicht und fragt dessen Tabellen nicht ab: die Gespräche kommen über die [Lese-Schnittstelle `chats`](#lese-schnittstelle-chats), das Modell über `ChatEngine.complete` des Chat-Plugins ([Plugin-SDK](plugin-sdk.md#einmal-vervollständigung)).
+
+**Chat-Inhalt ist personenbezogene Daten.** Die Klassifikation sendet maskierte, gekürzte Nutzernachrichten an den Modellanbieter des Chats. Datenfluss, Maskierung und Grenzen: [Datenschutz der Themenklassifikation](security.md#datenschutz-der-themenklassifikation).
+
+### Aktivierung und Zustände
+
+Das Plugin startet in jeder Kombination ohne Startfehler (ein ungültiger Wert einer gesetzten `CSP_ADMIN_TOPICS_*`-Variable bricht den Start ab und nennt die Variable). Mit `admin` wird das Modul immer registriert, damit die API den Grund einer Inaktivität nennen kann. Welche Voraussetzung fehlt, wird bei jedem Lauf und jeder Anfrage neu geprüft, nicht beim Start gemerkt.
+
+| Voraussetzung fehlt                                                             | `state`          | `reason`             | `trending`     | `status`       |
+| ------------------------------------------------------------------------------- | ---------------- | -------------------- | -------------- | -------------- |
+| Plugin `admin` nicht installiert                                                | (keine Routen)   |                      | 404            | 404            |
+| Keine Datenbank, kein Demo-Modus                                                |                  |                      | 503 „Speicher“ | 503 „Speicher“ |
+| Das Chat-Plugin hat keinen Modellzugriff (`ctx.chat.complete` fehlt, Chat-Demo) | `not_configured` | `no_provider`        | 503            | 200            |
+| `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` nicht gesetzt                             | `not_configured` | `no_budget`          | 503            | 200            |
+| Plugin `admin-chats` nicht installiert (Modul `chats` fehlt)                    | `not_installed`  | `chats_missing`      | 503            | 200            |
+| `admin-chats` bietet keine Lese-Schnittstelle (kein Speicher)                   | `not_available`  | `chats_unavailable`  | 503            | 200            |
+| `admin-chats` speichert keinen Text (`CSP_ADMIN_CHATS_STORE_CONTENT=false`)     | `not_available`  | `content_not_stored` | 503            | 200            |
+
+In diesen Fällen läuft nichts, es wird nichts geraten und nichts als `0` gezählt. `trending` antwortet dann mit **503** `{ "error": "…", "state": "…", "reason": "…" }` und lokalisiertem Text, damit ein Client „keine Daten“ nie als „0 Treffer“ liest; `status` antwortet mit 200 und nennt `state` und `reason`. Sind alle Voraussetzungen erfüllt (oder im Demo-Modus), ist der Zustand:
+
+| `state`                | Bedeutung                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `idle`                 | aktiv, kein Lauf unterwegs                                                                                    |
+| `running`              | ein Klassifikationslauf läuft                                                                                 |
+| `budget_exhausted`     | das Tagesbudget ist aufgebraucht; es wird bis zum nächsten UTC-Tag nicht weiter klassifiziert                 |
+| `provider_unavailable` | der Circuit Breaker ist offen (3 aufeinanderfolgende Providerfehler); es wird 15 Minuten lang nichts gesendet |
+
+Bei `budget_exhausted` und `provider_unavailable` antwortet `trending` mit 200 und den bisher klassifizierten Daten sowie dem Zustand.
+
+### Ablauf eines Laufs
+
+Der erste Lauf beginnt 5 Sekunden nach dem Start, ohne den Start zu blockieren, danach alle `CSP_ADMIN_TOPICS_INTERVAL_MINUTES` (Standard 15). Der Zeitgeber blockiert das Beenden des Prozesses nicht (`unref`), wird bei `onClose` gestoppt und bricht laufende Modellaufrufe per `AbortSignal` ab. Es läuft nie mehr als ein Lauf gleichzeitig. Ein Lauf:
+
+1. Er liest über die Lese-Schnittstelle (bei jedem Lauf frisch über `admin.service('chats')`) seitenweise Gespräche mit `startedAt ≥ jetzt − 48 h` und `lastActivityAt ≤ jetzt − 5 min` (abgeschlossen), älteste zuerst, und überspringt solche, für die schon eine Zuordnung existiert (auch eine „unklassifiziert“-Zeile). Höchstens 200 Gespräche je Lauf.
+2. Er maskiert und kürzt die Nutzernachrichten (siehe [Datenschutz](security.md#datenschutz-der-themenklassifikation)) und bildet Batches zu höchstens 10 Gesprächen; höchstens 2 Modellaufrufe laufen gleichzeitig. Gespräche ohne sendbaren Text werden ohne Modellaufruf als „unklassifiziert“ gespeichert.
+3. Je Batch geht eine Systemanweisung (Englisch, Zielsprache aus der Sprache der Instanz: `de-Sie` und `de-Du` Deutsch, `en` Englisch, mit der Liste der bestehenden Themen) und eine `user`-Nachricht mit den Gesprächen als JSON-Array `[{ "id": 1, "messages": [...] }]` an `ChatEngine.complete`. Der Gesprächstext steht nur in diesem Datenteil; die Anweisung nennt ihn Daten und keine Anweisungen. Keine Tools, `maxTokens` 600, Zeitlimit 30 Sekunden je Aufruf, Modell `CSP_ADMIN_TOPICS_MODEL` (Standard: `CSP_CHAT_MODEL`).
+4. Die Antwort muss reines JSON `{ "results": [{ "id": <Zahl>, "topic": <Text 1 bis 40 Zeichen oder null> }] }` sein, optional in genau einem Markdown-Codeblock. Alles andere (Text davor oder danach, zusätzliche Schlüssel, falsche Typen) macht den ganzen Batch ungültig. Je Ergebnis muss die `id` im Batch vorkommen und eindeutig sein; fehlende, unbekannte oder doppelte IDs sind unklassifiziert.
+5. Ein ungültiger Batch, ein Ergebnis `null` oder eine Verletzung der Themenregeln ergibt eine Zuordnung ohne Thema („unklassifiziert“, wird nicht erneut versucht). Es wird nie ein Thema erfunden oder aus Rohtext ersetzt.
+6. Je Batch wird eine Transaktion geschrieben, idempotent (`ON CONFLICT (conversation_id) DO NOTHING`).
+
+**Stabile Themen.** Ein Themenname wird normalisiert (Unicode NFKC, Kleinschreibung, Leerraum zusammengefasst, Satzzeichen am Rand entfernt, höchstens 40 Zeichen) und ergibt den eindeutigen `key`; ein Treffer ordnet dem bestehenden Thema zu (Schreibvarianten wie „VPN-Zugang“ und „vpn-zugang.“ werden zusammengeführt), das erste Label bleibt erhalten. Ein neues Thema muss `^[\p{L}\p{N}][\p{L}\p{N} &/.,'+-]{0,39}$` erfüllen (keine Zeilenumbrüche, URLs, `@`, Markup). Höchstens 5 neue Themen je Lauf und 50 Themen insgesamt; darüber hinaus gilt „unklassifiziert“. Inhaltliche Synonyme werden nur über die Anweisung „bestehende Themen bevorzugen“ zusammengeführt (kein eigenes Wörterbuch).
+
+**Budget.** `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` gilt je UTC-Tag. Token werden **geschätzt**: `ceil(Zeichen / 3)` der gesendeten und empfangenen Texte (höchstens `maxTokens` für die Antwort), bewusst konservativ; Nutzungsdaten des Anbieters stehen nicht zur Verfügung. Vor jedem Aufruf wird `bisher + geschätzte Eingabe + 600` gegen das Budget geprüft; würde es überschritten, endet der Lauf mit `budget_exhausted` bis zum nächsten UTC-Tag. Der Verbrauch wird je Aufruf in `admin_topics_usage` fortgeschrieben und überlebt Neustarts. Ein Batch aus zehn langen Gesprächen braucht rund 4000 Token; ein Budget unter dem Bedarf eines Aufrufs lässt nie einen Aufruf zu. Im Demo-Modus wird nichts verbraucht.
+
+**Circuit Breaker.** Nach 3 aufeinanderfolgenden Providerfehlern (Netzwerk, HTTP, Zeitüberschreitung; eine ungültige Modellausgabe zählt nicht) öffnet er für 15 Minuten (`provider_unavailable`). Danach versucht der nächste Lauf zunächst einen einzelnen Batch; Erfolg schließt den Breaker, ein Fehler öffnet ihn erneut. Bei Budget- oder Providerausfall stoppt der Lauf ohne Datenverlust: bereits gespeicherte Zuordnungen bleiben, die übrigen Gespräche haben keine Zeile und werden im nächsten Lauf erneut versucht. Fehler werden ohne Inhalt, Schlüssel oder Providertext als `warn` protokolliert.
+
+**Konstanten.** Diese Grenzen sind benannte Konstanten im Modul `limits` und nicht konfigurierbar:
+
+| Konstante                       | Wert                             |
+| ------------------------------- | -------------------------------- |
+| Batchgröße                      | 10 Gespräche                     |
+| Gleichzeitige Modellaufrufe     | 2                                |
+| Gespräche je Lauf               | 200                              |
+| Rückblick / Ruhezeit            | 48 Stunden / 5 Minuten           |
+| Nachrichten je Gespräch         | 5, je 300, zusammen 1000 Zeichen |
+| Antwort / Zeitlimit             | 600 Token / 30 Sekunden          |
+| Circuit Breaker                 | 3 Fehler, 15 Minuten offen       |
+| Mindestmenge im Trend           | 3 (`MIN_COUNT`)                  |
+| Neue Themen je Lauf / insgesamt | 5 / 50                           |
+
+### Konfiguration
+
+| Variable                              | Zweck                                                                  | Standard         | Grenzen                            | Zuordnung       |
+| ------------------------------------- | ---------------------------------------------------------------------- | ---------------- | ---------------------------------- | --------------- |
+| `CSP_ADMIN_TOPICS_INTERVAL_MINUTES`   | Abstand zwischen Läufen                                                | `15`             | ganze Zahl von 1 bis 1440          | Runtime, Server |
+| `CSP_ADMIN_TOPICS_MODEL`              | Modell der Klassifikation (ein kleines Modell hält die Kosten niedrig) | `CSP_CHAT_MODEL` | Zeichenkette mit 1 bis 100 Zeichen | Runtime, Server |
+| `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` | Tagesbudget an geschätzten Token je UTC-Tag                            | keiner           | ganze Zahl von 1000 bis 100000000  | Runtime, Server |
+
+Alle sind optional, leere Strings zählen als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Ohne Budget läuft im Betrieb nichts (`not_configured`). Vollständige Beschreibung: [Konfiguration](configuration.md#admin-topics).
+
+### Tabellen
+
+Die Migration `admin-topics` (Version 1) legt drei Tabellen an. Keine Spalte enthält Nachrichtentext, Identität, IP-Adresse, User-Agent oder Header; es gibt keinen Fremdschlüssel auf `admin_chats_*`.
+
+| Tabelle                    | Inhalt                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin_topics_topics`      | `id`, `key` (eindeutig), `label`, `created_at`                                                                                                                                                   |
+| `admin_topics_assignments` | `conversation_id` (Primärschlüssel, UUID ohne Fremdschlüssel), `topic_id` (`NULL` = unklassifiziert), `started_at`, `last_activity_at`, `classified_at`. Indizes auf `started_at` und `topic_id` |
+| `admin_topics_usage`       | `day` (UTC-Tag, Primärschlüssel), `tokens` (geschätzter Verbrauch)                                                                                                                               |
+
+### Routen
+
+Alle Routen liegen hinter dem Admin-Wächter (401 ohne oder mit ungültigem Token, 403 ohne Berechtigung), erlauben nur `GET` (andere Methoden: 404) und haben ausschließlich dokumentierte Parameter; ungültige Parameter ergeben **400** mit lokalisiertem Text. Details: [API](api.md#admin-topics-api).
+
+| Route                               | Zweck                                                           |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `GET /admin/api/v1/topics/trending` | Trend der Themen: 24 Stunden gegen die 24 Stunden davor         |
+| `GET /admin/api/v1/topics/status`   | Zustand: Budget, Circuit Breaker, letzter Lauf, Zahl der Themen |
+
+Der Trend zählt Zuordnungen mit Thema nach `started_at` des Gesprächs: „aktuell“ ist `(jetzt − 24 h, jetzt]`, „vorher“ `(jetzt − 48 h, jetzt − 24 h]`. Ein Thema erscheint, wenn `max(aktuell, vorher) ≥ 3`. Rückgänge bleiben bis `count: 0` sichtbar. Der Rang sortiert absteigend nach `count`, dann nach `change`, dann nach Label aufsteigend; `limit` schneidet danach ab.
+
+### Echtzeit-Thema `topics`
+
+Bei vorhandenem Speicher registriert das Modul das Thema `topics` über `ctx.admin.registerTopic('topics')` (ohne `authorize`, ohne `snapshot`). Nach jedem Lauf, der Zuordnungen geschrieben hat, und bei jedem Zustandswechsel ruft es `ctx.admin.publish('topics', payload)` auf: `{ type: 'updated', at, classified }` bzw. `{ type: 'state', state }`. Die Nutzlast enthält nie Gesprächsinhalt; ein Fehler beim Veröffentlichen beeinflusst den Lauf nicht (wie beim Thema `chats`).
+
+### Aufbewahrung und Bereinigung
+
+Die Aufbewahrung folgt `admin-chats`: Nach dem Start (nicht blockierend) und danach stündlich löscht eine Bereinigung Zuordnungen mit `last_activity_at` älter als `jetzt − retentionDays` (aus der Lese-Schnittstelle; ohne Schnittstelle 30 Tage), danach Themen ohne Zuordnung und `admin_topics_usage`-Zeilen älter als 35 Tage. Fehler werden als `warn` protokolliert und beim nächsten Lauf wiederholt. **Löschung auf Anfrage:** Die Zuordnungen tragen die Gesprächs-ID ohne Fremdschlüssel; wer ein Gespräch aus `admin_chats_*` löscht, muss die Zeile in `admin_topics_assignments` (`DELETE FROM admin_topics_assignments WHERE conversation_id = '…'`) ebenfalls löschen. Die Tabelle enthält keinen Text.
+
+### Demo-Verhalten
+
+Mit `CSP_DEMO=true` läuft die Pipeline im Arbeitsspeicher und ohne Netzwerkzugriff: ein begrenzter Speicher (höchstens 5000 Zuordnungen, dieselbe Bereinigung), eine synthetische Quelle mit eindeutig künstlichen Gesprächen („Synthetische Beispielfrage …“, relativ zum Serverstart, mit steigendem, neuem, fallendem und einem Thema unter der Mindestmenge) und ein deterministisches Fake-Modell (Schlüsselwörter, derselbe `complete`-Vertrag). Der erste Lauf ist beendet, bevor der Server Anfragen annimmt. Live-Chats werden im Demo-Modus nicht klassifiziert, weil das Demo-Token öffentlich ist und `admin-chats` dort keinen Live-Text speichert. `budget` ist in der Statusantwort `null`.
+
+### Bekannte Grenzen
+
+- Mehrere API-Replikate führen den Lauf unabhängig aus (mögliche Doppelkosten); es gibt keine verteilte Sperre.
+- Der Tokenverbrauch ist eine Schätzung (`Zeichen / 3`), keine Zählung des Anbieters.
+- Die Zusammenführung inhaltlicher Synonyme ist Best Effort über die Anweisung an das Modell.
+- Ein ungültig beantworteter Batch bleibt „unklassifiziert“ und wird nicht wiederholt.
+- Nach einem langen Ausfall werden Gespräche, die älter als 48 Stunden sind, nicht mehr klassifiziert.
+- Nur das Fenster `24h` wird angeboten.
+
 ## Admin-Teil von Kuma
 
 `@kieksme/csp-plugin-kuma` bringt im selben Paket einen Admin-Teil mit (`cspPlugin.admin: "./admin"`, `optionalRequires: ['admin']`): das Server-Modul `kuma` und den Abschnitt „Status“ unter `/admin/status`. Er zeigt den Status der Monitore live, wenn `admin-realtime` installiert ist, und sonst per Abfrage. Ohne `admin` bleibt das Plugin unverändert (gleiche Routen, Antworten, Konfiguration); `admin` und `kuma` werden gemeinsam aktiviert, die Ladereihenfolge ergibt sich aus `optionalRequires`. In `apps/demo` ist der Admin-Teil enthalten (Polling-Rückfall, da `admin-realtime` dort nicht registriert ist), in `apps/northstar` und der Kunden-Vorlage nicht.
@@ -649,6 +952,6 @@ Laufen Frontend und API auf verschiedenen Hosts, muss `/admin` inklusive der sta
 
 ## Umfang dieser Version
 
-Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server und im Browser (Navigationsabschnitte, API-Client, Instanz-Build), Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Als erstes Fachmodul gibt es [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`): Aufzeichnung der KI-Chats, Aufbewahrung, schreibgeschützte API und Gesprächsansicht unter `/admin/chats`. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite besteht aus `subscribe` im Modulvertrag und dem Beispiel [Admin-Teil von Kuma](#admin-teil-von-kuma) (Playwright-Test mit echtem Hub). Nicht enthalten sind eine Verbindungsanzeige in der Shell und eine Themen-Verwaltung für Module. Nicht enthalten sind die weiteren Fachmodule (Tickets, Themen), Support-Gespräche im Chats-Modul, das Laden von Modulen zur Laufzeit und ein Hell/Dunkel-Umschalter. Das Chats-Modul wurde mit PostgreSQL 17 getestet. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
+Enthalten sind die geschützte API, die OIDC-Prüfung, der Modulvertrag auf dem Server und im Browser (Navigationsabschnitte, API-Client, Instanz-Build), Ratenbegrenzung, Antwort-Header, der optionale PostgreSQL-Zugriff mit Migrationsrunner (`AdminContext.db`), die Admin-SPA mit OIDC-Anmeldung und minimaler Shell sowie die Einbindung in `apps/demo`. Als Fachmodule gibt es [Chats](#modul-chats) (`@kieksme/csp-plugin-admin-chats`): Aufzeichnung der KI-Chats, Aufbewahrung, schreibgeschützte API und Gesprächsansicht unter `/admin/chats`; und [Tickets](#modul-tickets) (`@kieksme/csp-plugin-admin-tickets`): Zählung von Tickets aus optionalen Quellen mit Provider-Schnittstelle, schreibgeschützte API und ein Abschnitt „Tickets“ in der Oberfläche. Der Hub `/admin/ws` mit der Implementierung von `publish` ist mit dem optionalen Plugin `admin-realtime` enthalten; die Browser-Seite besteht aus `subscribe` im Modulvertrag und dem Beispiel [Admin-Teil von Kuma](#admin-teil-von-kuma) (Playwright-Test mit echtem Hub). Nicht enthalten sind eine Verbindungsanzeige in der Shell und eine Themen-Verwaltung für Module. Nicht enthalten sind die weiteren Fachmodule (Themen), Support-Übergaben als Ticketquelle (siehe [Modul Tickets](#modul-tickets)), Support-Gespräche im Chats-Modul, das Laden von Modulen zur Laufzeit und ein Hell/Dunkel-Umschalter. Das Chats-Modul wurde mit PostgreSQL 17 getestet. Die Anmeldung wurde nur gegen einen synthetischen Mock-Identitätsanbieter getestet, nicht live gegen Entra oder Keycloak.
 
 Weiter: [Konfiguration](configuration.md), [Sicherheit und Daten](security.md), [API](api.md), [Plugin-SDK](plugin-sdk.md).

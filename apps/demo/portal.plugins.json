@@ -5,5 +5,7 @@
   "@kieksme/csp-plugin-kuma",
   "@kieksme/csp-plugin-content",
   "@kieksme/csp-plugin-chat",
-  "@kieksme/csp-plugin-admin-chats"
+  "@kieksme/csp-plugin-admin-chats",
+  "@kieksme/csp-plugin-admin-tickets",
+  "@kieksme/csp-plugin-admin-topics"
 ]
