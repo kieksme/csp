@@ -51,7 +51,6 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.responder': 'Rollenmerkmal des digitalen Assistenten',
     'admin-chats.sources': 'Quellen-IDs',
     'admin-chats.none': 'Keine',
-    'admin-chats.updated': 'Gesprächsdaten aktualisiert.',
   },
   'de-Du': {
     'admin-chats.heading': 'Chats',
@@ -103,7 +102,6 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.responder': 'Rollenmerkmal des digitalen Assistenten',
     'admin-chats.sources': 'Quellen-IDs',
     'admin-chats.none': 'Keine',
-    'admin-chats.updated': 'Gesprächsdaten aktualisiert.',
   },
   en: {
     'admin-chats.heading': 'Chats',
@@ -155,6 +153,5 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.responder': 'Digital assistant role attribute',
     'admin-chats.sources': 'Source IDs',
     'admin-chats.none': 'None',
-    'admin-chats.updated': 'Conversation data updated.',
   },
 });

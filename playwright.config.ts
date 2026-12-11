@@ -81,6 +81,21 @@ export default defineConfig({
     },
     {
       command:
+        'OTEL_SDK_DISABLED=true CSP_PORT=3023 pnpm exec tsx tests/helpers/admin-chats-server.ts',
+      url: 'http://127.0.0.1:3023/health',
+      reuseExistingServer: false,
+      // Builds the admin SPA with the chats admin part before it listens.
+      timeout: 120000,
+    },
+    {
+      command:
+        'OTEL_SDK_DISABLED=true CHATS_NO_LIVE=1 CSP_PORT=3024 pnpm exec tsx tests/helpers/admin-chats-server.ts',
+      url: 'http://127.0.0.1:3024/health',
+      reuseExistingServer: false,
+      timeout: 120000,
+    },
+    {
+      command:
         'pnpm --filter csp-northstar exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: false,

@@ -47,7 +47,9 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
     const run = async () => {
       clearTimeout(timer);
       await current.refresh();
-      if (!stopped && !live) timer = setTimeout(() => void run(), POLL_MS);
+      if (stopped || live) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void run(), POLL_MS);
     };
     void run();
     const unsubscribe = subscribe<{ type?: string }>('chats', {
@@ -69,6 +71,10 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
       current.dispose();
     };
   }, [api, subscribe, query]);
+  // Opening a conversation moves the focus to its heading; closing returns it.
+  useEffect(() => {
+    if (state.selected) detailHeading.current?.focus();
+  }, [state.selected]);
   const close = () => {
     reader.current?.select();
     trigger.current?.focus();
@@ -141,11 +147,14 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
         </div>
       )}
       {state.loading && !state.loaded && <p role="status">{m('loading')}</p>}
-      {state.pending.length > 0 && (
-        <button className="chats-new" onClick={() => reader.current?.accept()}>
-          {m('new', { count: state.pending.length })}
-        </button>
-      )}
+      {/* The slot has a fixed height, so the banner never shifts the list. */}
+      <div className="chats-new">
+        {state.pending.length > 0 && (
+          <button onClick={() => reader.current?.accept()}>
+            {m('new', { count: state.pending.length })}
+          </button>
+        )}
+      </div>
       {state.loaded && !state.items.length && (
         <p>{m(query ? 'noMatch' : 'empty')}</p>
       )}
@@ -165,7 +174,6 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
               onClick={(event) => {
                 trigger.current = event.currentTarget;
                 reader.current?.select(item.id);
-                requestAnimationFrame(() => detailHeading.current?.focus());
               }}
             >
               <time dateTime={item.lastActivityAt}>
@@ -186,7 +194,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
         </button>
       )}
       {state.selected && (
-        <section className="chats-detail" aria-labelledby="chat-detail-title">
+        <div className="chats-detail">
           <h3 id="chat-detail-title" ref={detailHeading} tabIndex={-1}>
             {m('detail')}
           </h3>
@@ -201,7 +209,12 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
           )}
           {!state.detail && !state.detailError && <p>{m('loading')}</p>}
           {state.detail && (
-            <div className="chats-detail-scroll">
+            <div
+              className="chats-detail-scroll"
+              role="region"
+              aria-labelledby="chat-detail-title"
+              tabIndex={0}
+            >
               {!state.detail.contentStored && (
                 <p className="demo-notice">{m('metadata')}</p>
               )}
@@ -249,14 +262,10 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
               </ol>
             </div>
           )}
-        </section>
+        </div>
       )}
       <div className="sr-only" aria-live="polite">
-        {state.pending.length
-          ? m('new', { count: state.pending.length })
-          : state.loaded
-            ? m('updated')
-            : ''}
+        {state.pending.length ? m('new', { count: state.pending.length }) : ''}
       </div>
     </section>
   );

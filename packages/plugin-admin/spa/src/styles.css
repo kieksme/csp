@@ -376,17 +376,75 @@ button.primary {
     --accent: #8bc4ff;
     --danger: #ffaba3;
   }
-  nav a[aria-current='page'], button.primary { color: var(--paper); }
+  nav a[aria-current='page'],
+  button.primary {
+    color: var(--paper);
+  }
 }
-.chats-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
-.chats-filters label { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
-.chats-filters input, .chats-filters select { font: inherit; max-width: 100%; min-width: 0; padding: .5rem; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: .25rem; }
-.chats-list { list-style: none; padding: 0; max-height: 28rem; overflow: auto; overflow-anchor: auto; }
-.chats-list li { margin-bottom: .5rem; }
-.chats-list button { width: 100%; text-align: left; overflow-wrap: anywhere; }
-.chats-preview { display: block; margin: .5rem 0; }
-.chats-detail { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.chats-detail-scroll { max-height: 32rem; overflow: auto; }
-.chats-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.chats-detail dd { margin-left: 1rem; overflow-wrap: anywhere; }
-button:disabled { cursor: wait; opacity: .7; }
+.chats-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+.chats-filters label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+.chats-filters input,
+.chats-filters select {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 0.25rem;
+}
+.chats-new {
+  min-height: 2.75rem;
+  margin: 0.5rem 0;
+}
+.chats-list {
+  list-style: none;
+  padding: 0;
+  max-height: 28rem;
+  overflow: auto;
+  overflow-anchor: auto;
+}
+.chats-list li {
+  margin-bottom: 0.5rem;
+}
+.chats-list button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chats-preview {
+  display: block;
+  margin: 0.5rem 0;
+}
+.chats-detail {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.chats-detail-scroll {
+  max-height: 32rem;
+  overflow: auto;
+}
+.chats-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chats-detail dd {
+  margin-left: 1rem;
+  overflow-wrap: anywhere;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}

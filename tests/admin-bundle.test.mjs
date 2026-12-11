@@ -106,7 +106,9 @@ describe('the scanner does not run empty', () => {
   });
 
   it('finds chats in the instance admin build', async () => {
-    const found = (await scan(join(root, 'apps/demo/dist-api/admin'))).join('\n');
+    const found = (await scan(join(root, 'apps/demo/dist-api/admin'))).join(
+      '\n',
+    );
     assert.ok(found.includes('admin-chats.heading'));
   });
 

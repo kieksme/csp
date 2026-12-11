@@ -192,7 +192,10 @@ describe('configuration', () => {
       await import('../packages/plugin-admin-chats/package.json')
     ).default;
     expect(browserAdminChats.module).toBe('chats');
-    expect(browserAdminChats.sections[0]).toMatchObject({ id: 'chats', label: 'admin-chats.heading' });
+    expect(browserAdminChats.sections[0]).toMatchObject({
+      id: 'chats',
+      label: 'admin-chats.heading',
+    });
     expect(browserAdminChats.id).toBe('admin-chats');
     expect(adminChats).toMatchObject({
       id: 'admin-chats',

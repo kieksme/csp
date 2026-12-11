@@ -53,7 +53,8 @@ export class ChatsReader {
   };
   atTop = true;
   private controller = new AbortController();
-  private running = false;
+  /** The running refresh loop; later calls queue one more pass and share it. */
+  private running?: Promise<void>;
   private queued = false;
   private pages = 1;
   private active = true;
@@ -92,14 +93,28 @@ export class ChatsReader {
       pending: [],
     });
   }
-  async refresh() {
-    if (!this.active) return;
+  refresh(): Promise<void> {
+    if (!this.active) return Promise.resolve();
     if (this.running) {
       this.queued = true;
-      return;
+      return this.running;
     }
-    this.running = true;
+    this.running = this.drain();
+    return this.running;
+  }
+  private async drain() {
     this.emit({ loading: true });
+    try {
+      do {
+        this.queued = false;
+        await this.pass();
+      } while (this.queued && this.active);
+    } finally {
+      this.running = undefined;
+      this.emit({ loading: false });
+    }
+  }
+  private async pass() {
     try {
       const items = new Map<string, ChatListItem>();
       let cursor: string | null = null;
@@ -172,12 +187,6 @@ export class ChatsReader {
         if (!this.controller.signal.aborted && this.state.selected === selected)
           this.emit({ detailError: failure(error) });
       }
-    }
-    this.running = false;
-    this.emit({ loading: false });
-    if (this.queued) {
-      this.queued = false;
-      await this.refresh();
     }
   }
   dispose() {
