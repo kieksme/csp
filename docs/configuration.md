@@ -121,15 +121,16 @@ Beide Zuordnungen sind optional. IDs haben Vorrang vor normalisierten Namen. Lok
 
 ### Plugins auswählen
 
-| Paket                                | Funktion                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `@kieksme/csp-plugin-contact`        | Hotline und Notfallkontakt.                                                                        |
-| `@kieksme/csp-plugin-signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.                                       |
-| `@kieksme/csp-plugin-kuma`           | Öffentlicher Systemstatus aus Uptime Kuma.                                                         |
-| `@kieksme/csp-plugin-content`        | Prozesse, Ticketlinks/-vorlagen und FAQ.                                                           |
-| `@kieksme/csp-plugin-chat`           | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz.                         |
-| `@kieksme/csp-plugin-admin`          | Geschützte Admin-API unter `/admin/api/v1` und Admin-Oberfläche unter `/admin` mit OIDC-Anmeldung. |
-| `@kieksme/csp-plugin-admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (benötigt `admin`; optional).                     |
+| Paket                                | Funktion                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `@kieksme/csp-plugin-contact`        | Hotline und Notfallkontakt.                                                                                 |
+| `@kieksme/csp-plugin-signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts.                                                |
+| `@kieksme/csp-plugin-kuma`           | Öffentlicher Systemstatus aus Uptime Kuma.                                                                  |
+| `@kieksme/csp-plugin-content`        | Prozesse, Ticketlinks/-vorlagen und FAQ.                                                                    |
+| `@kieksme/csp-plugin-chat`           | Chat mit OpenAI, Azure OpenAI oder Ollama und Quellen der eigenen Instanz.                                  |
+| `@kieksme/csp-plugin-admin`          | Geschützte Admin-API unter `/admin/api/v1` und Admin-Oberfläche unter `/admin` mit OIDC-Anmeldung.          |
+| `@kieksme/csp-plugin-admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (benötigt `admin`; optional).                              |
+| `@kieksme/csp-plugin-admin-topics`   | Trendende Themen per Modellklassifikation der KI-Chats (benötigt `admin`, `admin-chats`, `chat`; optional). |
 
 Die Kunden-Vorlage installiert Kontakt, Inhalte und Chat. Ein Plugin muss installiert, in den Paketabhängigkeiten deklariert und SDK-kompatibel sein. Auch externe kompatible Plugins sind möglich; deren zusätzliche Konfiguration richtet sich nach ihrer eigenen Dokumentation.
 
@@ -372,6 +373,18 @@ Das Plugin `@kieksme/csp-plugin-admin-chats` ([Modul Chats](admin.md#modul-chats
 | `CSP_ADMIN_CHATS_STORE_CONTENT`  | Nachrichtentext (Frage und Antwort) speichern; `false` zählt nur und speichert keinen Text | nein    | `true`   | `true` oder `false`                         | Runtime, Server |
 
 Ohne `CSP_ADMIN_DATABASE_URL` zeichnet das Modul nicht auf (außerhalb des Demo-Modus antworten die Routen mit 503). Datenschutz, Bereinigung und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
+
+### Admin-Topics
+
+Das Plugin `@kieksme/csp-plugin-admin-topics` ([Modul Topics](admin.md#modul-topics)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie sind rein serverseitig und gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt; ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Sie werden nur geprüft, wenn das Plugin installiert ist.
+
+| Variable                              | Zweck                                                                                            | Pflicht                                                                  | Standard                   | Grenzen                            | Build/Runtime   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------- | ---------------------------------- | --------------- |
+| `CSP_ADMIN_TOPICS_INTERVAL_MINUTES`   | Abstand zwischen den Klassifikationsläufen in Minuten                                            | nein                                                                     | `15`                       | ganze Zahl von 1 bis 1440          | Runtime, Server |
+| `CSP_ADMIN_TOPICS_MODEL`              | Modell oder Deployment der Klassifikation (ein kleines Modell hält die Kosten niedrig)           | nein                                                                     | `CSP_CHAT_MODEL` des Chats | Zeichenkette mit 1 bis 100 Zeichen | Runtime, Server |
+| `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` | Tagesbudget an **geschätzten** Token je UTC-Tag (`Zeichen / 3`); schützt vor unbegrenzten Kosten | im Betrieb ja, sonst läuft nichts (`not_configured`); im Demo-Modus nein | keiner                     | ganze Zahl von 1000 bis 100000000  | Runtime, Server |
+
+Das Modell, der Anbieter und der Proxy kommen vom Chat-Plugin (`CSP_CHAT_PROVIDER`, `CSP_CHAT_PROXY_URL` und die Schlüssel des Anbieters); das Plugin hat keine eigenen Schlüssel. Außerhalb des Demo-Modus braucht die Klassifikation `CSP_ADMIN_DATABASE_URL`, das Plugin `admin-chats` mit gespeichertem Text (`CSP_ADMIN_CHATS_STORE_CONTENT` nicht `false`) und ein Chat-Plugin mit Anbieter (nicht `CSP_CHAT_DEMO`); sonst antwortet `trending` mit 503 und `status` nennt den Grund ([Zustände](admin.md#aktivierung-und-zustände)). Chat-Inhalt geht maskiert an den Modellanbieter: [Sicherheit und Daten](security.md#datenschutz-der-themenklassifikation).
 
 ## Admin-Realtime-Plugin
 

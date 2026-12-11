@@ -183,6 +183,7 @@ export function createAdminPlugin(
       const claimed = new Set<string>();
       const registered = new Set<string>();
       const topics = new Map<string, AdminTopicOptions>();
+      const services = new Map<string, unknown>();
       let transport: AdminTransport | undefined;
       const admin: AdminContext = {
         async registerModule(module) {
@@ -244,6 +245,12 @@ export function createAdminPlugin(
           if (!db) throw new StorageNotConfiguredError(module);
           return db;
         },
+        provideService(name, service) {
+          if (!MODULE_ID.test(name) || services.has(name))
+            throw new Error(`Invalid or duplicate admin service: ${name}`);
+          services.set(name, service);
+        },
+        service: <T>(name: string) => services.get(name) as T | undefined,
       };
       ctx.admin = admin;
 

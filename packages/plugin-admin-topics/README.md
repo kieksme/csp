@@ -1,0 +1,9 @@
+# @kieksme/csp-plugin-admin-topics
+
+Part of the Customer Service Portal. Optional server plugin (id `admin-topics`) that assigns finished AI chats to a stable set of topics with a language model and serves the trend through the read-only admin module `topics` below `/admin/api/v1/topics` (`trending`: last 24 hours against the 24 hours before, `status`: budget, circuit breaker, last run). It has no hard dependencies and loads after `admin`, `admin-chats` and `chat` when they are installed; the browser export is empty, the admin UI follows later.
+
+- Activation: without the `admin` plugin it does nothing (one warning); without `CSP_ADMIN_DATABASE_URL` the routes answer 503; with `CSP_DEMO=true` it classifies synthetic conversations with a fake model, fully offline. Outside the demo it runs only with a chat model (`ctx.chat.complete`), `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET`, and `admin-chats` with stored text; otherwise `trending` answers 503 and `status` names the reason.
+- Variables (all optional, server runtime only): `CSP_ADMIN_TOPICS_INTERVAL_MINUTES` (default 15, 1 to 1440), `CSP_ADMIN_TOPICS_MODEL` (default `CSP_CHAT_MODEL`, a small model keeps costs low), `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET` (1000 to 100000000, no default).
+- Data protection: chat content is personal data. Masked, shortened user messages (e-mail, IBAN, phone, card and IP are replaced; names and addresses are not detected) go to the model provider of the chat plugin. Only topic assignments and a daily token estimate are stored, never message text. Retention follows `admin-chats`.
+
+Setup, states, routes, tables and limits are in [docs/admin.md](../../docs/admin.md#modul-topics); data flow, masking limits and the deletion concept are in [docs/security.md](../../docs/security.md#datenschutz-der-themenklassifikation); configuration in [docs/configuration.md](../../docs/configuration.md#admin-topics).

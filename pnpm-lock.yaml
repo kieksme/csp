@@ -238,6 +238,9 @@ importers:
       '@kieksme/csp-plugin-admin-chats':
         specifier: workspace:^
         version: link:../../packages/plugin-admin-chats
+      '@kieksme/csp-plugin-admin-topics':
+        specifier: workspace:^
+        version: link:../../packages/plugin-admin-topics
       '@kieksme/csp-plugin-chat':
         specifier: workspace:^
         version: link:../../packages/plugin-chat
@@ -519,6 +522,15 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.2
+
+  packages/plugin-admin-topics:
+    dependencies:
+      '@kieksme/csp-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
 
   packages/plugin-chat:
     dependencies:
