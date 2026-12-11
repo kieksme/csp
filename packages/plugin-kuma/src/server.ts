@@ -1,9 +1,12 @@
 import { cspPlugin } from '../package.json';
 import { kumaMessages } from './messages.js';
+import { setupAdmin } from './admin-server.js';
+import { DEMO_MONITORS } from './demo.js';
 import { z } from 'zod';
 import {
   jsonRequest,
   type Monitor,
+  type ServerContext,
   type Status,
   type ServerPlugin,
 } from '@kieksme/csp-sdk';
@@ -73,37 +76,39 @@ export function normalizeStatus(
     ),
   };
 }
+/** The one Kuma access: the public route and the admin poller both load through it. */
+function statusSource(ctx: ServerContext, c: z.infer<typeof configSchema>) {
+  const base = c.CSP_KUMA_URL?.replace(/\/$/, '');
+  const url = ctx.demo
+    ? 'https://status.example.invalid'
+    : base + '/status/' + c.CSP_KUMA_SLUG;
+  const load = async (): Promise<Status> => {
+    if (ctx.demo)
+      return {
+        url,
+        monitors: DEMO_MONITORS,
+      };
+    const [page, beats] = await Promise.all([
+      jsonRequest(ctx.fetch, base + '/api/status-page/' + c.CSP_KUMA_SLUG),
+      jsonRequest(
+        ctx.fetch,
+        base + '/api/status-page/heartbeat/' + c.CSP_KUMA_SLUG,
+      ),
+    ]);
+    return normalizeStatus(page, beats, url);
+  };
+  return { url, load };
+}
 export default {
   id: 'kuma',
   sdkVersion: cspPlugin.sdkVersion,
+  optionalRequires: ['admin'],
   messages: kumaMessages,
   configSchema,
-  setup(ctx) {
+  async setup(ctx) {
     const c = configSchema.parse(ctx.env);
-    const base = c.CSP_KUMA_URL?.replace(/\/$/, '');
-    const url = ctx.demo
-      ? 'https://status.example.invalid'
-      : base + '/status/' + c.CSP_KUMA_SLUG;
-    const load = () =>
-      ctx.cache.get<Status>('kuma', async () => {
-        if (ctx.demo)
-          return {
-            url,
-            monitors: [
-              { id: '1', name: 'Kundenportal', status: 'up', uptime: 0.9998 },
-              { id: '2', name: 'Cloud-Infrastruktur', status: 'up', uptime: 1 },
-              { id: '3', name: 'Support & Tickets', status: 'up', uptime: 1 },
-            ],
-          };
-        const [page, beats] = await Promise.all([
-          jsonRequest(ctx.fetch, base + '/api/status-page/' + c.CSP_KUMA_SLUG),
-          jsonRequest(
-            ctx.fetch,
-            base + '/api/status-page/heartbeat/' + c.CSP_KUMA_SLUG,
-          ),
-        ]);
-        return normalizeStatus(page, beats, url);
-      });
+    const source = statusSource(ctx, c);
+    const load = () => ctx.cache.get<Status>('kuma', source.load);
     ctx.app.get('/api/v1/status', load);
     ctx.knowledge.set('kuma', async () => {
       const live = await load();
@@ -112,11 +117,16 @@ export default {
           id: 'status',
           title: ctx.t('kuma.knowledge.title'),
           text: JSON.stringify(live.data),
-          href: url,
+          href: source.url,
           updatedAt: live.updatedAt ?? undefined,
           stale: live.stale,
         },
       ];
     });
+    if (ctx.admin)
+      await setupAdmin(ctx, ctx.admin, {
+        ...source,
+        configured: ctx.demo || !!(c.CSP_KUMA_URL && c.CSP_KUMA_SLUG),
+      });
   },
 } satisfies ServerPlugin;
