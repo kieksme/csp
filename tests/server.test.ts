@@ -6,6 +6,7 @@ import signl4 from '../packages/plugin-signl4/src/server.js';
 import kuma from '../packages/plugin-kuma/src/server.js';
 import content from '../packages/plugin-content/src/server.js';
 import chat from '../packages/plugin-chat/src/server.js';
+import type { ServerPlugin } from '../packages/sdk/src/index.js';
 const env = {
   CSP_DEMO: 'true',
   CSP_CONTACT_PHONE: '+49000',
@@ -187,6 +188,38 @@ it('uses only SIGNL4 read endpoints, scopes every request to the configured team
     expect(calls).not.toContain('/api/v3/signls');
   } finally {
     await app.close();
+  }
+});
+
+it('registers a ticket provider only when admin-tickets supplies a registry', async () => {
+  const providers: { id: string; name: string }[] = [];
+  const registry: ServerPlugin = {
+    id: 'admin-tickets',
+    sdkVersion: signl4.sdkVersion,
+    configSchema: { parse: () => {} } as never,
+    setup(ctx) {
+      ctx.tickets = {
+        registerProvider: (p) =>
+          void providers.push({ id: p.id, name: p.name }),
+      };
+    },
+  };
+  // Listed after signl4, but `optionalRequires` loads it first.
+  const withRegistry = await createServer({
+    env,
+    config,
+    plugins: [signl4, registry],
+  });
+  const without = await createServer({ env, config, plugins: [signl4] });
+  try {
+    expect(providers).toEqual([{ id: 'signl4', name: 'SIGNL4' }]);
+    for (const app of [withRegistry, without])
+      expect(
+        (await app.inject({ url: '/api/v1/alerts' })).json().data,
+      ).toHaveLength(1);
+  } finally {
+    await withRegistry.close();
+    await without.close();
   }
 });
 

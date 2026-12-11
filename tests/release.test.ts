@@ -8,6 +8,7 @@ it('uses the published SDK package version at runtime', () => {
 
 it.each([
   'admin-realtime',
+  'admin-tickets',
   'chat',
   'contact',
   'content',
@@ -31,6 +32,11 @@ it.each([
     expect(browser.sdkVersion).toBe(pkg.cspPlugin.sdkVersion);
     expect(server.sdkVersion).toBe(pkg.cspPlugin.sdkVersion);
     expect(() => validatePlugins([browser])).not.toThrow();
-    expect(() => validatePlugins([server])).not.toThrow();
+    // Hard dependencies must be present in the list; stand-ins keep the check on this plugin.
+    const required = (pkg.cspPlugin.requires ?? []).map((id: string) => ({
+      id,
+      sdkVersion: pkg.cspPlugin.sdkVersion,
+    }));
+    expect(() => validatePlugins([server, ...required])).not.toThrow();
   },
 );

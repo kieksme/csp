@@ -374,6 +374,16 @@ Das Plugin `@kieksme/csp-plugin-admin-chats` ([Modul Chats](admin.md#modul-chats
 
 Ohne `CSP_ADMIN_DATABASE_URL` zeichnet das Modul nicht auf (außerhalb des Demo-Modus antworten die Routen mit 503). Datenschutz, Bereinigung und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung).
 
+### Admin-Tickets
+
+Das Plugin `@kieksme/csp-plugin-admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) liest diese Variable ausschließlich zur Laufzeit am API-Host. Sie ist rein serverseitig und gehört nie zu `publicConfig` oder zum Browser-Bundle. Ein leerer String zählt als nicht gesetzt; ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Sie wird nur geprüft, wenn das Plugin installiert ist. Poll-Intervall (60 Sekunden), Zeitlimit je Provider (15 Sekunden) und Grenzen (1000 Ereignisse je Abruf) sind Konstanten und nicht konfigurierbar.
+
+| Variable                           | Zweck                                                                       | Pflicht | Standard | Grenzen                                     | Build/Runtime   |
+| ---------------------------------- | --------------------------------------------------------------------------- | ------- | -------- | ------------------------------------------- | --------------- |
+| `CSP_ADMIN_TICKETS_RETENTION_DAYS` | Aufbewahrung gespeicherter Tickets (nach Zeitpunkt der Entstehung) in Tagen | nein    | `30`     | ganze Zahl von 1 bis 365; kein „unbegrenzt“ | Runtime, Server |
+
+Ohne `CSP_ADMIN_DATABASE_URL` zählt das Modul nicht (außerhalb des Demo-Modus antworten die Routen mit 503). Der Vergleich mit dem Vorfenster ist nur belastbar, wenn die Aufbewahrung mindestens das Doppelte des Fensters beträgt (für das Fenster `30d` also mindestens 60). Datenschutz, Bereinigung und Löschkonzept: [Sicherheit und Daten](security.md#datenschutz-der-ticket-erfassung).
+
 ### Admin-Topics
 
 Das Plugin `@kieksme/csp-plugin-admin-topics` ([Modul Topics](admin.md#modul-topics)) liest diese Variablen ausschließlich zur Laufzeit am API-Host. Sie sind rein serverseitig und gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt; ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Sie werden nur geprüft, wenn das Plugin installiert ist.

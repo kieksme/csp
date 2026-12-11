@@ -4,24 +4,27 @@ Die API gehört jeweils zu einer Kundeninstanz. Der Browser ergänzt an `CSP_API
 
 ## Routen
 
-| Methode | Pfad                            | Verantwortlich | Antwort                                                                                                     |
-| ------- | ------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------- |
-| GET     | `/health`                       | Core           | `{ "status": "ok", "plugins": ["contact", "content", "chat"] }` entsprechend der Registrierung              |
-| GET     | `/api/v1/team`                  | SIGNL4         | `LiveData<Person[]>`                                                                                        |
-| GET     | `/api/v1/schedule`              | SIGNL4         | `LiveData<Schedule>`                                                                                        |
-| GET     | `/api/v1/alerts`                | SIGNL4         | `LiveData<Alert[]>`                                                                                         |
-| GET     | `/api/v1/status`                | Kuma           | `LiveData<Status>`                                                                                          |
-| GET     | `/api/v1/team/:id/avatar`       | SIGNL4         | Bild, nur für IDs des konfigurierten Teams                                                                  |
-| GET     | `/api/v1/team/:id/vcard`        | SIGNL4         | vCard 3.0 als `contact.vcf`                                                                                 |
-| POST    | `/api/v1/chat`                  | Chat           | Server-Sent Events                                                                                          |
-| GET     | `/admin/api/v1/me`              | Admin          | `{ id, name, provider, oid?, demo? }`; Bearer-Token erforderlich                                            |
-| GET     | `/admin/api/v1/chats`           | Admin-Chats    | Unterhaltungen mit Cursor; Bearer-Token erforderlich ([Admin-Chats-API](#admin-chats-api))                  |
-| GET     | `/admin/api/v1/chats/stats`     | Admin-Chats    | Zähler und Stundenreihe; Bearer-Token erforderlich                                                          |
-| GET     | `/admin/api/v1/chats/:id`       | Admin-Chats    | eine Unterhaltung mit Nachrichten und Ereignissen; Bearer-Token erforderlich                                |
-| GET     | `/admin/api/v1/topics/trending` | Admin-Topics   | Trend der Themen (24 h gegen 24 h davor); Bearer-Token erforderlich ([Admin-Topics-API](#admin-topics-api)) |
-| GET     | `/admin/api/v1/topics/status`   | Admin-Topics   | Zustand, Budget, Circuit Breaker, letzter Lauf; Bearer-Token erforderlich                                   |
-| GET     | `/admin/client-config.json`     | Admin          | `{ mode, locale, name, issuer?, clientId?, scope? }` für die Admin-SPA; ohne Authentifizierung              |
-| GET     | `/admin`, `/admin/*`            | Admin          | Admin-SPA (`index.html`, SPA-Fallback und statische Dateien); ohne Authentifizierung                        |
+| Methode | Pfad                            | Verantwortlich | Antwort                                                                                                      |
+| ------- | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------ |
+| GET     | `/health`                       | Core           | `{ "status": "ok", "plugins": ["contact", "content", "chat"] }` entsprechend der Registrierung               |
+| GET     | `/api/v1/team`                  | SIGNL4         | `LiveData<Person[]>`                                                                                         |
+| GET     | `/api/v1/schedule`              | SIGNL4         | `LiveData<Schedule>`                                                                                         |
+| GET     | `/api/v1/alerts`                | SIGNL4         | `LiveData<Alert[]>`                                                                                          |
+| GET     | `/api/v1/status`                | Kuma           | `LiveData<Status>`                                                                                           |
+| GET     | `/api/v1/team/:id/avatar`       | SIGNL4         | Bild, nur für IDs des konfigurierten Teams                                                                   |
+| GET     | `/api/v1/team/:id/vcard`        | SIGNL4         | vCard 3.0 als `contact.vcf`                                                                                  |
+| POST    | `/api/v1/chat`                  | Chat           | Server-Sent Events                                                                                           |
+| GET     | `/admin/api/v1/me`              | Admin          | `{ id, name, provider, oid?, demo? }`; Bearer-Token erforderlich                                             |
+| GET     | `/admin/api/v1/chats`           | Admin-Chats    | Unterhaltungen mit Cursor; Bearer-Token erforderlich ([Admin-Chats-API](#admin-chats-api))                   |
+| GET     | `/admin/api/v1/chats/stats`     | Admin-Chats    | Zähler und Stundenreihe; Bearer-Token erforderlich                                                           |
+| GET     | `/admin/api/v1/chats/:id`       | Admin-Chats    | eine Unterhaltung mit Nachrichten und Ereignissen; Bearer-Token erforderlich                                 |
+| GET     | `/admin/api/v1/tickets/summary` | Admin-Tickets  | Summen, Vorfenster und Zahlen je Quelle; Bearer-Token erforderlich ([Admin-Tickets-API](#admin-tickets-api)) |
+| GET     | `/admin/api/v1/tickets/series`  | Admin-Tickets  | lückenlose Zeitreihe in UTC-Eimern; Bearer-Token erforderlich                                                |
+| GET     | `/admin/api/v1/tickets`         | Admin-Tickets  | letzte Tickets mit Cursor; Bearer-Token erforderlich                                                         |
+| GET     | `/admin/api/v1/topics/trending` | Admin-Topics   | Trend der Themen (24 h gegen 24 h davor); Bearer-Token erforderlich ([Admin-Topics-API](#admin-topics-api))  |
+| GET     | `/admin/api/v1/topics/status`   | Admin-Topics   | Zustand, Budget, Circuit Breaker, letzter Lauf; Bearer-Token erforderlich                                    |
+| GET     | `/admin/client-config.json`     | Admin          | `{ mode, locale, name, issuer?, clientId?, scope? }` für die Admin-SPA; ohne Authentifizierung               |
+| GET     | `/admin`, `/admin/*`            | Admin          | Admin-SPA (`index.html`, SPA-Fallback und statische Dateien); ohne Authentifizierung                         |
 
 Kontakt und statische Inhalte werden über öffentliche Konfiguration/HTML bereitgestellt und als Wissensquellen registriert; sie haben keine eigene JSON-Route. `/health` testet keine Provider-Verbindung.
 
@@ -195,6 +198,102 @@ Höchstens 500 Nachrichten und 500 Ereignisse, jeweils älteste zuerst. `content
 ```
 
 `conversations` zählt Unterhaltungen mit mindestens einem Ereignis im Zeitraum, `requests` die Ereignisse, `errors` und `aborted` die Ereignisse mit diesem Ergebnis. `errorRate` ist `errors / requests` (0 bis 1) oder `null` bei 0 Anfragen. `series` enthält **jede UTC-Stunde, die das Fenster berührt**, einschließlich Stunden ohne Anfragen (echte Nullen eines aktiven Moduls): bei `24h` 25 Einträge (die erste und die laufende Stunde sind nur teilweise im Fenster), bei `7d` 169, bei `30d` 721; `hour` ist der Stundenbeginn. Die Werte stammen aus der Ereignistabelle und stimmen auch ohne gespeicherte Inhalte. Das Fenster kann bei kurzer Aufbewahrung weiter zurückreichen als die Daten.
+
+## Admin-Tickets-API
+
+Mit den Plugins `admin` und `admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) gibt es drei schreibgeschützte Routen. Sie liegen hinter dem Admin-Wächter: 401 ohne oder mit ungültigem Token, 403 ohne Berechtigung. Es gibt nur `GET` (andere Methoden: 404), keine Route außerhalb von `/admin/api/v1/tickets`. Ohne Datenbank (außerhalb des Demo-Modus) antworten alle drei mit 503 „Speicher nicht konfiguriert“, noch vor der Prüfung der Parameter. Ungültige Parameter ergeben 400 `{ "error": "…" }` mit lokalisiertem Text; unbekannte und doppelte Parameter sind ungültig. Alle Beispiele sind synthetisch.
+
+Gezählt wird nach dem Zeitpunkt der Entstehung in der Quelle (`createdAt`), nicht nach der ersten Sicht. Quellen, die in der Instanz nicht angemeldet sind, fließen nirgends ein.
+
+### `GET /admin/api/v1/tickets/summary`
+
+| Parameter | Regel                             |
+| --------- | --------------------------------- |
+| `window`  | `24h` (Standard), `7d` oder `30d` |
+
+```json
+{
+  "window": "24h",
+  "from": "2026-06-14T12:30:00.000Z",
+  "to": "2026-06-15T12:30:00.000Z",
+  "configured": true,
+  "partial": true,
+  "total": 4,
+  "previousTotal": 2,
+  "sources": [
+    {
+      "id": "signl4",
+      "name": "SIGNL4",
+      "count": 3,
+      "previousCount": 1,
+      "state": "ok",
+      "lastSuccessAt": "2026-06-15T12:29:10.000Z"
+    },
+    {
+      "id": "example",
+      "name": "Beispiel-Ticketsystem",
+      "count": 1,
+      "previousCount": 1,
+      "state": "failed",
+      "lastSuccessAt": "2026-06-15T10:12:00.000Z"
+    }
+  ]
+}
+```
+
+`previousTotal` und `previousCount` zählen das unmittelbar vorangehende Fenster gleicher Länge. Ohne angemeldete Quelle ist `configured` `false`, `sources` leer und `total` 0. `state` ist `ok`, `failed` oder `pending` ([Zustände](admin.md#zustände-und-teilausfall)); `lastSuccessAt` ist `null`, solange es keinen erfolgreichen Lauf gab. `partial` ist `true`, sobald eine Quelle nicht `ok` ist. Die Zahl einer Quelle, die nicht `ok` ist, ist der bisher gespeicherte Stand und kann unvollständig sein; sie erscheint nie ohne `state`.
+
+### `GET /admin/api/v1/tickets/series`
+
+| Parameter | Regel                             |
+| --------- | --------------------------------- |
+| `window`  | `24h` (Standard), `7d` oder `30d` |
+| `bucket`  | `1h` (Standard) oder `1d`         |
+
+```json
+{
+  "window": "24h",
+  "bucket": "1h",
+  "from": "2026-06-14T12:30:00.000Z",
+  "to": "2026-06-15T12:30:00.000Z",
+  "partial": false,
+  "buckets": [
+    { "start": "2026-06-14T12:00:00.000Z", "count": 0 },
+    { "start": "2026-06-14T13:00:00.000Z", "count": 2 }
+  ]
+}
+```
+
+Die Eimer sind an UTC ausgerichtet und enthalten **jeden Eimer, den das Fenster berührt**, auch leere mit `count: 0` (bei `24h` und `1h` 24 oder 25 Einträge, der erste und der laufende Eimer sind nur teilweise im Fenster). Die Summe der `count`-Werte entspricht der Zahl der Tickets im Fenster. `partial` gilt wie in `summary`.
+
+### `GET /admin/api/v1/tickets`
+
+| Parameter | Regel                                                                     |
+| --------- | ------------------------------------------------------------------------- |
+| `limit`   | ganze Zahl von 1 bis 100, Standard 25                                     |
+| `cursor`  | undurchsichtiger Wert aus `nextCursor`; ein manipulierter Wert ergibt 400 |
+
+Sortierung: `createdAt` absteigend, dann die interne ID absteigend. `nextCursor` ist `null` auf der letzten Seite; wer ihm folgt, erhält jedes Ticket genau einmal.
+
+```json
+{
+  "items": [
+    {
+      "id": 12,
+      "source": "example",
+      "sourceName": "Beispiel-Ticketsystem",
+      "createdAt": "2026-06-15T11:58:00.000Z",
+      "title": "Beispiel: Zertifikat für portal.example.invalid läuft ab",
+      "severity": 2,
+      "status": "Offen",
+      "href": "https://tickets.example.invalid/EX-12"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+`severity`, `status` und `href` fehlen, wenn die Quelle sie nicht lieferte (`href` nur für `http:` und `https:` ohne Zugangsdaten). `title` und alle Quellenfelder sind reine Daten-Zeichenketten (JSON), die der Server nie als HTML interpretiert; eine Oberfläche muss sie als Text darstellen. `sourceName` ist der Anzeigename des angemeldeten Providers.
 
 ## Admin-Topics-API
 
