@@ -53,7 +53,7 @@ Weiter: [Plugin-SDK](plugin-sdk.md), [Konfiguration](configuration.md), [API](ap
 
 ## Admin-Chats
 
-`@kieksme/csp-plugin-admin-chats` benötigt `chat` (harte Abhängigkeit) und lädt nach `admin` (`optionalRequires`). Es zeichnet jede KI-Anfrage von `POST /api/v1/chat` über `ctx.chat.observe` auf und liefert sie schreibgeschützt als Admin-Modul `chats` (`/admin/api/v1/chats`). Ohne `admin` bleibt es ohne Wirkung, ohne Datenbank antworten die Routen mit 503, im Demo-Modus zeigt es synthetische Daten. Es hat keine Browser-Oberfläche und ist in `apps/demo` registriert, nicht in `apps/northstar` und der Kunden-Vorlage. Chat-Inhalt ist personenbezogene Daten: Aufbewahrung (`CSP_ADMIN_CHATS_RETENTION_DAYS`, Standard 30 Tage) und `CSP_ADMIN_CHATS_STORE_CONTENT` in [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung). [Aktivierung, Routen und Tabellen](admin.md#modul-chats).
+`@kieksme/csp-plugin-admin-chats` benötigt `chat` (harte Abhängigkeit) und lädt nach `admin` (`optionalRequires`). Es zeichnet jede KI-Anfrage von `POST /api/v1/chat` über `ctx.chat.observe` auf und liefert sie schreibgeschützt als Admin-Modul `chats` (`/admin/api/v1/chats`). Ohne `admin` bleibt es ohne Wirkung, ohne Datenbank antworten die Routen mit 503, im Demo-Modus zeigt es synthetische Daten. Es liefert die Chats-Ansicht unter `/admin/chats` (Polling-Takt `CSP_ADMIN_CHATS_POLL_SECONDS`) und ist in `apps/demo` registriert, nicht in `apps/northstar` und der Kunden-Vorlage. Chat-Inhalt ist personenbezogene Daten: Aufbewahrung (`CSP_ADMIN_CHATS_RETENTION_DAYS`, Standard 30 Tage) und `CSP_ADMIN_CHATS_STORE_CONTENT` in [Sicherheit und Daten](security.md#datenschutz-der-chat-aufzeichnung). [Aktivierung, Routen und Tabellen](admin.md#modul-chats).
 
 ## Admin-Tickets
 

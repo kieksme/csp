@@ -89,7 +89,7 @@ export default defineConfig({
     },
     {
       command:
-        'OTEL_SDK_DISABLED=true CHATS_NO_LIVE=1 CSP_PORT=3024 pnpm exec tsx tests/helpers/admin-chats-server.ts',
+        'OTEL_SDK_DISABLED=true CHATS_NO_LIVE=1 CSP_ADMIN_CHATS_POLL_SECONDS=5 CSP_PORT=3024 pnpm exec tsx tests/helpers/admin-chats-server.ts',
       url: 'http://127.0.0.1:3024/health',
       reuseExistingServer: false,
       timeout: 120000,

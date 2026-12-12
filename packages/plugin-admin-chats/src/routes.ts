@@ -11,6 +11,8 @@ export function chatRoutes(options: {
   t: Translate;
   store: () => ChatStore;
   now: () => number;
+  /** Polling interval of the browser view without a live connection. */
+  pollSeconds: number;
 }) {
   const { t } = options;
   const invalid = () => ({ error: t('admin-chats.error.invalidQuery') });
@@ -22,6 +24,10 @@ export function chatRoutes(options: {
       const { items, next } = await store.list(query);
       return { items, nextCursor: next ? encodeCursor(next) : null };
     });
+    // Configuration for the view; no store access, so it also answers without a database.
+    scope.get('/settings', () => ({
+      pollIntervalSeconds: options.pollSeconds,
+    }));
     scope.get('/stats', async (request, reply) => {
       const store = options.store();
       const window = parseStats(request.query);

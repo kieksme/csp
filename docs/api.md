@@ -17,6 +17,7 @@ Die API gehört jeweils zu einer Kundeninstanz. Der Browser ergänzt an `CSP_API
 | GET     | `/admin/api/v1/me`              | Admin          | `{ id, name, provider, oid?, demo? }`; Bearer-Token erforderlich                                             |
 | GET     | `/admin/api/v1/chats`           | Admin-Chats    | Unterhaltungen mit Cursor; Bearer-Token erforderlich ([Admin-Chats-API](#admin-chats-api))                   |
 | GET     | `/admin/api/v1/chats/stats`     | Admin-Chats    | Zähler und Stundenreihe; Bearer-Token erforderlich                                                           |
+| GET     | `/admin/api/v1/chats/settings`  | Admin-Chats    | Polling-Takt der Chats-Ansicht; Bearer-Token erforderlich                                                    |
 | GET     | `/admin/api/v1/chats/:id`       | Admin-Chats    | eine Unterhaltung mit Nachrichten und Ereignissen; Bearer-Token erforderlich                                 |
 | GET     | `/admin/api/v1/tickets/summary` | Admin-Tickets  | Summen, Vorfenster und Zahlen je Quelle; Bearer-Token erforderlich ([Admin-Tickets-API](#admin-tickets-api)) |
 | GET     | `/admin/api/v1/tickets/series`  | Admin-Tickets  | lückenlose Zeitreihe in UTC-Eimern; Bearer-Token erforderlich                                                |
@@ -106,7 +107,7 @@ Absender und Quellen gehören jeweils zu einer Antwort, nicht zum gesamten Verla
 
 ## Admin-Chats-API
 
-Mit den Plugins `admin` und `admin-chats` ([Modul Chats](admin.md#modul-chats)) gibt es drei schreibgeschützte Routen. Sie liegen hinter dem Admin-Wächter: 401 ohne oder mit ungültigem Token, 403 ohne Berechtigung. Es gibt nur `GET` (andere Methoden: 404). Ohne Datenbank (außerhalb des Demo-Modus) antworten alle drei mit 503 „Speicher nicht konfiguriert“. Ungültige Parameter ergeben 400 `{ "error": "…" }` mit lokalisiertem Text; unbekannte Parameter sind ungültig. Alle Beispiele sind synthetisch.
+Mit den Plugins `admin` und `admin-chats` ([Modul Chats](admin.md#modul-chats)) gibt es vier schreibgeschützte Routen. Sie liegen hinter dem Admin-Wächter: 401 ohne oder mit ungültigem Token, 403 ohne Berechtigung. Es gibt nur `GET` (andere Methoden: 404). Ohne Datenbank (außerhalb des Demo-Modus) antworten die Routen `/`, `/stats` und `/:id` mit 503 „Speicher nicht konfiguriert“; `/settings` antwortet weiterhin. Ungültige Parameter ergeben 400 `{ "error": "…" }` mit lokalisiertem Text; unbekannte Parameter sind ungültig. Alle Beispiele sind synthetisch.
 
 ### `GET /admin/api/v1/chats`
 
@@ -178,6 +179,14 @@ Sortierung: `last_activity_at` absteigend, dann `id` absteigend. `nextCursor` is
 ```
 
 Höchstens 500 Nachrichten und 500 Ereignisse, jeweils älteste zuerst. `content` ist reine Daten-Zeichenkette (JSON); der Server interpretiert sie nie als HTML. `contentStored` zeigt die aktuelle Einstellung (`false` bei `CSP_ADMIN_CHATS_STORE_CONTENT=false` und für Live-Unterhaltungen im Demo-Modus); dann ist `messages` leer. `responderRole` ist `on-duty`, `service-team` oder `null`, wenn der Fehler vor der Bestimmung des Absenders auftrat.
+
+### `GET /admin/api/v1/chats/settings`
+
+```json
+{ "pollIntervalSeconds": 15 }
+```
+
+Der Wert stammt aus `CSP_ADMIN_CHATS_POLL_SECONDS` (Standard 15, ganze Zahl von 5 bis 300, siehe [Konfiguration](configuration.md#admin-chats)). Die Chats-Ansicht nutzt ihn als Abstand des REST-Pollings ohne Live-Verbindung. Ohne Parameter; Parameter werden ignoriert, es gibt keine Gesprächsdaten.
 
 ### `GET /admin/api/v1/chats/stats`
 

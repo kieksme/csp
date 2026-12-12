@@ -6,6 +6,7 @@ import {
   type AdminRealtimeState,
 } from '@kieksme/csp-sdk';
 import { cspPlugin } from '../package.json';
+import { DEFAULT_POLL_SECONDS } from './poll.js';
 import { chatsBrowserMessages } from './browser-messages.js';
 import {
   ChatsReader,
@@ -26,6 +27,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
     cursor: null,
     loading: true,
     loaded: false,
+    pollSeconds: DEFAULT_POLL_SECONDS,
   });
   const [connection, setConnection] =
     useState<AdminRealtimeState>('connecting');
@@ -65,7 +67,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
     );
   return (
     <section className="chats-view">
-      <p>{m('connection.' + connection)}</p>
+      <p>{m('connection.' + connection, { seconds: state.pollSeconds })}</p>
       <form
         className="chats-filters"
         onSubmit={(event) => {

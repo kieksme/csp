@@ -34,10 +34,10 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.error': 'Die Gespräche konnten nicht geladen werden.',
     'admin-chats.stale': 'Bereits geladene Daten sind veraltet.',
     'admin-chats.connection.connecting':
-      'Live-Verbindung wird aufgebaut. REST-Aktualisierung alle 15 Sekunden.',
+      'Live-Verbindung wird aufgebaut. REST-Aktualisierung alle {seconds} Sekunden.',
     'admin-chats.connection.live': 'Verbindung: live',
     'admin-chats.connection.offline':
-      'Keine Live-Verbindung. REST-Aktualisierung alle 15 Sekunden.',
+      'Keine Live-Verbindung. REST-Aktualisierung alle {seconds} Sekunden.',
     'admin-chats.metadata':
       'Nur Metadaten: Nachrichtentexte werden für dieses Gespräch nicht gespeichert.',
     'admin-chats.limits':
@@ -88,10 +88,10 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.error': 'Die Gespräche konnten nicht geladen werden.',
     'admin-chats.stale': 'Bereits geladene Daten sind veraltet.',
     'admin-chats.connection.connecting':
-      'Live-Verbindung wird aufgebaut. REST-Aktualisierung alle 15 Sekunden.',
+      'Live-Verbindung wird aufgebaut. REST-Aktualisierung alle {seconds} Sekunden.',
     'admin-chats.connection.live': 'Verbindung: live',
     'admin-chats.connection.offline':
-      'Keine Live-Verbindung. REST-Aktualisierung alle 15 Sekunden.',
+      'Keine Live-Verbindung. REST-Aktualisierung alle {seconds} Sekunden.',
     'admin-chats.metadata':
       'Nur Metadaten: Nachrichtentexte werden für dieses Gespräch nicht gespeichert.',
     'admin-chats.limits':
@@ -142,10 +142,10 @@ export const chatsBrowserMessages = defineMessages({
     'admin-chats.error': 'Conversations could not be loaded.',
     'admin-chats.stale': 'Previously loaded data is outdated.',
     'admin-chats.connection.connecting':
-      'Connecting to live updates. REST updates every 15 seconds.',
+      'Connecting to live updates. REST updates every {seconds} seconds.',
     'admin-chats.connection.live': 'Connection: live',
     'admin-chats.connection.offline':
-      'No live connection. REST updates every 15 seconds.',
+      'No live connection. REST updates every {seconds} seconds.',
     'admin-chats.metadata':
       'Metadata only: message text is not stored for this conversation.',
     'admin-chats.limits':

@@ -6,7 +6,13 @@ import {
 } from '@kieksme/csp-sdk';
 import type { ChatDetail, ChatListItem } from './store.js';
 
-export const POLL_MS = 15_000;
+import {
+  DEFAULT_POLL_SECONDS,
+  MAX_POLL_SECONDS,
+  MIN_POLL_SECONDS,
+} from './poll.js';
+
+export const POLL_MS = DEFAULT_POLL_SECONDS * 1000;
 export interface Filters {
   status: string;
   from: string;
@@ -39,6 +45,8 @@ export interface ChatsState {
   cursor: string | null;
   loading: boolean;
   loaded: boolean;
+  /** Polling interval without a live connection; the default until the server answered. */
+  pollSeconds: number;
   error?: string;
   selected?: string;
   detail?: ChatDetail;
@@ -55,8 +63,10 @@ export class ChatsReader {
     cursor: null,
     loading: false,
     loaded: false,
+    pollSeconds: DEFAULT_POLL_SECONDS,
   };
   atTop = true;
+  private settings: 'open' | 'pending' | 'done' = 'open';
   private controller = new AbortController();
   /** The running refresh loop; later calls queue one more pass and share it. */
   private running?: Promise<void>;
@@ -194,6 +204,27 @@ export class ChatsReader {
       }
     }
   }
+  /** Reads the polling interval once. A failure keeps the default and is retried on the next call. */
+  async loadSettings() {
+    if (!this.active || this.settings !== 'open') return;
+    this.settings = 'pending';
+    try {
+      const { pollIntervalSeconds } = await this.api<{
+        pollIntervalSeconds?: unknown;
+      }>('/chats/settings', { signal: this.controller.signal });
+      if (
+        Number.isInteger(pollIntervalSeconds) &&
+        (pollIntervalSeconds as number) >= MIN_POLL_SECONDS &&
+        (pollIntervalSeconds as number) <= MAX_POLL_SECONDS
+      )
+        this.emit({ pollSeconds: pollIntervalSeconds as number });
+      this.settings = 'done';
+    } catch (error) {
+      // A server without the route keeps the default; other failures retry.
+      this.settings =
+        isAdminApiError(error) && error.status === 404 ? 'done' : 'open';
+    }
+  }
   dispose() {
     this.active = false;
     this.queued = false;
@@ -203,8 +234,8 @@ export class ChatsReader {
 
 /**
  * Keeps the reader current: REST on start, after every (re)subscription and on
- * `finished` events; polling after each completed fetch while the live
- * connection is not up. Returns the stop function that ends subscription,
+ * `finished` events; polling (interval from the server, default 15 s) after
+ * each completed fetch while the live connection is not up. Returns the stop function that ends subscription,
  * timer and requests.
  */
 export function keepCurrent(
@@ -217,10 +248,10 @@ export function keepCurrent(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const run = async () => {
     clearTimeout(timer);
-    await reader.refresh();
+    await Promise.all([reader.loadSettings(), reader.refresh()]);
     if (stopped || live) return;
     clearTimeout(timer);
-    timer = setTimeout(() => void run(), POLL_MS);
+    timer = setTimeout(() => void run(), reader.state.pollSeconds * 1000);
   };
   void run();
   const unsubscribe = subscribe<{ type?: string }>('chats', {

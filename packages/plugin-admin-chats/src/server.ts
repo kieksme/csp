@@ -88,7 +88,12 @@ export function createAdminChatsPlugin(
       };
       await admin.registerModule({
         id: MODULE_ID,
-        routes: chatRoutes({ t: ctx.t, store: needStore, now }),
+        routes: chatRoutes({
+          t: ctx.t,
+          store: needStore,
+          now,
+          pollSeconds: settings.pollSeconds,
+        }),
       });
       if (!store) return;
       const active = store;

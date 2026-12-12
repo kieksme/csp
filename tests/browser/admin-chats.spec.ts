@@ -20,6 +20,8 @@ const KUMA = 'http://127.0.0.1:3022';
 // Polling interval of the view (15 s after the previous fetch) plus request tolerance.
 const POLL_MS = 15000;
 const POLL_WAIT = POLL_MS + 6000;
+// The host on 3024 configures CSP_ADMIN_CHATS_POLL_SECONDS=5 (see playwright.config.ts).
+const CONFIGURED_POLL_MS = 5000;
 
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -363,7 +365,8 @@ test.describe('chats admin part', () => {
     // While the connection stays down, polling carries the data.
     blocked = true;
     for (const ws of sockets.splice(0)) void ws.close();
-    await expect(page.getByText(/Keine Live-Verbindung/)).toBeVisible();
+    // Default interval on this host.
+    await expect(page.getByText(/alle 15 Sekunden/)).toBeVisible();
     await record(page.request, { message: 'Per Polling gefunden' });
     await expect(rows(page).first()).toContainText('Per Polling gefunden', {
       timeout: POLL_WAIT,
@@ -382,11 +385,12 @@ test.describe('chats admin part', () => {
     await openChats(page, POLLING);
     await expect(rows(page)).toHaveCount(10);
     await expect(page.getByText(/Keine Live-Verbindung/)).toBeVisible();
-    await expect(page.getByText(/alle 15 Sekunden/)).toBeVisible();
+    await expect(page.getByText(/alle 5 Sekunden/)).toBeVisible();
     await mark(page);
     await record(page.request, { message: 'Nachträglich erzeugt' }, POLLING);
+    // The configured interval, not the default of 15 seconds, applies.
     await expect(rows(page).first()).toContainText('Nachträglich erzeugt', {
-      timeout: POLL_WAIT,
+      timeout: CONFIGURED_POLL_MS + 6000,
     });
     await expect(rows(page)).toHaveCount(11);
     expect(await stayed(page)).toBe(true);
@@ -400,7 +404,7 @@ test.describe('chats admin part', () => {
     await page.getByRole('link', { name: 'Startseite' }).click();
     await expect(page.locator('.chats-view')).toHaveCount(0);
     const count = requests.length;
-    await page.waitForTimeout(POLL_MS + 3000);
+    await page.waitForTimeout(CONFIGURED_POLL_MS * 2 + 3000);
     expect(requests.length).toBe(count);
   });
 

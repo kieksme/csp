@@ -179,10 +179,19 @@ describe('chats browser reader', () => {
 describe('chats live refresh', () => {
   type Subscribe = Parameters<typeof keepCurrent>[1];
   type Handlers = AdminRealtimeHandlers<{ type?: string }>;
-  const setup = (delay = 0) => {
+  const setup = (
+    delay = 0,
+    settings: unknown = { pollIntervalSeconds: 15 },
+  ) => {
     let running = 0;
     let peak = 0;
-    const fetch = vi.fn(async () => {
+    const lists = vi.fn();
+    const fetch = vi.fn(async (path: string) => {
+      if (path === '/chats/settings') {
+        if (settings instanceof Error) throw settings;
+        return settings;
+      }
+      lists();
       running++;
       peak = Math.max(peak, running);
       if (delay) await new Promise((done) => setTimeout(done, delay));
@@ -204,7 +213,9 @@ describe('chats live refresh', () => {
     }) as unknown as Subscribe;
     const stop = keepCurrent(reader, subscribe, () => {});
     return {
-      fetch,
+      reader,
+      fetch: lists,
+      all: fetch,
       handlers,
       topics,
       unsubscribe,
@@ -276,5 +287,66 @@ describe('chats live refresh', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('polls with the interval the server configures', async () => {
+    vi.useFakeTimers();
+    try {
+      const { reader, fetch, stop } = setup(0, { pollIntervalSeconds: 30 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reader.state.pollSeconds).toBe(30);
+      const first = fetch.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(fetch.mock.calls.length).toBe(first);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch.mock.calls.length).toBe(first + 1);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  for (const value of [
+    { pollIntervalSeconds: 4 },
+    { pollIntervalSeconds: 301 },
+    { pollIntervalSeconds: 7.5 },
+    { pollIntervalSeconds: '30' },
+    { pollIntervalSeconds: null },
+    {},
+  ])
+    it(`keeps 15 seconds for the out-of-range answer ${JSON.stringify(value)}`, async () => {
+      vi.useFakeTimers();
+      try {
+        const { reader, stop } = setup(0, value);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(reader.state.pollSeconds).toBe(15);
+        stop();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  it('keeps the default and asks again after a failure, but not after a missing route', async () => {
+    vi.useFakeTimers();
+    try {
+      const failing = setup(0, new AdminApiError(503));
+      await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+      expect(failing.reader.state.pollSeconds).toBe(15);
+      const asked = (all: typeof failing.all) =>
+        all.mock.calls.filter(([path]) => path === '/chats/settings').length;
+      expect(asked(failing.all)).toBeGreaterThan(1);
+      failing.stop();
+      const missing = setup(0, new AdminApiError(404));
+      await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+      expect(missing.reader.state.pollSeconds).toBe(15);
+      expect(asked(missing.all)).toBe(1);
+      missing.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('has the interval placeholder in every connection text', () => {
+    for (const locale of ['de-Sie', 'de-Du', 'en'] as const)
+      for (const key of ['connecting', 'offline'])
+        expect(
+          chatsBrowserMessages[locale][`admin-chats.connection.${key}`],
+        ).toContain('{seconds}');
   });
 });

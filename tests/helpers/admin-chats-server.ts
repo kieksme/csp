@@ -15,6 +15,7 @@ import { publicConfig } from '../../packages/core/src/build.js';
 import { createAdminPlugin } from '../../packages/plugin-admin/src/server.js';
 import { createAdminRealtimePlugin } from '../../packages/plugin-admin-realtime/src/server.js';
 import { chatRoutes } from '../../packages/plugin-admin-chats/src/routes.js';
+import { chatsSettings } from '../../packages/plugin-admin-chats/src/config.js';
 import { createMemoryStore } from '../../packages/plugin-admin-chats/src/memory.js';
 import { demoSeed } from '../../packages/plugin-admin-chats/src/seed.js';
 import {
@@ -60,7 +61,12 @@ const fixture: ServerPlugin = {
     await admin.registerModule({
       id: 'chats',
       routes: (scope) => {
-        chatRoutes({ t: ctx.t, store: () => store, now: Date.now })(scope);
+        chatRoutes({
+          t: ctx.t,
+          store: () => store,
+          now: Date.now,
+          pollSeconds: chatsSettings(ctx.env).pollSeconds,
+        })(scope);
       },
     });
     admin.registerTopic('chats');
@@ -70,6 +76,9 @@ const env = {
   CSP_DEMO: 'true',
   CSP_CONTACT_PHONE: '+49000',
   CSP_LOCALE: process.env.CSP_LOCALE ?? 'de-Sie',
+  // The tests poll and reload a lot from one address; the shared limit would turn that into 429.
+  CSP_ADMIN_RATE_LIMIT_PER_MINUTE: '10000',
+  CSP_ADMIN_CHATS_POLL_SECONDS: process.env.CSP_ADMIN_CHATS_POLL_SECONDS ?? '',
 };
 const app = await createServer({
   config: publicConfig(env),

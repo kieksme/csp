@@ -426,9 +426,9 @@ Unter `/admin/chats` erscheinen die Gespräche nach letzter Aktivität absteigen
 
 Die Zeile des geöffneten Gesprächs ist mit „Geöffnet“ und einem Akzentrahmen markiert. Die Auswahl öffnet lesende Details mit Rollen, lokalisierten Zeiten und Anfrageereignissen (Ergebnis, Dauer, Anbieter, Rollenmerkmal des digitalen Assistenten und Quellen-IDs). Rollenmerkmale bezeichnen keine reale Supportperson; Quellen-IDs werden nicht aufgelöst. Die API begrenzt Details auf jeweils 500 Nachrichten und Ereignisse; der begrenzte Demo-Speicher kann weniger halten. Es gibt keine Supporthistorie. Im Metadatenmodus weist die Ansicht ausdrücklich auf fehlende Nachrichtentexte hin. Alle Inhalte bleiben reiner Text, auch HTML, Markdown und URLs. Antworten, Export und Schreibaktionen sind nicht vorgesehen.
 
-Die Ansicht abonniert das gemeinsame Topic `chats`. Initial, nach jedem Abonnement einschließlich Reconnect ohne Snapshot und nach `finished` lädt sie per authentifiziertem GET nach. `request` ist keine Speicherbestätigung. Ohne Live-Verbindung lädt sie unmittelbar und danach alle **15 Sekunden ab Abschluss** per REST; Verbindungsaufbau, live und Polling werden unterschieden. Beim Refresh wird der gesamte geladene Bereich über frische Cursor abgeglichen; jeder Abruf (auch das Polling) lädt daher alle bisher geladenen Seiten neu. In der gescrollten Liste bleiben bestehende Zeilen in Lesereihenfolge; neue passende Gespräche werden eindeutig im Banner „N neue Gespräche“ gesammelt und per Tastaturaktion übernommen; danach liegt der Fokus auf der Liste. Am Listenanfang erscheinen sie direkt. Details bleiben geöffnet, Live-Updates verschieben weder Fokus noch die eigene Detail-Leseposition.
+Die Ansicht abonniert das gemeinsame Topic `chats`. Initial, nach jedem Abonnement einschließlich Reconnect ohne Snapshot und nach `finished` lädt sie per authentifiziertem GET nach. `request` ist keine Speicherbestätigung. Ohne Live-Verbindung lädt sie unmittelbar und danach im Takt von `CSP_ADMIN_CHATS_POLL_SECONDS` (Standard **15 Sekunden**, 5 bis 300, ab Abschluss des vorherigen Abrufs) per REST. Die Ansicht liest den Wert einmal über `GET /admin/api/v1/chats/settings` und zeigt ihn im Verbindungshinweis; antwortet der Server nicht oder ungültig, gilt 15 Sekunden; Verbindungsaufbau, live und Polling werden unterschieden. Beim Refresh wird der gesamte geladene Bereich über frische Cursor abgeglichen; jeder Abruf (auch das Polling) lädt daher alle bisher geladenen Seiten neu. In der gescrollten Liste bleiben bestehende Zeilen in Lesereihenfolge; neue passende Gespräche werden eindeutig im Banner „N neue Gespräche“ gesammelt und per Tastaturaktion übernommen; danach liegt der Fokus auf der Liste. Am Listenanfang erscheinen sie direkt. Details bleiben geöffnet, Live-Updates verschieben weder Fokus noch die eigene Detail-Leseposition.
 
-Laden, leere Liste, kein Filtertreffer, nicht gefundenes Detail (404), Speicher nicht verfügbar oder nicht eingerichtet (503) und Netzfehler haben eigene Hinweise ohne technische Statuscodes im Text. Vorhandene Daten bleiben bei Fehlern sichtbar und werden als veraltet markiert; „Wiederholen“ lädt erneut. Authentifizierungsfehler behandelt die Shell. Beim Verlassen enden Subscription, Requests und Timer. Die Ansicht folgt der Instanz-Locale (`de-Sie`, `de-Du`, `en`) und dem Systemtheme der Shell. Sie führt keine neue Konfiguration ein; es gelten die bestehenden [Konfiguration](configuration.md#admin-chats) und [Datenschutzregeln](security.md#datenschutz-der-chat-aufzeichnung), insbesondere der Schutz realer Demo-Besuchereingaben.
+Laden, leere Liste, kein Filtertreffer, nicht gefundenes Detail (404), Speicher nicht verfügbar oder nicht eingerichtet (503) und Netzfehler haben eigene Hinweise ohne technische Statuscodes im Text. Vorhandene Daten bleiben bei Fehlern sichtbar und werden als veraltet markiert; „Wiederholen“ lädt erneut. Authentifizierungsfehler behandelt die Shell. Beim Verlassen enden Subscription, Requests und Timer. Die Ansicht folgt der Instanz-Locale (`de-Sie`, `de-Du`, `en`) und dem Systemtheme der Shell. Die einzige Einstellung der Ansicht ist der Polling-Takt ([Konfiguration](configuration.md#admin-chats)); es gelten außerdem die bestehenden Variablen und [Datenschutzregeln](security.md#datenschutz-der-chat-aufzeichnung), insbesondere der Schutz realer Demo-Besuchereingaben.
 
 ### Aktivierung
 
@@ -466,8 +466,9 @@ Da das Frontend die `conversationId` sendet und die API den Body streng prüft, 
 | -------------------------------- | --------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- | --------------- |
 | `CSP_ADMIN_CHATS_RETENTION_DAYS` | Aufbewahrung von Nachrichten, Ereignissen und Unterhaltungen in Tagen | `30`     | ganze Zahl von 1 bis 365; ungültig: Startabbruch; kein „unbegrenzt“ | Runtime, Server |
 | `CSP_ADMIN_CHATS_STORE_CONTENT`  | Nachrichtentext speichern                                             | `true`   | `true` oder `false`                                                 | Runtime, Server |
+| `CSP_ADMIN_CHATS_POLL_SECONDS`   | Polling-Takt der Chats-Ansicht ohne Live-Verbindung in Sekunden       | `15`     | ganze Zahl von 5 bis 300; ungültig: Startabbruch                    | Runtime, Server |
 
-Beide sind optional, leere Strings zählen als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Vollständige Beschreibung: [Konfiguration](configuration.md#admin-chats).
+Alle sind optional, leere Strings zählen als nicht gesetzt, ein ungültiger Wert bricht den Start mit einer Meldung ab, die die Variable nennt. Vollständige Beschreibung: [Konfiguration](configuration.md#admin-chats).
 
 ### Tabellen
 
@@ -485,11 +486,12 @@ Indizes: `(last_activity_at desc, id desc)`, `events(at)`, `events(conversation_
 
 Alle Routen liegen hinter dem Admin-Wächter (401 ohne oder mit ungültigem Token, 403 ohne Berechtigung), erlauben nur `GET` (andere Methoden: 404) und haben ausschließlich dokumentierte Parameter. Ungültige Parameter (unbekannt, falscher Typ, außerhalb der Grenzen) ergeben **400** `{ "error": "…" }` mit lokalisiertem Text. Details und Beispiele: [API](api.md#admin-chats-api).
 
-| Route                           | Zweck                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| `GET /admin/api/v1/chats`       | Unterhaltungen, filterbar, mit Cursor-Paginierung                                 |
-| `GET /admin/api/v1/chats/stats` | Zähler und Stundenreihe für `24h`, `7d` oder `30d`                                |
-| `GET /admin/api/v1/chats/:id`   | eine Unterhaltung mit Nachrichten (höchstens 500) und Ereignissen (höchstens 500) |
+| Route                              | Zweck                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /admin/api/v1/chats`          | Unterhaltungen, filterbar, mit Cursor-Paginierung                                       |
+| `GET /admin/api/v1/chats/stats`    | Zähler und Stundenreihe für `24h`, `7d` oder `30d`                                      |
+| `GET /admin/api/v1/chats/settings` | Polling-Takt der Ansicht (`pollIntervalSeconds`), ohne Gesprächsdaten und ohne Speicher |
+| `GET /admin/api/v1/chats/:id`      | eine Unterhaltung mit Nachrichten (höchstens 500) und Ereignissen (höchstens 500)       |
 
 ### Echtzeit-Thema `chats`
 

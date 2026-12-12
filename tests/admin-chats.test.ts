@@ -152,19 +152,29 @@ describe('configuration', () => {
     expect(chatsSettings({})).toEqual({
       retentionDays: 30,
       storeContent: true,
+      pollSeconds: 15,
     });
     expect(
       chatsSettings({
         CSP_ADMIN_CHATS_RETENTION_DAYS: '',
         CSP_ADMIN_CHATS_STORE_CONTENT: '',
+        CSP_ADMIN_CHATS_POLL_SECONDS: '',
       }),
-    ).toEqual({ retentionDays: 30, storeContent: true });
+    ).toEqual({ retentionDays: 30, storeContent: true, pollSeconds: 15 });
     expect(
       chatsSettings({
         CSP_ADMIN_CHATS_RETENTION_DAYS: '365',
         CSP_ADMIN_CHATS_STORE_CONTENT: 'false',
       }),
-    ).toEqual({ retentionDays: 365, storeContent: false });
+    ).toEqual({ retentionDays: 365, storeContent: false, pollSeconds: 15 });
+    for (const [value, seconds] of [
+      ['5', 5],
+      ['60', 60],
+      ['300', 300],
+    ] as const)
+      expect(
+        chatsSettings({ CSP_ADMIN_CHATS_POLL_SECONDS: value }),
+      ).toMatchObject({ pollSeconds: seconds });
     expect(
       chatsSettings({ CSP_ADMIN_CHATS_RETENTION_DAYS: '1' }),
     ).toMatchObject({ retentionDays: 1 });
@@ -176,6 +186,12 @@ describe('configuration', () => {
     ['CSP_ADMIN_CHATS_RETENTION_DAYS', '1.5'],
     ['CSP_ADMIN_CHATS_RETENTION_DAYS', '-1'],
     ['CSP_ADMIN_CHATS_STORE_CONTENT', 'maybe'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', '4'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', '301'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', '0'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', '-5'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', '7.5'],
+    ['CSP_ADMIN_CHATS_POLL_SECONDS', 'abc'],
   ])
     it(`fails the start for ${name}=${value}`, async () => {
       expect(() => configSchema.parse({ [name]: value })).toThrow(name);
@@ -248,6 +264,44 @@ describe('activation', () => {
       (e) => e,
     );
     expect(String(error.message)).toContain('requires chat');
+  });
+
+  it('serves the polling interval of the view: default, configured, auth required, no database needed', async () => {
+    const plugins = [admin, chat, adminChats];
+    const env = { CSP_DEMO: 'true', CSP_CHAT_RATE_LIMIT: '1000' };
+    const app = await start(env, plugins);
+    const res = await get(app, '/settings');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ pollIntervalSeconds: 15 });
+    expect((await get(app, '/settings', {})).statusCode).toBe(401);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/admin/api/v1/chats/settings',
+          headers: bearer,
+        })
+      ).statusCode,
+    ).toBe(404);
+    const configured = await start(
+      { ...env, CSP_ADMIN_CHATS_POLL_SECONDS: '45' },
+      plugins,
+    );
+    expect((await get(configured, '/settings')).json()).toEqual({
+      pollIntervalSeconds: 45,
+    });
+    // Without a store the list answers 503, the settings still answer.
+    const noStore = await start(
+      { ...OIDC, CSP_CHAT_DEMO: 'true', CSP_ADMIN_CHATS_POLL_SECONDS: '5' },
+      plugins,
+    );
+    const headers = {
+      authorization: `Bearer ${await token(['portal-admin'])}`,
+    };
+    expect((await get(noStore, '', headers)).statusCode).toBe(503);
+    expect((await get(noStore, '/settings', headers)).json()).toEqual({
+      pollIntervalSeconds: 5,
+    });
   });
 
   for (const [locale, text] of [
@@ -1039,7 +1093,12 @@ const withStore = (store: ChatStore, now: () => number = Date.now) => [
     async setup(ctx) {
       await ctx.admin!.registerModule({
         id: 'chats',
-        routes: chatRoutes({ t: ctx.t, store: () => store, now }),
+        routes: chatRoutes({
+          t: ctx.t,
+          store: () => store,
+          now,
+          pollSeconds: 15,
+        }),
       });
       ctx.chat!.observe!((e) => {
         if (e.type === 'finished') void store.record(e);
