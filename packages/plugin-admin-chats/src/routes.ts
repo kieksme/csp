@@ -1,5 +1,11 @@
 import type { AdminModule, Translate } from '@kieksme/csp-sdk';
-import { encodeCursor, parseId, parseList, parseStats } from './query.js';
+import {
+  encodeCursor,
+  parseId,
+  parseList,
+  parseNoQuery,
+  parseStats,
+} from './query.js';
 import type { ChatStore } from './store.js';
 
 /**
@@ -25,9 +31,10 @@ export function chatRoutes(options: {
       return { items, nextCursor: next ? encodeCursor(next) : null };
     });
     // Configuration for the view; no store access, so it also answers without a database.
-    scope.get('/settings', () => ({
-      pollIntervalSeconds: options.pollSeconds,
-    }));
+    scope.get('/settings', async (request, reply) => {
+      if (!parseNoQuery(request.query)) return reply.code(400).send(invalid());
+      return { pollIntervalSeconds: options.pollSeconds };
+    });
     scope.get('/stats', async (request, reply) => {
       const store = options.store();
       const window = parseStats(request.query);

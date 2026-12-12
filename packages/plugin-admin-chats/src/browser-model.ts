@@ -12,7 +12,7 @@ import {
   MIN_POLL_SECONDS,
 } from './poll.js';
 
-export const POLL_MS = DEFAULT_POLL_SECONDS * 1000;
+export const DEFAULT_POLL_MS = DEFAULT_POLL_SECONDS * 1000;
 export interface Filters {
   status: string;
   from: string;
@@ -235,8 +235,8 @@ export class ChatsReader {
 /**
  * Keeps the reader current: REST on start, after every (re)subscription and on
  * `finished` events; polling (interval from the server, default 15 s) after
- * each completed fetch while the live connection is not up. Returns the stop function that ends subscription,
- * timer and requests.
+ * each completed fetch while the live connection is not up. Returns the stop
+ * function that ends subscription, timer and requests.
  */
 export function keepCurrent(
   reader: ChatsReader,

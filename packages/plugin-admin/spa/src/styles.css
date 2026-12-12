@@ -398,12 +398,17 @@ button.primary {
   font: inherit;
   max-width: 100%;
   min-width: 0;
+  /* One height for select, inputs and the button, so the labels share a top line. */
+  height: 2.5rem;
   padding: 0.5rem;
   /* Form controls need 3:1 against their background, which --line does not give. */
   border: 1px solid var(--muted);
   background: var(--card);
   color: var(--ink);
   border-radius: 0.25rem;
+}
+.chats-filters button {
+  height: 2.5rem;
 }
 .chats-new {
   min-height: 2.75rem;

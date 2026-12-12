@@ -186,7 +186,7 @@ Höchstens 500 Nachrichten und 500 Ereignisse, jeweils älteste zuerst. `content
 { "pollIntervalSeconds": 15 }
 ```
 
-Der Wert stammt aus `CSP_ADMIN_CHATS_POLL_SECONDS` (Standard 15, ganze Zahl von 5 bis 300, siehe [Konfiguration](configuration.md#admin-chats)). Die Chats-Ansicht nutzt ihn als Abstand des REST-Pollings ohne Live-Verbindung. Ohne Parameter; Parameter werden ignoriert, es gibt keine Gesprächsdaten.
+Der Wert stammt aus `CSP_ADMIN_CHATS_POLL_SECONDS` (Standard 15, ganze Zahl von 5 bis 300, siehe [Konfiguration](configuration.md#admin-chats)). Die Chats-Ansicht nutzt ihn als Abstand des REST-Pollings ohne Live-Verbindung. Die Route hat keine Parameter (unbekannte ergeben wie überall 400) und liefert keine Gesprächsdaten.
 
 ### `GET /admin/api/v1/chats/stats`
 

@@ -3,7 +3,7 @@ import {
   ChatsReader,
   filterQuery,
   keepCurrent,
-  POLL_MS,
+  DEFAULT_POLL_MS,
 } from '../packages/plugin-admin-chats/src/browser-model.js';
 import { chatsBrowserMessages } from '../packages/plugin-admin-chats/src/browser-messages.js';
 import {
@@ -231,10 +231,10 @@ describe('chats live refresh', () => {
       await vi.advanceTimersByTimeAsync(0);
       const first = fetch.mock.calls.length;
       expect(first).toBeGreaterThan(0);
-      await vi.advanceTimersByTimeAsync(POLL_MS);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS);
       expect(fetch.mock.calls.length).toBe(first + 1);
       handlers[0].onConnection('live');
-      await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS * 3);
       expect(fetch.mock.calls.length).toBe(first + 1);
       // An invalidating event reloads; `request` alone does not.
       handlers[0].onEvent({ type: 'request' });
@@ -247,7 +247,7 @@ describe('chats live refresh', () => {
       handlers[0].onConnection('offline');
       await vi.advanceTimersByTimeAsync(0);
       expect(fetch.mock.calls.length).toBe(first + 3);
-      await vi.advanceTimersByTimeAsync(POLL_MS);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS);
       expect(fetch.mock.calls.length).toBe(first + 4);
       stop();
     } finally {
@@ -281,7 +281,7 @@ describe('chats live refresh', () => {
       stop();
       expect(unsubscribe).toHaveBeenCalledTimes(1);
       const calls = fetch.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(POLL_MS * 4);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS * 4);
       expect(fetch.mock.calls.length).toBe(calls);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
@@ -327,14 +327,14 @@ describe('chats live refresh', () => {
     vi.useFakeTimers();
     try {
       const failing = setup(0, new AdminApiError(503));
-      await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS * 2);
       expect(failing.reader.state.pollSeconds).toBe(15);
       const asked = (all: typeof failing.all) =>
         all.mock.calls.filter(([path]) => path === '/chats/settings').length;
       expect(asked(failing.all)).toBeGreaterThan(1);
       failing.stop();
       const missing = setup(0, new AdminApiError(404));
-      await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_MS * 2);
       expect(missing.reader.state.pollSeconds).toBe(15);
       expect(asked(missing.all)).toBe(1);
       missing.stop();

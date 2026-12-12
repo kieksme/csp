@@ -274,6 +274,8 @@ describe('activation', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ pollIntervalSeconds: 15 });
     expect((await get(app, '/settings', {})).statusCode).toBe(401);
+    // Like every chats route, unknown parameters are invalid.
+    expect((await get(app, '/settings?x=1')).statusCode).toBe(400);
     expect(
       (
         await app.inject({
