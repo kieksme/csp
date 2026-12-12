@@ -2,11 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   ChatsReader,
   filterQuery,
+  keepCurrent,
+  POLL_MS,
 } from '../packages/plugin-admin-chats/src/browser-model.js';
 import { chatsBrowserMessages } from '../packages/plugin-admin-chats/src/browser-messages.js';
 import {
   AdminApiError,
   type AdminApiClient,
+  type AdminRealtimeHandlers,
 } from '../packages/sdk/src/index.js';
 import type { ChatListItem } from '../packages/plugin-admin-chats/src/store.js';
 const row = (id: string, at = id): ChatListItem => ({
@@ -160,9 +163,118 @@ describe('chats browser reader', () => {
     expect(peak).toBe(1);
     reader.dispose();
   });
+  it('has singular and plural counter texts in every locale', () => {
+    for (const locale of ['de-Sie', 'de-Du', 'en'] as const)
+      for (const key of ['requests', 'new'])
+        expect(chatsBrowserMessages[locale][`admin-chats.${key}.one`]).not.toBe(
+          chatsBrowserMessages[locale][`admin-chats.${key}.other`],
+        );
+  });
   it('has complete catalogs with no untranslated keys', () => {
     const de = Object.keys(chatsBrowserMessages['de-Sie']).sort();
     for (const locale of ['de-Du', 'en'] as const)
       expect(Object.keys(chatsBrowserMessages[locale]).sort()).toEqual(de);
+  });
+});
+describe('chats live refresh', () => {
+  type Subscribe = Parameters<typeof keepCurrent>[1];
+  type Handlers = AdminRealtimeHandlers<{ type?: string }>;
+  const setup = (delay = 0) => {
+    let running = 0;
+    let peak = 0;
+    const fetch = vi.fn(async () => {
+      running++;
+      peak = Math.max(peak, running);
+      if (delay) await new Promise((done) => setTimeout(done, delay));
+      running--;
+      return { items: [row('1')], nextCursor: null };
+    });
+    const reader = new ChatsReader(
+      fetch as unknown as AdminApiClient,
+      '',
+      () => {},
+    );
+    const handlers: Handlers[] = [];
+    const topics: string[] = [];
+    const unsubscribe = vi.fn();
+    const subscribe = ((topic: string, next: Handlers) => {
+      topics.push(topic);
+      handlers.push(next);
+      return unsubscribe;
+    }) as unknown as Subscribe;
+    const stop = keepCurrent(reader, subscribe, () => {});
+    return {
+      fetch,
+      handlers,
+      topics,
+      unsubscribe,
+      stop,
+      peak: () => peak,
+    };
+  };
+  it('polls every interval while not live and stops polling when live', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetch, handlers, topics, stop } = setup();
+      expect(topics).toEqual(['chats']);
+      await vi.advanceTimersByTimeAsync(0);
+      const first = fetch.mock.calls.length;
+      expect(first).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(POLL_MS);
+      expect(fetch.mock.calls.length).toBe(first + 1);
+      handlers[0].onConnection('live');
+      await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+      expect(fetch.mock.calls.length).toBe(first + 1);
+      // An invalidating event reloads; `request` alone does not.
+      handlers[0].onEvent({ type: 'request' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetch.mock.calls.length).toBe(first + 1);
+      handlers[0].onEvent({ type: 'finished' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetch.mock.calls.length).toBe(first + 2);
+      // Losing the connection reloads at once and resumes polling.
+      handlers[0].onConnection('offline');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetch.mock.calls.length).toBe(first + 3);
+      await vi.advanceTimersByTimeAsync(POLL_MS);
+      expect(fetch.mock.calls.length).toBe(first + 4);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('reloads after every subscription even without a snapshot', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetch, handlers, stop } = setup();
+      await vi.advanceTimersByTimeAsync(0);
+      const before = fetch.mock.calls.length;
+      handlers[0].onState(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetch.mock.calls.length).toBe(before + 1);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('ends subscription, timer and requests on stop and never overlaps refreshes', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetch, handlers, unsubscribe, stop, peak } = setup(100);
+      // Several triggers at once share one running pass.
+      handlers[0].onState(undefined);
+      handlers[0].onEvent({ type: 'finished' });
+      handlers[0].onConnection('offline');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(peak()).toBe(1);
+      stop();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      const calls = fetch.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(POLL_MS * 4);
+      expect(fetch.mock.calls.length).toBe(calls);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

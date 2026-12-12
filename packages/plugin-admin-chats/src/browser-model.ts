@@ -1,4 +1,9 @@
-import { isAdminApiError, type AdminApiClient } from '@kieksme/csp-sdk';
+import {
+  isAdminApiError,
+  type AdminApiClient,
+  type AdminBrowserContext,
+  type AdminRealtimeState,
+} from '@kieksme/csp-sdk';
 import type { ChatDetail, ChatListItem } from './store.js';
 
 export const POLL_MS = 15_000;
@@ -194,4 +199,46 @@ export class ChatsReader {
     this.queued = false;
     this.controller.abort();
   }
+}
+
+/**
+ * Keeps the reader current: REST on start, after every (re)subscription and on
+ * `finished` events; polling after each completed fetch while the live
+ * connection is not up. Returns the stop function that ends subscription,
+ * timer and requests.
+ */
+export function keepCurrent(
+  reader: ChatsReader,
+  subscribe: AdminBrowserContext['subscribe'],
+  onConnection: (state: AdminRealtimeState) => void,
+): () => void {
+  let stopped = false;
+  let live = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const run = async () => {
+    clearTimeout(timer);
+    await reader.refresh();
+    if (stopped || live) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(), POLL_MS);
+  };
+  void run();
+  const unsubscribe = subscribe<{ type?: string }>('chats', {
+    onState: () => void run(),
+    onEvent: (event) => {
+      if (event?.type === 'finished') void run();
+    },
+    onConnection: (next) => {
+      onConnection(next);
+      live = next === 'live';
+      clearTimeout(timer);
+      if (!live) void run();
+    },
+  });
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    unsubscribe();
+    reader.dispose();
+  };
 }

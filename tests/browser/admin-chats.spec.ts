@@ -74,7 +74,7 @@ async function signIn(page: Page, origin = LIVE, path = 'chats') {
 async function openChats(page: Page, origin = LIVE) {
   await signIn(page, origin);
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Chats' }),
+    page.getByRole('heading', { level: 1, name: 'Chats' }),
   ).toBeVisible();
 }
 
@@ -284,13 +284,15 @@ test.describe('chats admin part', () => {
     await expect(rows(page)).toHaveCount(10);
     await scrollList(page, 150);
     await record(page.request, { message: 'Per Tastatur übernommen' });
-    const banner = page.getByRole('button', { name: '1 neue Gespräche' });
+    const banner = page.getByRole('button', { name: '1 neues Gespräch' });
     await expect(banner).toBeVisible();
     await banner.focus();
     await page.keyboard.press('Enter');
     await expect(rows(page)).toHaveCount(11);
     await expect(rows(page).first()).toContainText('Per Tastatur übernommen');
     await expect(banner).toHaveCount(0);
+    // The focus stays in the list instead of falling back to the page.
+    await expect(page.locator('.chats-list')).toBeFocused();
   });
 
   test('shows new and changed conversations live without a reload', async ({
@@ -309,9 +311,12 @@ test.describe('chats admin part', () => {
     });
     await expect(rows(page).first()).toContainText('Live-Gespräch Eins');
     await expect(rows(page)).toHaveCount(11);
-    await expect(rows(page).first()).toContainText('1 KI-Anfragen');
+    await expect(rows(page).first()).toContainText('1 KI-Anfrage');
     await rowButton(rows(page).first()).click();
     await expect(detail(page)).toContainText('Live-Antwort Eins');
+    // The open row is marked by text, not only by colour.
+    await expect(rows(page).first()).toContainText('Geöffnet');
+    await expect(rows(page).nth(1)).not.toContainText('Geöffnet');
 
     // A second request of the same conversation updates list and open detail.
     await record(page.request, {
@@ -425,7 +430,7 @@ test.describe('chats admin part', () => {
 
     const first = await record(page.request, { message: 'Neu Eins' });
     await expect(
-      page.getByRole('button', { name: '1 neue Gespräche' }),
+      page.getByRole('button', { name: '1 neues Gespräch' }),
     ).toBeVisible();
     await record(page.request, { message: 'Neu Zwei' });
     await expect(
@@ -555,7 +560,7 @@ test.describe('chats admin part', () => {
     );
     await page.getByRole('button', { name: 'Details schließen' }).click();
     await rowButton(rows(page).first()).click();
-    await expect(detail(page)).toContainText('nicht gefunden (404)');
+    await expect(detail(page)).toContainText('nicht gefunden');
     await page.unroute(detailUrl);
     await page.getByRole('button', { name: 'Details schließen' }).click();
   });
@@ -674,7 +679,7 @@ test.describe('chats admin part', () => {
       await expect(page.getByLabel(status)).toBeVisible();
       await expect(rows(page)).toHaveCount(10);
       await expect(
-        page.getByRole('heading', { level: 2, name: 'Chats' }),
+        page.getByRole('heading', { level: 1, name: 'Chats' }),
       ).toBeVisible();
       if (locale === 'en') {
         await expect(rows(page).first()).toContainText('AI requests');

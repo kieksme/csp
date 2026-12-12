@@ -1,4 +1,4 @@
-/* Shared portal token names; follow the system colour scheme. */
+/* Portal token names with the admin's own palette; dark values follow the system colour scheme. */
 :root {
   color-scheme: light;
   --paper: #f3f5f8;
@@ -399,7 +399,8 @@ button.primary {
   max-width: 100%;
   min-width: 0;
   padding: 0.5rem;
-  border: 1px solid var(--line);
+  /* Form controls need 3:1 against their background, which --line does not give. */
+  border: 1px solid var(--muted);
   background: var(--card);
   color: var(--ink);
   border-radius: 0.25rem;
@@ -423,6 +424,13 @@ button.primary {
   text-align: left;
   overflow-wrap: anywhere;
 }
+.chats-list button[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.chats-open {
+  color: var(--accent);
+}
 .chats-preview {
   display: block;
   margin: 0.5rem 0;
@@ -444,7 +452,8 @@ button.primary {
   margin-left: 1rem;
   overflow-wrap: anywhere;
 }
-button:disabled {
+/* Scoped: other admin buttons keep their look. */
+.chats-view button:disabled {
   cursor: wait;
   opacity: 0.7;
 }

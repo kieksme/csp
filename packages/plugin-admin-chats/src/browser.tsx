@@ -10,7 +10,7 @@ import { chatsBrowserMessages } from './browser-messages.js';
 import {
   ChatsReader,
   filterQuery,
-  POLL_MS,
+  keepCurrent,
   type ChatsState,
   type Filters,
 } from './browser-model.js';
@@ -35,41 +35,15 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
   const trigger = useRef<HTMLButtonElement | null>(null);
   const m = (key: string, args?: Record<string, string | number>) =>
     t('admin-chats.' + key, args);
+  const count = (key: 'new' | 'requests', value: number) =>
+    m(`${key}.${value === 1 ? 'one' : 'other'}`, { count: value });
   const time = (value: string) =>
     new Date(value).toLocaleString(intlLocale(locale));
   useEffect(() => {
     const current = new ChatsReader(api, query, setState);
     reader.current = current;
     setState(current.state);
-    let stopped = false;
-    let live = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const run = async () => {
-      clearTimeout(timer);
-      await current.refresh();
-      if (stopped || live) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => void run(), POLL_MS);
-    };
-    void run();
-    const unsubscribe = subscribe<{ type?: string }>('chats', {
-      onState: () => void run(),
-      onEvent: (event) => {
-        if (event?.type === 'finished') void run();
-      },
-      onConnection: (next) => {
-        setConnection(next);
-        live = next === 'live';
-        clearTimeout(timer);
-        if (!live) void run();
-      },
-    });
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      unsubscribe();
-      current.dispose();
-    };
+    return keepCurrent(current, subscribe, setConnection);
   }, [api, subscribe, query]);
   // Opening a conversation moves the focus to its heading; closing returns it.
   useEffect(() => {
@@ -91,7 +65,6 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
     );
   return (
     <section className="chats-view">
-      <h2>{m('heading')}</h2>
       <p>{m('connection.' + connection)}</p>
       <form
         className="chats-filters"
@@ -150,8 +123,14 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
       {/* The slot has a fixed height, so the banner never shifts the list. */}
       <div className="chats-new">
         {state.pending.length > 0 && (
-          <button onClick={() => reader.current?.accept()}>
-            {m('new', { count: state.pending.length })}
+          <button
+            onClick={() => {
+              reader.current?.accept();
+              // The banner disappears; keep the focus in the list without scrolling it.
+              list.current?.focus({ preventScroll: true });
+            }}
+          >
+            {count('new', state.pending.length)}
           </button>
         )}
       </div>
@@ -162,6 +141,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
         className="chats-list"
         aria-label={m('heading')}
         ref={list}
+        tabIndex={-1}
         onScroll={() => {
           if (reader.current)
             reader.current.atTop = (list.current?.scrollTop ?? 0) < 8;
@@ -180,10 +160,13 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
                 {time(item.lastActivityAt)}
               </time>{' '}
               · {m('ai')} · {m('result.' + item.status)}
+              {state.selected === item.id && (
+                <strong className="chats-open"> · {m('open')}</strong>
+              )}
               <span className="chats-preview">
                 {item.preview ?? m('noPreview')}
               </span>
-              <span>{m('requests', { count: item.requestCount })}</span>
+              <span>{count('requests', item.requestCount)}</span>
             </button>
           </li>
         ))}
@@ -195,9 +178,9 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
       )}
       {state.selected && (
         <div className="chats-detail">
-          <h3 id="chat-detail-title" ref={detailHeading} tabIndex={-1}>
+          <h2 id="chat-detail-title" ref={detailHeading} tabIndex={-1}>
             {m('detail')}
-          </h3>
+          </h2>
           <button onClick={close}>{m('close')}</button>
           {state.detailError && (
             <p role="status">
@@ -219,7 +202,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
                 <p className="demo-notice">{m('metadata')}</p>
               )}
               <p>{m('limits')}</p>
-              <h4>{m('messages')}</h4>
+              <h3>{m('messages')}</h3>
               {!state.detail.messages.length && <p>{m('noMessages')}</p>}
               <ol>
                 {state.detail.messages.map((message) => (
@@ -232,7 +215,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
                   </li>
                 ))}
               </ol>
-              <h4>{m('events')}</h4>
+              <h3>{m('events')}</h3>
               {!state.detail.events.length && <p>{m('noEvents')}</p>}
               <ol>
                 {state.detail.events.map((event) => (
@@ -265,7 +248,7 @@ function ChatsView({ api, subscribe, t, locale }: AdminBrowserContext) {
         </div>
       )}
       <div className="sr-only" aria-live="polite">
-        {state.pending.length ? m('new', { count: state.pending.length }) : ''}
+        {state.pending.length ? count('new', state.pending.length) : ''}
       </div>
     </section>
   );
