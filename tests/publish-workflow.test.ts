@@ -21,13 +21,15 @@ const selectRegistry = publish.steps.find(
   (step: { name?: string }) => step.name === 'Select publishing registry',
 );
 
-it('publishes independently with credentials for each registry', () => {
+it('publishes independently: npmjs via OIDC trusted publishing, GitHub Packages via token', () => {
   expect(publish.strategy['fail-fast']).toBe(false);
   expect(publish.strategy.matrix.include).toEqual([
     { target: 'npmjs', registry: 'https://registry.npmjs.org' },
     { target: 'GitHub Packages', registry: 'https://npm.pkg.github.com' },
   ]);
   expect(publish.permissions.packages).toBe('write');
+  // OIDC trusted publishing needs the id-token permission and no stored npm token.
+  expect(publish.permissions['id-token']).toBe('write');
   const npm = publish.steps.find(
     (step: { name?: string }) => step.name === 'Publish to npmjs',
   );
@@ -35,19 +37,29 @@ it('publishes independently with credentials for each registry', () => {
     (step: { name?: string }) => step.name === 'Publish to GitHub Packages',
   );
   expect(npm.if).toBe("matrix.target == 'npmjs'");
-  expect(npm.env.NODE_AUTH_TOKEN).toBe('${{ secrets.NPM_AUTH_TOKEN }}');
+  expect(npm.env?.NODE_AUTH_TOKEN).toBeUndefined();
+  expect(JSON.stringify(workflow)).not.toContain('NPM_AUTH_TOKEN');
   expect(github.if).toBe("matrix.target == 'GitHub Packages'");
   expect(github.env.NODE_AUTH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
-  const credentialCheck = publish.steps.find(
-    (step: { name?: string }) =>
-      step.name === 'Check npm publishing credentials',
+  // npmjs must not get a generated .npmrc with a placeholder token that would shadow OIDC.
+  const setupNode = publish.steps.find((step: { uses?: string }) =>
+    step.uses?.startsWith('actions/setup-node'),
   );
-  expect(credentialCheck.if).toBe(npm.if);
+  expect(setupNode.with['registry-url']).toBe(
+    "${{ matrix.target == 'GitHub Packages' && matrix.registry || '' }}",
+  );
+  expect(
+    publish.steps.some(
+      (step: { name?: string }) =>
+        step.name === 'Check npm publishing credentials',
+    ),
+  ).toBe(false);
 });
 
 it.each([
   ['success', 0, 'published', false],
   ['OTP failure', 7, 'ERR_PNPM_OTP_NON_INTERACTIVE', true],
+  ['OIDC exchange failure', 9, 'OIDC token exchange failed: 404', true],
   ['other failure', 3, 'registry unavailable', false],
 ])(
   'preserves the npm publish result and diagnoses %s',
@@ -73,7 +85,9 @@ it.each([
       });
       expect(result.status).toBe(status);
       expect(result.stdout).toContain(message);
-      expect(result.stdout.includes('::error::npm requires')).toBe(diagnostic);
+      expect(
+        result.stdout.includes('::error::npm trusted publishing failed'),
+      ).toBe(diagnostic);
     } finally {
       await rm(temp, { recursive: true, force: true });
     }
