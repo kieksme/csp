@@ -64,23 +64,15 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-          registry-url: ${{ matrix.registry }}
-          scope: '@kieksme'
+          # Only GitHub Packages needs the generated .npmrc (token auth). npmjs publishes
+          # through OIDC trusted publishing, so no placeholder NODE_AUTH_TOKEN may exist there.
+          registry-url: ${{ matrix.target == 'GitHub Packages' && matrix.registry || '' }}
+          scope: ${{ matrix.target == 'GitHub Packages' && '@kieksme' || '' }}
       - run: pnpm install --frozen-lockfile
       # Older release tags may still lint the generated changelog.
       - name: Normalize generated release notes
         run: pnpm exec prettier --write CHANGELOG.md --ignore-path /dev/null
       - run: pnpm check && pnpm test:packages
-      - name: Check npm publishing credentials
-        if: matrix.target == 'npmjs'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo '::error::Set NPM_AUTH_TOKEN with write access to the npm organization @kieksme (including creation of new packages).'
-            exit 1
-          fi
-          npm whoami --registry=https://registry.npmjs.org
       # publishConfig.registry takes precedence over CLI registry options.
       # Set it only after validation so both jobs publish to their own registry.
       - name: Select publishing registry
@@ -102,6 +94,10 @@ jobs:
           NODE
       - name: Publish to npmjs
         if: matrix.target == 'npmjs'
+        # Trusted publishing (OIDC): no npm token. pnpm exchanges the GitHub OIDC token
+        # (permissions.id-token: write) for a short-lived npm publish token and signs provenance.
+        # Every package needs a trusted publisher for repository kieksme/csp, workflow
+        # release.yml and no environment. See Contribute.md.
         run: |
           set -o pipefail
           log=$(mktemp)
@@ -110,13 +106,11 @@ jobs:
             exit 0
           else
             status=$?
-            if grep -q 'ERR_PNPM_OTP_NON_INTERACTIVE' "$log"; then
-              echo '::error::npm requires non-interactive publishing credentials. Configure NPM_AUTH_TOKEN with bypass 2FA and package write access, or configure npm trusted publishing for every package. See Contribute.md.'
+            if grep -qE 'ERR_PNPM_OTP_NON_INTERACTIVE|OIDC|trusted publish' "$log"; then
+              echo '::error::npm trusted publishing failed. Check that every @kieksme/csp-* package has a trusted publisher (GitHub Actions, kieksme/csp, workflow release.yml, empty environment) and exists on npm. See Contribute.md.'
             fi
             exit "$status"
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
       - name: Publish to GitHub Packages
         if: matrix.target == 'GitHub Packages'
         run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
