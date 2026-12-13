@@ -62,6 +62,8 @@ const listSchema = z
 const statsSchema = z
   .object({ window: z.enum(['24h', '7d', '30d']).default('24h') })
   .strict();
+// `/settings` takes no parameters; unknown ones are invalid like everywhere else.
+const noQuerySchema = z.object({}).strict();
 const idSchema = z.string().uuid();
 
 export function parseList(query: unknown): ListQuery | undefined {
@@ -78,6 +80,8 @@ export function parseStats(query: unknown): StatsWindow | undefined {
   const r = statsSchema.safeParse(query);
   return r.success ? r.data.window : undefined;
 }
+export const parseNoQuery = (query: unknown) =>
+  noQuerySchema.safeParse(query).success;
 export const parseId = (id: unknown) => {
   const r = idSchema.safeParse(id);
   return r.success ? r.data : undefined;

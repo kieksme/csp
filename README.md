@@ -89,7 +89,7 @@ Alle acht Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identische
 | `@kieksme/csp-plugin-content`       | Prozesse, Ticketlinks/-vorlagen und FAQ                                            |
 | `@kieksme/csp-plugin-chat`          | Öffentlicher Chat: OpenAI, Azure OpenAI, Ollama                                    |
 | `@kieksme/csp-plugin-admin`         | Geschützte Admin-API mit OIDC-Anmeldung und Modulvertrag                           |
-| `@kieksme/csp-plugin-admin-chats`   | Optional: KI-Chats aufzeichnen, schreibgeschützte Admin-API                        |
+| `@kieksme/csp-plugin-admin-chats`   | Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht                     |
 | `@kieksme/csp-plugin-admin-tickets` | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“ |
 | `@kieksme/csp-plugin-admin-topics`  | Optional: trendende Themen der KI-Chats per Modellklassifikation                   |
 

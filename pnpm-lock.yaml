@@ -506,6 +506,9 @@ importers:
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.3.0
       zod:
         specifier: ^3.25.76
         version: 3.25.76

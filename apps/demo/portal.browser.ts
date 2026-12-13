@@ -6,16 +6,4 @@ import plugin3 from '@kieksme/csp-plugin-kuma/browser';
 import plugin4 from '@kieksme/csp-plugin-content/browser';
 import plugin5 from '@kieksme/csp-plugin-chat/browser';
 import plugin6 from '@kieksme/csp-plugin-teams/browser';
-import plugin7 from '@kieksme/csp-plugin-admin-chats/browser';
-import plugin8 from '@kieksme/csp-plugin-admin-topics/browser';
-export default [
-  plugin0,
-  plugin1,
-  plugin2,
-  plugin3,
-  plugin4,
-  plugin5,
-  plugin6,
-  plugin7,
-  plugin8,
-];
+export default [plugin0, plugin1, plugin2, plugin3, plugin4, plugin5, plugin6];
