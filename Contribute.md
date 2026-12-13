@@ -23,13 +23,14 @@ Der npmjs-Release benötigt kein manuell angelegtes Secret mehr: Pakete werden �
 
 Der Publish-Job fordert `id-token: write` an. pnpm tauscht das GitHub-OIDC-Token gegen ein kurzlebiges npm-Publish-Token und signiert die Provenance; es wird kein langlebiger npm-Token gespeichert. Die Einrichtung erfolgt **für jedes Paket einzeln** unter **npmjs.com → Paket → Settings → Trusted Publisher**:
 
-| Feld                 | Wert                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| Publisher            | GitHub Actions                                                                                        |
-| Organization or user | `kieksme`                                                                                             |
-| Repository           | `csp`                                                                                                 |
-| Workflow filename    | `release.yml` (mit Endung `.yml`; ein falscher Name wie `release.yaml` lässt den Publish scheitern)   |
-| Environment name     | leer lassen; der Publish-Job verwendet kein GitHub-Environment, ein eingetragener Name würde ablehnen |
+| Feld                 | Wert                                                                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publisher            | GitHub Actions                                                                                                                                                                      |
+| Organization or user | `kieksme`                                                                                                                                                                           |
+| Repository           | `csp`                                                                                                                                                                               |
+| Workflow filename    | `release.yml` (mit Endung `.yml`; ein falscher Name wie `release.yaml` lässt den Publish scheitern)                                                                                 |
+| Environment name     | leer lassen; der Publish-Job verwendet kein GitHub-Environment, ein eingetragener Name würde ablehnen                                                                               |
+| Allowed actions      | **Allow `npm publish` anhaken** (der Release veröffentlicht direkt; ohne den Haken ist nur `npm stage publish` erlaubt und der Publish wird abgelehnt). `npm dist-tag` nicht nötig. |
 
 Hinweise:
 
