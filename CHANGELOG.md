@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/kieksme/csp/compare/v1.3.0...v1.4.0) (2026-12-13)
+
+
+### Features
+
+* **admin-chats:** Lesende Chats-Ansicht mit Live-Aktualisierung ([#137](https://github.com/kieksme/csp/issues/137)) ([4feb7e4](https://github.com/kieksme/csp/commit/4feb7e4e6ffbf3f810281962848779a93f9094c6))
+
+
+### Bug Fixes
+
+* **release:** npmjs-Pakete einzeln veröffentlichen, damit ein Fehler die übrigen nicht blockiert ([#142](https://github.com/kieksme/csp/issues/142)) ([92fbbcc](https://github.com/kieksme/csp/commit/92fbbcc0850d6b785432f3de5c3ac575a939630b))
+* **release:** Versions-Pin in admin-topics-Test entfernen, der den Publish-Lauf blockiert ([#139](https://github.com/kieksme/csp/issues/139)) ([bd21504](https://github.com/kieksme/csp/commit/bd215045e74c56f20ce7d97790ced80e62d97440))
+
 ## [1.3.0](https://github.com/kieksme/csp/compare/v1.2.0...v1.3.0) (2026-12-13)
 
 
