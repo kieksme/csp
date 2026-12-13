@@ -98,18 +98,28 @@ jobs:
         # (permissions.id-token: write) for a short-lived npm publish token and signs provenance.
         # Every package needs a trusted publisher for repository kieksme/csp, workflow
         # release.yml and no environment. See Contribute.md.
+        # pnpm 12 has no --no-bail for `publish`, so publish package by package: one failing
+        # package (for example a new one without a trusted publisher yet) must not stop the
+        # others. `-r --filter` keeps skipping versions that are already published.
         run: |
           set -o pipefail
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
-          if pnpm -r --filter "./packages/**" publish --access public --no-git-checks 2>&1 | tee "$log"; then
-            exit 0
-          else
-            status=$?
+          failed=()
+          for dir in packages/*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            echo "::group::$name"
+            if ! pnpm -r --filter "$name" publish --access public --no-git-checks 2>&1 | tee -a "$log"; then
+              failed+=("$name")
+            fi
+            echo '::endgroup::'
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
             if grep -qE 'ERR_PNPM_OTP_NON_INTERACTIVE|OIDC|trusted publish' "$log"; then
               echo '::error::npm trusted publishing failed. Check that every @kieksme/csp-* package has a trusted publisher (GitHub Actions, kieksme/csp, workflow release.yml, empty environment) and exists on npm. See Contribute.md.'
             fi
-            exit "$status"
+            echo "::error::npm publish failed for: ${failed[*]}"
+            exit 1
           fi
       - name: Publish to GitHub Packages
         if: matrix.target == 'GitHub Packages'
