@@ -56,41 +56,92 @@ it('publishes independently: npmjs via OIDC trusted publishing, GitHub Packages 
   ).toBe(false);
 });
 
+// Fake `pnpm`: the package named in FAIL_PACKAGE fails, all others publish.
+// Every call is appended to CALLS_FILE so tests can see which packages were tried.
+async function runNpmPublishStep(
+  failPackage: string | undefined,
+  status: number,
+  message: string,
+) {
+  const temp = await mkdtemp(join(tmpdir(), 'csp-publish-test-'));
+  try {
+    const calls = join(temp, 'calls.log');
+    await writeFile(
+      join(temp, 'pnpm'),
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> "$CALLS_FILE"\nif [ "$2" = "--filter" ] && [ "$3" = "$FAIL_PACKAGE" ]; then\n  printf '%s\\n' "$PUBLISH_MESSAGE"\n  exit "$PUBLISH_STATUS"\nfi\nprintf 'published %s\\n' "$3"\n`,
+      { mode: 0o755 },
+    );
+    const npm = publish.steps.find(
+      (step: { name?: string }) => step.name === 'Publish to npmjs',
+    );
+    const result = spawnSync('bash', ['-e', '-c', npm.run], {
+      cwd: root.pathname,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${temp}:${process.env.PATH}`,
+        CALLS_FILE: calls,
+        FAIL_PACKAGE: failPackage ?? '',
+        PUBLISH_MESSAGE: message,
+        PUBLISH_STATUS: String(status),
+      },
+    });
+    const called = (await readFile(calls, 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean);
+    return { result, called };
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+const packageNames = (
+  await Promise.all(
+    (await readdir(new URL('packages/', root))).map(async (directory) =>
+      JSON.parse(
+        await readFile(
+          new URL(`packages/${directory}/package.json`, root),
+          'utf8',
+        ),
+      ),
+    ),
+  )
+).map((pkg) => pkg.name as string);
+
+it('publishes every package and succeeds when all work', async () => {
+  const { result, called } = await runNpmPublishStep(undefined, 0, '');
+  expect(result.status).toBe(0);
+  expect(called).toHaveLength(packageNames.length);
+});
+
 it.each([
-  ['success', 0, 'published', false],
   ['OTP failure', 7, 'ERR_PNPM_OTP_NON_INTERACTIVE', true],
   ['OIDC exchange failure', 9, 'OIDC token exchange failed: 404', true],
   ['other failure', 3, 'registry unavailable', false],
 ])(
-  'preserves the npm publish result and diagnoses %s',
+  'fails the step but still tries all other packages on %s',
   async (_name, status, message, diagnostic) => {
-    const temp = await mkdtemp(join(tmpdir(), 'csp-publish-test-'));
-    try {
-      await writeFile(
-        join(temp, 'pnpm'),
-        `#!/bin/sh\nprintf '%s\\n' "$PUBLISH_MESSAGE"\nexit "$PUBLISH_STATUS"\n`,
-        { mode: 0o755 },
+    const failing = packageNames[0];
+    const { result, called } = await runNpmPublishStep(
+      failing,
+      status,
+      message,
+    );
+    expect(result.status).toBe(1);
+    // No bail: every package is attempted, not only those before the failure.
+    expect(called).toHaveLength(packageNames.length);
+    for (const name of packageNames) {
+      expect(called.some((call) => call.includes(`--filter ${name} `))).toBe(
+        true,
       );
-      const npm = publish.steps.find(
-        (step: { name?: string }) => step.name === 'Publish to npmjs',
-      );
-      const result = spawnSync('bash', ['-e', '-c', npm.run], {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${temp}:${process.env.PATH}`,
-          PUBLISH_MESSAGE: message,
-          PUBLISH_STATUS: String(status),
-        },
-      });
-      expect(result.status).toBe(status);
-      expect(result.stdout).toContain(message);
-      expect(
-        result.stdout.includes('::error::npm trusted publishing failed'),
-      ).toBe(diagnostic);
-    } finally {
-      await rm(temp, { recursive: true, force: true });
     }
+    expect(result.stdout).toContain(message);
+    expect(result.stdout).toContain(
+      `::error::npm publish failed for: ${failing}`,
+    );
+    expect(
+      result.stdout.includes('::error::npm trusted publishing failed'),
+    ).toBe(diagnostic);
   },
 );
 
