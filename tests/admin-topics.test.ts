@@ -728,8 +728,11 @@ describe('package, configuration and manifest', () => {
       'chat',
     ]);
     expect(manifest.cspPlugin).not.toHaveProperty('requires');
-    expect(manifest.version).toBe('1.2.0');
-    expect(manifest.cspPlugin.sdkVersion).toBe('^1.2.0');
+    // Keine feste Versionsnummer: Release Please hebt alle Pakete gemeinsam an.
+    const sdk = (await import('../packages/sdk/package.json')).default;
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(manifest.version).toBe(sdk.version);
+    expect(manifest.cspPlugin.sdkVersion).toBe(`^${sdk.version}`);
     expect(Object.keys(manifest.dependencies).sort()).toEqual([
       '@kieksme/csp-sdk',
       'zod',
