@@ -331,7 +331,7 @@ section .faq-controls button:hover {
 }
 .chat-composer {
   position: relative;
-  padding: 12px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--card);
@@ -346,17 +346,17 @@ section .faq-controls button:hover {
 }
 .chat-panel .chat-form {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
   margin: 0;
 }
 .chat-panel .chat-form textarea {
   display: block;
-  width: 100%;
+  flex: 1 1 0;
   min-width: 0;
-  min-height: 36px;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 10px 6px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -368,16 +368,13 @@ section .faq-controls button:hover {
 .chat-panel .chat-form textarea::placeholder {
   color: var(--muted);
   opacity: 1;
+  /* One line, so a narrow empty field does not grow to fit a wrapped hint. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .chat-panel .chat-form textarea:focus-visible {
   outline: none;
-}
-.chat-compose-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 8px;
 }
 .chat-compose-actions {
   display: flex;
@@ -412,15 +409,17 @@ section .faq-controls button:hover {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* Keyboard hint for assistive technology only; it takes no layout space. */
 .chat-shortcut {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  padding-inline: 6px;
-  font-family: var(--font-mono);
-  color: var(--muted);
-  font-size: 0.625rem;
-  line-height: 1.4;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .chat-voice {
   border-top: 1px solid var(--line);
@@ -514,7 +513,7 @@ section .faq-controls button:hover {
     margin-bottom: 16px;
   }
   .chat-composer {
-    padding: 10px;
+    padding: 8px;
   }
   .chat-panel .chat-human-request {
     width: 100%;
