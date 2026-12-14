@@ -202,18 +202,15 @@ test('dictates into an editable draft, never automatically sends, and keeps the 
     Math.abs(micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2),
   ).toBeLessThanOrEqual(1);
   expect(micBox!.height).toBe(sendBox!.height);
-  const fieldBox = await page.locator('.chat-compose-field').boundingBox();
+  const composerBox = await page.locator('.chat-composer').boundingBox();
   const hintBox = await page.locator('#chat-shortcut').boundingBox();
   const inputBox = await input.boundingBox();
-  expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(
-    fieldBox!.x + fieldBox!.width,
-  );
-  expect(
-    Math.abs(hintBox!.x + hintBox!.width - fieldBox!.x - fieldBox!.width),
-  ).toBeLessThanOrEqual(8);
+  await expect(input).toHaveAttribute('aria-describedby', 'chat-shortcut');
+  expect(hintBox!.x).toBeGreaterThanOrEqual(composerBox!.x);
+  expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(micBox!.x);
   expect(hintBox!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
   expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(
-    fieldBox!.y + fieldBox!.height,
+    composerBox!.y + composerBox!.height,
   );
   await page.getByRole('button', { name: 'Nachricht diktieren' }).click();
   await expect(
