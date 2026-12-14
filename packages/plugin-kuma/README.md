@@ -16,3 +16,7 @@ With the plugin `admin` installed, the package also provides an admin part (`csp
 - Events are published only when monitors, incident, `stale` or `configured` change. If Kuma fails, the last state stays and is flagged `stale`.
 
 See docs/admin.md (Admin-Teil von Kuma) and docs/configuration.md.
+
+## Hour strip (24 hours, demo mode)
+
+Each monitor with `Monitor.hours` (24 entries of `{ hour, status }`, UTC hours, oldest first, status `up`, `down`, `maintenance` or `unknown`) also shows a 24-segment strip below the 90-day band. Only demo mode provides `hours` (an outage hour for "Kundenportal", a maintenance window for "Cloud-Infrastruktur"); live operation does not yet, so no strip is shown there. The chat knowledge source and `kuma_get_status` omit `hours`; `GET /api/v1/status` includes it.

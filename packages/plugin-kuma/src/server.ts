@@ -158,12 +158,12 @@ export default {
         {
           id: 'status',
           title: ctx.t('kuma.knowledge.title'),
-          // The day history would only cost tokens.
+          // The day and hour histories would only cost tokens.
           text: JSON.stringify(
             live.data && {
               ...live.data,
               monitors: live.data.monitors.map(
-                ({ days: _days, ...monitor }) => monitor,
+                ({ days: _days, hours: _hours, ...monitor }) => monitor,
               ),
             },
           ),

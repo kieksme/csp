@@ -44,16 +44,18 @@ Kontakt und statische Inhalte werden über öffentliche Konfiguration/HTML berei
 
 `updatedAt` ist der Zeitpunkt der letzten erfolgreichen Cache-Ladung. Bei einem Provider-Ausfall liefert die Route gegebenenfalls HTTP 200 mit `stale: true`, dem letzten Datenstand und `error`. Ohne erfolgreichen Vorwert sind `data` und `updatedAt` `null`. Clients und Monitoring müssen daher neben HTTP-Status auch den Datenzustand auswerten.
 
-| SDK-Typ    | Datenfelder                                                                                                          |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Person`   | `id`, `name`, `phones`; optional `email`, `avatar`, `role`                                                           |
-| `Shift`    | `userId`, `name`, `start`, `end`                                                                                     |
-| `Schedule` | `timezone`, `shifts`                                                                                                 |
-| `Alert`    | `id`, `title`, `description`, `status`, `createdAt`, `severity`                                                      |
-| `Monitor`  | `id`, `name`, `status` (`up`, `down`, `maintenance`, `unknown`), optional `uptime`, optional `days` (`MonitorDay[]`) |
-| `Status`   | `monitors`, `url`, optional `incident`                                                                               |
+| SDK-Typ    | Datenfelder                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Person`   | `id`, `name`, `phones`; optional `email`, `avatar`, `role`                                                                                               |
+| `Shift`    | `userId`, `name`, `start`, `end`                                                                                                                         |
+| `Schedule` | `timezone`, `shifts`                                                                                                                                     |
+| `Alert`    | `id`, `title`, `description`, `status`, `createdAt`, `severity`                                                                                          |
+| `Monitor`  | `id`, `name`, `status` (`up`, `down`, `maintenance`, `unknown`), optional `uptime`, optional `days` (`MonitorDay[]`), optional `hours` (`MonitorHour[]`) |
+| `Status`   | `monitors`, `url`, optional `incident`                                                                                                                   |
 
 `MonitorDay` hat die Felder `date` (UTC-Kalendertag `YYYY-MM-DD`) und `status` (`MonitorDayStatus`: `ok`, `partial`, `outage`, `nodata`). `Monitor.days` enthält bis zu 90 Einträge, den ältesten zuerst; der letzte Eintrag ist der heutige UTC-Tag. Das Kuma-Plugin liefert immer genau 90 Einträge, Tage ohne Daten sind `nodata`; andere Quellen dürfen `days` weglassen. `uptime` bleibt der 24-Stunden-Wert und ist keine Zusammenfassung von `days`. Die Tagesregel des Kuma-Plugins steht unter [Plugins](plugins.md).
+
+`MonitorHour` hat die Felder `hour` (Beginn der UTC-Stunde als ISO-8601-String, z. B. `2026-10-06T09:00:00.000Z`) und `status` (`MonitorHourStatus`: `up`, `down`, `maintenance`, `unknown`). `Monitor.hours` enthält bis zu 24 Einträge, den ältesten zuerst; der letzte Eintrag ist die laufende UTC-Stunde. Das Feld ist optional und additiv; derzeit liefert nur der Demo-Modus des Kuma-Plugins es (immer 24 Einträge). `hours` ist weder eine Zusammenfassung von `uptime` noch von `days`, sondern ein eigener, gröberer Verlauf über 24 Stunden.
 
 Eine Schicht ist ab `start` einschließlich bis `end` ausschließlich aktiv. Alle Zeitstempel als ISO-8601 behandeln. Das SIGNL4-Feld `avatar` enthält einen relativen API-Pfad wie `/team/<id>/avatar`; ihn gegen den API-Präfix auflösen.
 

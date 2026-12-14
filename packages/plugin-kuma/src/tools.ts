@@ -33,14 +33,14 @@ export const kumaTools: WebMcpTool[] = [
         updatedAt: status.updatedAt,
         incident: status.data.incident ?? null,
         statusPage: status.data.url,
-        // The day history is left out to save tokens.
+        // The day and hour histories are left out to save tokens.
         monitors: status.data.monitors
           .filter(
             (m) =>
               !filter ||
               m.name.toLocaleLowerCase(intlLocale(ctx.locale)).includes(filter),
           )
-          .map(({ days: _days, ...monitor }) => monitor),
+          .map(({ days: _days, hours: _hours, ...monitor }) => monitor),
       });
     },
   },

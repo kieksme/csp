@@ -13,8 +13,14 @@ import kuma, {
   deriveDays,
   normalizeStatus,
 } from '../packages/plugin-kuma/src/server.js';
-import { demoMonitors } from '../packages/plugin-kuma/src/demo.js';
-import { summarizeDays } from '../packages/plugin-kuma/src/history.js';
+import {
+  DEMO_MONITORS,
+  demoMonitors,
+} from '../packages/plugin-kuma/src/demo.js';
+import {
+  summarizeDays,
+  summarizeHours,
+} from '../packages/plugin-kuma/src/history.js';
 import { kumaMessages } from '../packages/plugin-kuma/src/messages.js';
 
 const NOW = new Date('2026-10-06T12:00:00Z');
@@ -93,6 +99,61 @@ describe('Kuma day history', () => {
   });
 });
 
+describe('demo hours', () => {
+  const monitors = demoMonitors(new Date('2026-10-06T12:30:00Z'));
+  it('yields 24 ascending UTC hours ending with the current one', () => {
+    for (const m of monitors) {
+      expect(m.hours).toHaveLength(24);
+      expect(m.hours![0].hour).toBe('2026-10-05T13:00:00.000Z');
+      expect(m.hours![23].hour).toBe('2026-10-06T12:00:00.000Z');
+      m.hours!.forEach((h, i) => {
+        if (i > 0)
+          expect(Date.parse(h.hour) - Date.parse(m.hours![i - 1].hour)).toBe(
+            3600000,
+          );
+      });
+      expect(m.hours!.at(-1)!.status).toBe('up');
+    }
+  });
+  it('is deterministic within the same UTC hour', () => {
+    expect(demoMonitors(new Date('2026-10-06T12:59:59Z'))).toEqual(monitors);
+  });
+  it('shows an outage, a maintenance window and a calm monitor', () => {
+    const states = (i: number) => monitors[i].hours!.map((h) => h.status);
+    expect(states(0).filter((s) => s === 'down')).toHaveLength(1);
+    expect(states(0).indexOf('down')).toBe(11);
+    const first = states(1).indexOf('maintenance');
+    const count = states(1).filter((s) => s === 'maintenance').length;
+    expect(count).toBeGreaterThanOrEqual(2);
+    expect(count).toBeLessThanOrEqual(3);
+    expect(
+      states(1)
+        .slice(first, first + count)
+        .every((s) => s === 'maintenance'),
+    ).toBe(true);
+    expect(states(2).every((s) => s === 'up')).toBe(true);
+  });
+  it('keeps the base monitors free of hours and uptime unchanged', () => {
+    expect(DEMO_MONITORS.some((m) => 'hours' in m)).toBe(false);
+    expect(DEMO_MONITORS.map((m) => m.uptime)).toEqual([0.9998, 1, 1]);
+  });
+  it('counts hours per status', () => {
+    expect(summarizeHours(monitors[0].hours!)).toEqual({
+      up: 23,
+      down: 1,
+      maintenance: 0,
+      unknown: 0,
+    });
+  });
+  it('has the same message keys in all languages', () => {
+    const keys = (l: string) =>
+      Object.keys(kumaMessages[l as keyof typeof kumaMessages]).sort();
+    expect(keys('de-Du')).toEqual(keys('de-Sie'));
+    expect(keys('en')).toEqual(keys('de-Sie'));
+    expect(keys('en')).toContain('kuma.hours.label');
+  });
+});
+
 describe('demo history', () => {
   it('is complete, deterministic and shows disturbances', () => {
     const monitors = demoMonitors(NOW);
@@ -164,10 +225,12 @@ describe('chat knowledge', () => {
     });
     const route = await server.inject('/api/v1/status');
     expect(route.json().data.monitors[0].days).toHaveLength(90);
+    if (demo) expect(route.json().data.monitors[0].hours).toHaveLength(24);
     const text = (await knowledge.get('kuma')!())[0].text;
     expect(text).toContain('"monitors"');
     expect(text).toContain('"uptime"');
     expect(text).not.toContain('days');
+    expect(text).not.toContain('hours');
     await server.close();
   });
 });
