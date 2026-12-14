@@ -69,18 +69,62 @@ export function useAutoGrow<T extends HTMLTextAreaElement>(
   }, [rendered]);
   return field;
 }
+type ScrollMetrics = {
+  scrollHeight: number;
+  scrollTop: number;
+  clientHeight: number;
+};
+const pinDistance = 80;
+export function distanceToEnd(element: ScrollMetrics) {
+  return element.scrollHeight - element.scrollTop - element.clientHeight;
+}
+/**
+ * Evaluates a scroll event. While a smooth scroll to the end runs it only moves
+ * down, so intermediate positions keep the reader pinned; moving up means the
+ * reader took over. The animation counts as done once the end is near.
+ */
+export function scrollStep(
+  animating: boolean,
+  previousTop: number,
+  element: ScrollMetrics,
+) {
+  const near = distanceToEnd(element) < pinDistance;
+  if (animating && element.scrollTop >= previousTop)
+    return { animating: !near, pinned: true };
+  return { animating: false, pinned: near };
+}
+const reducedMotion = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function useChatScroll(content: unknown, conversation?: string) {
   const history = useRef<HTMLDivElement>(null),
-    pinned = useRef(true);
+    pinned = useRef(true),
+    animating = useRef(false),
+    previousTop = useRef(0),
+    positioned = useRef<unknown>(undefined);
   const [unread, setUnread] = useState(false);
-  const follow = () => {
+  // Smooth scrolling only for followed content; resets and resizes jump.
+  const scrollToEnd = (smooth: boolean) => {
     pinned.current = true;
     setUnread(false);
     const element = history.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (!element) return;
+    if (smooth && !reducedMotion()) {
+      animating.current = true;
+      previousTop.current = element.scrollTop;
+      element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    } else {
+      animating.current = false;
+      element.scrollTop = element.scrollHeight;
+    }
   };
-  useLayoutEffect(follow, [conversation]);
+  const follow = () => scrollToEnd(true);
   useLayoutEffect(() => {
+    positioned.current = content;
+    scrollToEnd(false);
+  }, [conversation]);
+  useLayoutEffect(() => {
+    if (positioned.current === content) return;
     if (pinned.current) follow();
     else setUnread(true);
   }, [content]);
@@ -88,10 +132,23 @@ export function useChatScroll(content: unknown, conversation?: string) {
     const element = history.current;
     if (!element) return;
     const observer = new ResizeObserver(() => {
-      if (pinned.current) follow();
+      if (pinned.current) scrollToEnd(false);
     });
     observer.observe(element);
-    return () => observer.disconnect();
+    // Reading takes over: stop the animation where it is and re-evaluate.
+    const stop = () => {
+      if (!animating.current) return;
+      animating.current = false;
+      element.scrollTo({ top: element.scrollTop, behavior: 'auto' });
+      pinned.current = distanceToEnd(element) < pinDistance;
+    };
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    for (const event of events)
+      element.addEventListener(event, stop, { passive: true });
+    return () => {
+      observer.disconnect();
+      for (const event of events) element.removeEventListener(event, stop);
+    };
   }, []);
   return {
     history,
@@ -100,8 +157,10 @@ export function useChatScroll(content: unknown, conversation?: string) {
     onScroll: () => {
       const element = history.current;
       if (!element) return;
-      pinned.current =
-        element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+      const step = scrollStep(animating.current, previousTop.current, element);
+      previousTop.current = element.scrollTop;
+      animating.current = step.animating;
+      pinned.current = step.pinned;
       if (pinned.current) setUnread(false);
     },
   };
