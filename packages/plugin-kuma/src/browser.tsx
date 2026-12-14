@@ -77,7 +77,7 @@ function StatusView(ctx: BrowserContext) {
                         />
                       ))}
                     </div>
-                    <div className="monitor-history-legend grid grid-cols-[1fr_auto_1fr] gap-2 mt-1.25 text-muted text-[0.6875rem] font-normal">
+                    <div className="monitor-history-legend grid grid-cols-[1fr_auto_1fr] gap-1 mt-1.25 whitespace-nowrap text-muted text-[0.6875rem] font-normal">
                       <span>{ctx.t('kuma.history.start')}</span>
                       <span>
                         {m.uptime !== undefined ? uptimeText(m.uptime) : ''}
