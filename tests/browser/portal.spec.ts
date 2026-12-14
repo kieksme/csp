@@ -122,6 +122,46 @@ test('isolates a second brand and removed plugins', async ({ page }) => {
   );
   expect(response.status()).toBe(404);
 });
+test('shows the 90-day history band per monitor', async ({ page }) => {
+  await page.goto('/');
+  const monitor = page
+    .locator('#status .monitor')
+    .filter({ hasText: 'Kundenportal' });
+  const band = monitor.getByRole('img');
+  await expect(band).toHaveCount(1);
+  await expect(band).toHaveAttribute(
+    'aria-label',
+    /Verlauf der letzten 90 Tage/,
+  );
+  await expect(band.locator('[data-status]')).toHaveCount(90);
+  await expect(
+    band.locator('[data-status="outage"], [data-status="partial"]').first(),
+  ).toBeAttached();
+  await expect(monitor).toContainText('vor 90 Tagen');
+  await expect(monitor).toContainText('Heute');
+  await expect(monitor).toContainText('% / 24 h');
+});
+test('renders a monitor without history without a band', async ({ page }) => {
+  await page.route('**/api/v1/status', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          monitors: [
+            { id: 'a', name: 'Test Service', status: 'up', uptime: 1 },
+          ],
+          url: 'https://status.example.invalid',
+        },
+        stale: false,
+        updatedAt: '2026-10-06T10:00:00Z',
+      },
+    }),
+  );
+  await page.goto('/');
+  const monitor = page.locator('#status .monitor');
+  await expect(monitor).toContainText('Test Service');
+  await expect(monitor).toContainText('% / 24 h');
+  await expect(monitor.getByRole('img')).toHaveCount(0);
+});
 test('marks a failed live source and keeps hotline available', async ({
   page,
 }) => {

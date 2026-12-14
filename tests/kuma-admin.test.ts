@@ -202,8 +202,20 @@ describe('without the admin plugin', () => {
     expect(response.json().data).toEqual({
       url: 'https://kuma.example.invalid/status/main',
       monitors: [
-        { id: '1', name: 'Portal', status: 'up', uptime: 0.999 },
-        { id: '2', name: 'Cloud', status: 'up', uptime: 1 },
+        {
+          id: '1',
+          name: 'Portal',
+          status: 'up',
+          uptime: 0.999,
+          days: expect.any(Array),
+        },
+        {
+          id: '2',
+          name: 'Cloud',
+          status: 'up',
+          uptime: 1,
+          days: expect.any(Array),
+        },
       ],
     });
     // Two endpoints, once; the cache serves the next request.
@@ -235,8 +247,20 @@ describe('with the admin plugin', () => {
       configured: true,
       overall: 'up',
       monitors: [
-        { id: '1', name: 'Portal', status: 'up', uptime: 0.999 },
-        { id: '2', name: 'Cloud', status: 'up', uptime: 1 },
+        {
+          id: '1',
+          name: 'Portal',
+          status: 'up',
+          uptime: 0.999,
+          days: expect.any(Array),
+        },
+        {
+          id: '2',
+          name: 'Cloud',
+          status: 'up',
+          uptime: 1,
+          days: expect.any(Array),
+        },
       ],
       url: 'https://kuma.example.invalid/status/main',
       stale: false,
