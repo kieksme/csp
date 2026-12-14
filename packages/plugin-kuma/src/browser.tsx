@@ -30,12 +30,17 @@ function StatusView(ctx: BrowserContext) {
           const days = m.days?.length ? m.days : undefined;
           return (
             <div
-              className="monitor bg-card border border-line py-5.5 px-6 rounded-card flex items-center gap-3 [&_small]:block [&_small]:text-muted [&_small]:text-[0.6875rem] [&_small]:mt-1.25"
+              className={
+                'monitor bg-card border border-line py-5.5 px-6 rounded-card flex gap-3 [&_small]:block [&_small]:text-muted [&_small]:text-[0.6875rem] [&_small]:mt-1.25 ' +
+                (days ? 'items-start' : 'items-center')
+              }
               key={m.id}
             >
               <span
                 className={
                   'dot inline-block w-[8px] h-[8px] rounded-full bg-neutral shrink-0 [&.up]:[background:var(--success,_#388264)] [&.down]:[background:var(--danger,_#da642b)] [&.maintenance]:bg-warning ' +
+                  // With the band the dot belongs to the name line.
+                  (days ? 'mt-[0.4rem] ' : '') +
                   (live.stale ? 'unknown' : m.status)
                 }
               />
@@ -51,7 +56,7 @@ function StatusView(ctx: BrowserContext) {
                 {days && (
                   <>
                     <div
-                      className="monitor-history flex gap-px mt-3"
+                      className="monitor-history flex items-end h-6 gap-px mt-3"
                       role="img"
                       aria-label={ctx.t(
                         'kuma.history.label',
@@ -60,7 +65,7 @@ function StatusView(ctx: BrowserContext) {
                     >
                       {days.map((day) => (
                         <span
-                          className="monitor-day h-6 min-w-0 flex-1 rounded-[1px] bg-neutral opacity-40 data-[status=ok]:opacity-100 data-[status=ok]:[background:var(--success,_#388264)] data-[status=partial]:opacity-100 data-[status=partial]:bg-warning data-[status=outage]:opacity-100 data-[status=outage]:[background:var(--danger,_#da642b)]"
+                          className="monitor-day h-6 min-w-0 flex-1 rounded-[1px] bg-neutral opacity-40 data-[status=ok]:opacity-100 data-[status=ok]:[background:var(--success,_#388264)] data-[status=partial]:opacity-100 data-[status=partial]:h-3 data-[status=partial]:bg-warning data-[status=outage]:opacity-100 data-[status=outage]:[background:var(--danger,_#da642b)]"
                           key={day.date}
                           aria-hidden="true"
                           data-status={day.status}
@@ -72,12 +77,14 @@ function StatusView(ctx: BrowserContext) {
                         />
                       ))}
                     </div>
-                    <div className="monitor-history-legend flex justify-between gap-2 mt-1.25 text-muted text-[0.6875rem] font-normal">
+                    <div className="monitor-history-legend grid grid-cols-[1fr_auto_1fr] gap-2 mt-1.25 text-muted text-[0.6875rem] font-normal">
                       <span>{ctx.t('kuma.history.start')}</span>
-                      {m.uptime !== undefined && (
-                        <span>{uptimeText(m.uptime)}</span>
-                      )}
-                      <span>{ctx.t('kuma.history.end')}</span>
+                      <span>
+                        {m.uptime !== undefined ? uptimeText(m.uptime) : ''}
+                      </span>
+                      <span className="justify-self-end">
+                        {ctx.t('kuma.history.end')}
+                      </span>
                     </div>
                   </>
                 )}
