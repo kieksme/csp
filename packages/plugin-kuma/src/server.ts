@@ -1,11 +1,13 @@
 import { cspPlugin } from '../package.json';
 import { kumaMessages } from './messages.js';
 import { setupAdmin } from './admin-server.js';
-import { DEMO_MONITORS } from './demo.js';
+import { demoMonitors } from './demo.js';
+import { HISTORY_DAYS } from './history.js';
 import { z } from 'zod';
 import {
   jsonRequest,
   type Monitor,
+  type MonitorDay,
   type ServerContext,
   type Status,
   type ServerPlugin,
@@ -29,10 +31,48 @@ export const configSchema = z
             message: 'Required outside demo mode',
           });
   });
+const DAY_MS = 86400000;
+const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/**
+ * Derives the 90 UTC days up to `now` from Kuma heartbeats (`time` in UTC).
+ * Down, up and maintenance beats count; pending and unknown codes are ignored.
+ */
+export function deriveDays(
+  beats: { status: number; time: string }[],
+  now: Date = new Date(),
+): MonitorDay[] {
+  const today = Date.parse(dayKey(now.getTime()));
+  const counts = new Map<string, { total: number; down: number }>();
+  for (const beat of beats) {
+    if (![0, 1, 3].includes(beat.status)) continue;
+    const ms = Date.parse(beat.time.replace(' ', 'T') + 'Z');
+    if (Number.isNaN(ms) || ms >= today + DAY_MS) continue;
+    const key = dayKey(ms);
+    const day = counts.get(key) ?? { total: 0, down: 0 };
+    day.total++;
+    if (beat.status === 0) day.down++;
+    counts.set(key, day);
+  }
+  return Array.from({ length: HISTORY_DAYS }, (_, i) => {
+    const date = dayKey(today - (HISTORY_DAYS - 1 - i) * DAY_MS);
+    const day = counts.get(date);
+    return {
+      date,
+      status: !day
+        ? 'nodata'
+        : !day.down
+          ? 'ok'
+          : day.down * 2 < day.total
+            ? 'partial'
+            : 'outage',
+    };
+  });
+}
 export function normalizeStatus(
   page: unknown,
   beats: unknown,
   url: string,
+  now: Date = new Date(),
 ): Status {
   const p = z
     .object({
@@ -57,7 +97,8 @@ export function normalizeStatus(
     incident: p.incident?.title,
     monitors: p.publicGroupList.flatMap((g) =>
       g.monitorList.map((m) => {
-        const latest = [...(b.heartbeatList[m.id] ?? [])]
+        const list = b.heartbeatList[m.id] ?? [];
+        const latest = [...list]
           .sort((a, b) => a.time.localeCompare(b.time))
           .at(-1);
         return {
@@ -71,6 +112,7 @@ export function normalizeStatus(
               >
             )[latest?.status ?? 2] ?? 'unknown',
           uptime: b.uptimeList?.[m.id + '_24'],
+          days: deriveDays(list, now),
         };
       }),
     ),
@@ -86,7 +128,7 @@ function statusSource(ctx: ServerContext, c: z.infer<typeof configSchema>) {
     if (ctx.demo)
       return {
         url,
-        monitors: DEMO_MONITORS,
+        monitors: demoMonitors(),
       };
     const [page, beats] = await Promise.all([
       jsonRequest(ctx.fetch, base + '/api/status-page/' + c.CSP_KUMA_SLUG),
@@ -116,7 +158,15 @@ export default {
         {
           id: 'status',
           title: ctx.t('kuma.knowledge.title'),
-          text: JSON.stringify(live.data),
+          // The day history would only cost tokens.
+          text: JSON.stringify(
+            live.data && {
+              ...live.data,
+              monitors: live.data.monitors.map(
+                ({ days: _days, ...monitor }) => monitor,
+              ),
+            },
+          ),
           href: source.url,
           updatedAt: live.updatedAt ?? undefined,
           stale: live.stale,

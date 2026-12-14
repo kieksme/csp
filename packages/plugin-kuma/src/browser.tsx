@@ -3,9 +3,21 @@ import { cspPlugin } from '../package.json';
 import { kumaTools } from './tools.js';
 import { kumaMessages } from './messages.js';
 import { useLive, DataState } from '@kieksme/csp-sdk/browser';
-import type { BrowserContext, BrowserPlugin, Status } from '@kieksme/csp-sdk';
+import {
+  intlLocale,
+  type BrowserContext,
+  type BrowserPlugin,
+  type Status,
+} from '@kieksme/csp-sdk';
+import { summarizeDays } from './history.js';
 function StatusView(ctx: BrowserContext) {
   const live = useLive<Status>(ctx, '/status');
+  const date = new Intl.DateTimeFormat(intlLocale(ctx.locale), {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
+  const uptimeText = (uptime: number) =>
+    ctx.t('kuma.uptime', { percent: (uptime * 100).toFixed(2) });
   return (
     <>
       {live.data?.incident && (
@@ -14,32 +26,65 @@ function StatusView(ctx: BrowserContext) {
         </p>
       )}
       <div className="monitor-grid grid grid-cols-[repeat(3,_1fr)] gap-3 compact:grid-cols-[1fr]">
-        {live.data?.monitors.map((m) => (
-          <div
-            className="monitor bg-card border border-line py-5.5 px-6 rounded-card flex items-center gap-3 [&_small]:block [&_small]:text-muted [&_small]:text-[0.6875rem] [&_small]:mt-1.25"
-            key={m.id}
-          >
-            <span
-              className={
-                'dot inline-block w-[8px] h-[8px] rounded-full bg-neutral shrink-0 [&.up]:[background:var(--success,_#388264)] [&.down]:[background:var(--danger,_#da642b)] [&.maintenance]:bg-warning ' +
-                (live.stale ? 'unknown' : m.status)
-              }
-            />
-            <div className="monitor-name text-[0.875rem] font-bold">
-              {m.name}
-              <small>
-                {live.stale ? ctx.t('kuma.lastKnown') : ''}
-                {ctx.t('kuma.status.' + m.status)}
-                {m.uptime !== undefined
-                  ? ' · ' +
-                    ctx.t('kuma.uptime', {
-                      percent: (m.uptime * 100).toFixed(2),
-                    })
-                  : ''}
-              </small>
+        {live.data?.monitors.map((m) => {
+          const days = m.days?.length ? m.days : undefined;
+          return (
+            <div
+              className="monitor bg-card border border-line py-5.5 px-6 rounded-card flex items-center gap-3 [&_small]:block [&_small]:text-muted [&_small]:text-[0.6875rem] [&_small]:mt-1.25"
+              key={m.id}
+            >
+              <span
+                className={
+                  'dot inline-block w-[8px] h-[8px] rounded-full bg-neutral shrink-0 [&.up]:[background:var(--success,_#388264)] [&.down]:[background:var(--danger,_#da642b)] [&.maintenance]:bg-warning ' +
+                  (live.stale ? 'unknown' : m.status)
+                }
+              />
+              <div className="monitor-name min-w-0 flex-1 text-[0.875rem] font-bold">
+                {m.name}
+                <small>
+                  {live.stale ? ctx.t('kuma.lastKnown') : ''}
+                  {ctx.t('kuma.status.' + m.status)}
+                  {!days && m.uptime !== undefined
+                    ? ' · ' + uptimeText(m.uptime)
+                    : ''}
+                </small>
+                {days && (
+                  <>
+                    <div
+                      className="monitor-history flex gap-px mt-3"
+                      role="img"
+                      aria-label={ctx.t(
+                        'kuma.history.label',
+                        summarizeDays(days),
+                      )}
+                    >
+                      {days.map((day) => (
+                        <span
+                          className="monitor-day h-6 min-w-0 flex-1 rounded-[1px] bg-neutral opacity-40 data-[status=ok]:opacity-100 data-[status=ok]:[background:var(--success,_#388264)] data-[status=partial]:opacity-100 data-[status=partial]:bg-warning data-[status=outage]:opacity-100 data-[status=outage]:[background:var(--danger,_#da642b)]"
+                          key={day.date}
+                          aria-hidden="true"
+                          data-status={day.status}
+                          title={ctx.t('kuma.day.' + day.status, {
+                            date: date.format(
+                              new Date(day.date + 'T00:00:00Z'),
+                            ),
+                          })}
+                        />
+                      ))}
+                    </div>
+                    <div className="monitor-history-legend flex justify-between gap-2 mt-1.25 text-muted text-[0.6875rem] font-normal">
+                      <span>{ctx.t('kuma.history.start')}</span>
+                      {m.uptime !== undefined && (
+                        <span>{uptimeText(m.uptime)}</span>
+                      )}
+                      <span>{ctx.t('kuma.history.end')}</span>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <DataState ctx={ctx} {...live} />
       {live.data?.url && (
