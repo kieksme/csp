@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 test('serves every module, filters FAQ, downloads vCard and streams chat', async ({
   page,
 }, info) => {
@@ -179,6 +179,98 @@ for (const size of [
         (el) => el.scrollWidth <= el.clientWidth,
       );
       expect(fits).toBe(true);
+    }
+  });
+}
+const kundenportal = (page: Page) =>
+  page.locator('#status .monitor').filter({ hasText: 'Kundenportal' });
+test('shows a tooltip with name, date and status on a day bar', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const day = kundenportal(page).locator('.monitor-day').nth(10);
+  await expect(day).not.toHaveAttribute('title');
+  await day.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('Kundenportal');
+  await expect(tip).toContainText(/\d{4}/);
+  await expect(tip).toContainText(/Störung|Ausfall|keine Daten/);
+  await expect(tip.locator('[data-status]')).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(tip).toHaveCount(0);
+});
+test('shows a tooltip with time and outage on an hour segment', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const hour = kundenportal(page).locator('.monitor-hour[data-status="down"]');
+  await expect(hour.first()).not.toHaveAttribute('title');
+  await hour.first().hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toContainText('Kundenportal');
+  await expect(tip).toContainText('UTC: Ausfall');
+  await expect(tip).toContainText(/\d{1,2}:\d{2}/);
+});
+test('opens the tooltip by keyboard focus and closes it with Escape', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const band = kundenportal(page).locator('.monitor-hours');
+  await expect(band).toHaveAttribute(
+    'aria-label',
+    /Verlauf der letzten 24 Stunden/,
+  );
+  const hour = band.locator('.monitor-hour').first();
+  await hour.focus();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const id = await tip.getAttribute('id');
+  await expect(hour).toHaveAttribute('aria-describedby', id!);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.monitor-hour:focus')).toHaveCount(1);
+  await expect(page.getByRole('tooltip')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  test('opens the tooltip on tap and closes it on tap outside', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await kundenportal(page).locator('.monitor-day').nth(5).tap();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await page.locator('h1').first().tap();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+});
+for (const size of [
+  { width: 360, height: 740 },
+  { width: 1280, height: 800 },
+]) {
+  test(`tooltip stays in the viewport at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    const monitor = kundenportal(page);
+    for (const sel of ['.monitor-day', '.monitor-hour']) {
+      for (const point of [
+        monitor.locator(sel).first(),
+        monitor.locator(sel).last(),
+      ]) {
+        await point.scrollIntoViewIfNeeded();
+        await point.focus();
+        const box = await page.getByRole('tooltip').boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+        const fits = await monitor.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth,
+        );
+        expect(fits).toBe(true);
+      }
     }
   });
 }
