@@ -817,16 +817,16 @@ Mit `CSP_DEMO=true` läuft die Pipeline im Arbeitsspeicher und ohne Netzwerkzugr
 - **Poller:** ein Zeitgeber je Prozess, unabhängig von der Zahl der Clients. Der erste Abruf läuft beim Start im Hintergrund, Abrufe überlappen nicht, der Zeitgeber hält den Prozess nicht am Leben und endet mit `app.close()`. Er nutzt denselben Lader wie das öffentliche Plugin (`CSP_KUMA_URL`, `CSP_KUMA_SLUG`), aber nicht dessen 30-Sekunden-Cache. Intervall: `CSP_ADMIN_STATUS_INTERVAL_SECONDS` ([Konfiguration](configuration.md#admin-teil-von-kuma)).
 - **Zustand (`AdminKumaStatus`):**
 
-| Feld              | Inhalt                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| `configured`      | `false`, wenn `CSP_KUMA_URL` oder `CSP_KUMA_SLUG` fehlt und kein Demo-Modus gilt; dann kein Abruf            |
-| `overall`         | schlechtester Zustand der Monitore: `down` vor `maintenance` vor `unknown` vor `up`; ohne Monitore `unknown` |
-| `monitors`        | `id`, `name`, `status` (`up`, `down`, `maintenance`, `unknown`), `uptime?` (Anteil 0 bis 1, 24 Stunden)      |
-| `incident`        | Titel des aktuellen Vorfalls, falls gesetzt                                                                  |
-| `url`             | öffentliche Statusseiten-URL (leer, wenn nicht konfiguriert)                                                 |
-| `stale`           | `true`, wenn der letzte Abruf fehlgeschlagen ist oder noch kein Abruf gelang                                 |
-| `updatedAt`       | ISO-Zeitpunkt des letzten erfolgreichen Abrufs oder `null`                                                   |
-| `intervalSeconds` | wirksames Intervall (der Browser nutzt es für den Polling-Rückfall)                                          |
+| Feld              | Inhalt                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `configured`      | `false`, wenn `CSP_KUMA_URL` oder `CSP_KUMA_SLUG` fehlt und kein Demo-Modus gilt; dann kein Abruf                                                                                                      |
+| `overall`         | schlechtester Zustand der Monitore: `down` vor `maintenance` vor `unknown` vor `up`; ohne Monitore `unknown`                                                                                           |
+| `monitors`        | `id`, `name`, `status` (`up`, `down`, `maintenance`, `unknown`), `uptime?` (Anteil 0 bis 1, 24 Stunden), `days?` (90-Tage-Verlauf, wird nur durchgereicht und in der Admin-Oberfläche nicht angezeigt) |
+| `incident`        | Titel des aktuellen Vorfalls, falls gesetzt                                                                                                                                                            |
+| `url`             | öffentliche Statusseiten-URL (leer, wenn nicht konfiguriert)                                                                                                                                           |
+| `stale`           | `true`, wenn der letzte Abruf fehlgeschlagen ist oder noch kein Abruf gelang                                                                                                                           |
+| `updatedAt`       | ISO-Zeitpunkt des letzten erfolgreichen Abrufs oder `null`                                                                                                                                             |
+| `intervalSeconds` | wirksames Intervall (der Browser nutzt es für den Polling-Rückfall)                                                                                                                                    |
 
 - **Ereignisse nur bei Änderungen:** Der Poller veröffentlicht, wenn sich Menge, Name oder Zustand der Monitore, der Vorfall, `stale` oder `configured` ändern. Änderungen allein an `uptime`, `updatedAt` oder `intervalSeconds` lösen kein Ereignis aus (der gespeicherte Zustand wird trotzdem aktualisiert). Die Oberfläche zeigt deshalb den Zeitpunkt des Datenstands (`updatedAt`), nicht „zuletzt geprüft“, und kennzeichnet „veraltet“ nur über `stale`.
 - **Ausfall von Kuma:** Netzfehler, HTTP-Fehler und ungültige Antworten werden abgefangen. `monitors`, `incident` und `updatedAt` des letzten Erfolgs bleiben, `stale` wird `true`; vor dem ersten Erfolg gibt es keine erfundenen Monitore (`monitors: []`, `updatedAt: null`). Fehlertexte aus Kuma erreichen den Client nicht, im Log steht nur eine Warnung ohne Adresse.
