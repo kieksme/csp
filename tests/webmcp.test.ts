@@ -311,6 +311,27 @@ describe('kuma, contact and content tools', () => {
     expect(result.stale).toBe(true);
     expect(result.monitors).toHaveLength(1);
   });
+  it('leaves the day history out of the status', async () => {
+    const ctx = context({
+      '/status': fresh({
+        url: 'https://status.example.org',
+        monitors: [
+          {
+            id: '1',
+            name: 'Web',
+            status: 'up',
+            uptime: 1,
+            days: [{ date: '2026-10-06', status: 'ok' }],
+          },
+        ],
+      }),
+    });
+    const result = await tool(kumaTools, 'kuma_get_status').execute({}, ctx);
+    expect(result.content[0].text).not.toContain('days');
+    expect(text(result).monitors).toEqual([
+      { id: '1', name: 'Web', status: 'up', uptime: 1 },
+    ]);
+  });
   it('returns the hotline without dialing', async () => {
     const ctx = context({}, { phone: '+49 30 123-456', phoneLabel: 'Hotline' });
     const result = text(

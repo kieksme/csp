@@ -62,11 +62,19 @@ export interface Alert {
   createdAt: string;
   severity: number;
 }
+export type MonitorDayStatus = 'ok' | 'partial' | 'outage' | 'nodata';
+export interface MonitorDay {
+  /** UTC calendar day, `YYYY-MM-DD`. */
+  date: string;
+  status: MonitorDayStatus;
+}
 export interface Monitor {
   id: string;
   name: string;
   status: 'up' | 'down' | 'maintenance' | 'unknown';
   uptime?: number;
+  /** Up to 90 UTC days, oldest first; the last entry is today. */
+  days?: MonitorDay[];
 }
 export interface Status {
   monitors: Monitor[];

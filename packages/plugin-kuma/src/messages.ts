@@ -12,6 +12,14 @@ export const kumaMessages = defineMessages({
     'kuma.uptime': '{percent} % / 24 h',
     'kuma.openStatusPage': 'Statusseite öffnen ↗',
     'kuma.unavailable': 'Status derzeit nicht verfügbar.',
+    'kuma.history.start': 'vor 90 Tagen',
+    'kuma.history.end': 'Heute',
+    'kuma.history.label':
+      'Verlauf der letzten 90 Tage: {ok} Tage ohne Störung, {partial} mit Teilstörung, {outage} mit Ausfall, {nodata} ohne Daten',
+    'kuma.day.ok': '{date}: ohne Störung',
+    'kuma.day.partial': '{date}: Teilstörung',
+    'kuma.day.outage': '{date}: Ausfall',
+    'kuma.day.nodata': '{date}: keine Daten',
     'kuma.knowledge.title': 'Systemstatus',
   },
   'de-Du': {
@@ -25,6 +33,14 @@ export const kumaMessages = defineMessages({
     'kuma.uptime': '{percent} % / 24 h',
     'kuma.openStatusPage': 'Statusseite öffnen ↗',
     'kuma.unavailable': 'Status derzeit nicht verfügbar.',
+    'kuma.history.start': 'vor 90 Tagen',
+    'kuma.history.end': 'Heute',
+    'kuma.history.label':
+      'Verlauf der letzten 90 Tage: {ok} Tage ohne Störung, {partial} mit Teilstörung, {outage} mit Ausfall, {nodata} ohne Daten',
+    'kuma.day.ok': '{date}: ohne Störung',
+    'kuma.day.partial': '{date}: Teilstörung',
+    'kuma.day.outage': '{date}: Ausfall',
+    'kuma.day.nodata': '{date}: keine Daten',
     'kuma.knowledge.title': 'Systemstatus',
   },
   en: {
@@ -38,6 +54,14 @@ export const kumaMessages = defineMessages({
     'kuma.uptime': '{percent} % / 24 h',
     'kuma.openStatusPage': 'Open status page ↗',
     'kuma.unavailable': 'Status currently unavailable.',
+    'kuma.history.start': '90 days ago',
+    'kuma.history.end': 'Today',
+    'kuma.history.label':
+      'History of the last 90 days: {ok} days without disruption, {partial} with partial disruption, {outage} with outage, {nodata} without data',
+    'kuma.day.ok': '{date}: no disruption',
+    'kuma.day.partial': '{date}: partial disruption',
+    'kuma.day.outage': '{date}: outage',
+    'kuma.day.nodata': '{date}: no data',
     'kuma.knowledge.title': 'System status',
   },
 });
