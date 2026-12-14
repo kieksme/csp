@@ -8,7 +8,7 @@ For local provider testing, set `CSP_DEMO=true` and `CSP_CHAT_DEMO=false`: porta
 
 Langsame lokale Modelle können mit der Runtime-Variable `CSP_CHAT_TIMEOUT_MS` mehr Antwortzeit erhalten (Standard `60000`, Bereich `1000`–`300000` ms).
 
-Send a message with Enter or the send button. Shift + Enter inserts a line break. The hint reads “Enter zum Senden, Shift+Enter für neue Zeile”. The text field and its action row form a single rounded container with one border. The subtle shortcut hint sits on the left of the action row below the text field; on viewports up to 450 px it may wrap without displacing the buttons. Send is a round icon-only button with the accessible name “Senden” (support chat) or “Frage senden” (assistant chat). Blank messages and shortcuts during an active reply do not send.
+Send a message with Enter or the send button. Shift + Enter inserts a line break. The hint reads “Enter zum Senden, Shift+Enter für neue Zeile”. The text field, the microphone and the Send button form a single rounded container with one border and sit in one row while the field is empty; the field grows up to 180 px and the buttons stay at the bottom right. The shortcut hint is visually hidden and only available to assistive technology through `aria-describedby`. Send is a round icon-only button with the accessible name “Senden” (support chat) or “Frage senden” (assistant chat). Blank messages and shortcuts during an active reply do not send.
 
 The input starts with one text row and automatically grows with wrapped text or line breaks. It shrinks when text is removed or sent and adjusts when its width changes.
 
@@ -36,6 +36,6 @@ Long histories follow new messages while the visitor reads at the bottom; scroll
 
 Both chat modes share a service-chat header and composer. Visitor messages align to the right, assistant and human replies to the left with visible sender labels. Customer theme colours, dark mode and mobile layouts apply throughout. See [chat design](../../docs/chat.md#gestaltung).
 
-Dictation uses an icon-only microphone button with the accessible name and tooltip “Nachricht diktieren”. The microphone sits on the right of the action row, directly before the round Send button. All composer buttons stay in one row with a 44 × 44 px touch target. Stop and cancel use accessible icons during recording. Its privacy notice stays visible underneath the action row, inside the container.
+Dictation uses an icon-only microphone button with the accessible name and tooltip “Nachricht diktieren”. The microphone sits in the same row as the text field, directly before the round Send button. All composer buttons stay in one row with a 44 × 44 px touch target. Stop and cancel use accessible icons during recording. Its privacy notice stays visible underneath the row, inside the container.
 
 Private providers can use `CSP_CHAT_PROXY_URL` (API runtime only, optional internal HTTP proxy origin). It covers Responses/NDJSON streaming and OpenAI dictation with the existing cancellation/deadline limits. There is no direct fallback when the proxy fails. See [Tailscale networking and deployment examples](../../docs/tailscale.md).

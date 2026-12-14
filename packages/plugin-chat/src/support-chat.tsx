@@ -460,20 +460,18 @@ export function SupportChat(ctx: BrowserContext) {
                     aria-describedby="support-chat-shortcut"
                     placeholder={ctx.t('chat.placeholder.support')}
                   />
-                  <div className="chat-compose-toolbar">
-                    <Shortcut id="support-chat-shortcut" t={ctx.t} />
-                    <div className="chat-compose-actions">
-                      {controls}
-                      <button
-                        type="submit"
-                        className="chat-send"
-                        aria-label={ctx.t('chat.send')}
-                        title={ctx.t('chat.send')}
-                        disabled={blocked || !input.trim()}
-                      >
-                        <SendIcon />
-                      </button>
-                    </div>
+                  <Shortcut id="support-chat-shortcut" t={ctx.t} />
+                  <div className="chat-compose-actions">
+                    {controls}
+                    <button
+                      type="submit"
+                      className="chat-send"
+                      aria-label={ctx.t('chat.send')}
+                      title={ctx.t('chat.send')}
+                      disabled={blocked || !input.trim()}
+                    >
+                      <SendIcon />
+                    </button>
                   </div>
                 </form>
 

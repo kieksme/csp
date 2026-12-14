@@ -202,16 +202,11 @@ test('dictates into an editable draft, never automatically sends, and keeps the 
     Math.abs(micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2),
   ).toBeLessThanOrEqual(1);
   expect(micBox!.height).toBe(sendBox!.height);
-  const composerBox = await page.locator('.chat-composer').boundingBox();
+  // The hint stays connected to the field but is visually hidden.
   const hintBox = await page.locator('#chat-shortcut').boundingBox();
-  const inputBox = await input.boundingBox();
   await expect(input).toHaveAttribute('aria-describedby', 'chat-shortcut');
-  expect(hintBox!.x).toBeGreaterThanOrEqual(composerBox!.x);
-  expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(micBox!.x);
-  expect(hintBox!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
-  expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(
-    composerBox!.y + composerBox!.height,
-  );
+  expect(hintBox!.width).toBeLessThanOrEqual(1);
+  expect(hintBox!.height).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Nachricht diktieren' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Aufnahme läuft' }),
