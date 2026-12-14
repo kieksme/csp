@@ -86,9 +86,12 @@ async function openChat(page: Page, support: boolean) {
     name: 'Neuen Chat starten',
     exact: true,
   });
-  if (support && (await start.isVisible())) await start.click();
   const input = panel.getByRole('textbox');
-  await expect(input).toBeEnabled();
+  // A closed conversation shows the start button a moment after the field.
+  await expect(async () => {
+    if (support && (await start.isVisible())) await start.click();
+    await expect(input).toBeEnabled({ timeout: 1000 });
+  }).toPass();
   return {
     panel,
     input,
@@ -186,7 +189,7 @@ for (const support of [false, true]) {
     await input.fill('Text');
     await expect(send).toBeEnabled();
 
-    // The hint stays connected, inside the container and below the field.
+    // The hint stays connected to the field but is visually hidden.
     await expect(shortcut).toHaveText(
       'Enter zum Senden, Shift+Enter für neue Zeile',
     );
@@ -194,27 +197,59 @@ for (const support of [false, true]) {
       'aria-describedby',
       support ? 'support-chat-shortcut' : 'chat-shortcut',
     );
-    const [composerBox, hintBox, inputBox] = await Promise.all([
-      composer.boundingBox(),
-      shortcut.boundingBox(),
+    const hintBox = await shortcut.boundingBox();
+    expect(hintBox!.width).toBeLessThanOrEqual(1);
+    expect(hintBox!.height).toBeLessThanOrEqual(1);
+  });
+
+  test(`empty composer is one compact row (${mode})`, async ({ page }) => {
+    const { panel, input, send } = await openChat(page, support);
+    const composer = panel.locator('.chat-composer');
+    const form = composer.locator('form.chat-form');
+    const [formBox, inputBox, sendBox] = await Promise.all([
+      form.boundingBox(),
       input.boundingBox(),
+      send.boundingBox(),
     ]);
-    expect(hintBox!.x).toBeGreaterThanOrEqual(composerBox!.x);
-    expect(hintBox!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
-    expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(
-      composerBox!.y + composerBox!.height,
-    );
-    expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(sendBox!.x);
+    expect(formBox!.height).toBeLessThanOrEqual(48);
+    expect(
+      Math.abs(
+        inputBox!.y + inputBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
+      ),
+    ).toBeLessThanOrEqual(4);
+    expect(sendBox!.x).toBeGreaterThanOrEqual(inputBox!.x + inputBox!.width);
+    // Without the voice notice the container is one row plus padding and border.
+    const composerBox = await composer.boundingBox();
+    const voice = composer.locator('.chat-voice');
+    const voiceSpace = (await voice.count())
+      ? await voice.evaluate(
+          (element) =>
+            element.getBoundingClientRect().height +
+            parseFloat(getComputedStyle(element).marginTop),
+        )
+      : 0;
+    expect(composerBox!.height - voiceSpace).toBeLessThanOrEqual(64);
+    // Focusing the field moves nothing.
+    await input.focus();
+    expect((await composer.boundingBox())!.height).toBe(composerBox!.height);
   });
 
   test(`composer field grows with its content up to 180px (${mode})`, async ({
     page,
   }) => {
-    const { input } = await openChat(page, support);
+    const { input, send } = await openChat(page, support);
     const height = async () => (await input.boundingBox())!.height;
     const single = await height();
     await input.fill('a\nb\nc\nd');
     await expect.poll(height).toBeGreaterThan(single);
+    // The buttons stay at the bottom of the growing row.
+    const [grown, sendBox] = await Promise.all([
+      input.boundingBox(),
+      send.boundingBox(),
+    ]);
+    expect(
+      grown!.y + grown!.height - (sendBox!.y + sendBox!.height),
+    ).toBeLessThanOrEqual(12);
     await input.fill('Zeile\n'.repeat(60));
     await expect.poll(height).toBeGreaterThan(150);
     expect(await height()).toBeLessThanOrEqual(180);
