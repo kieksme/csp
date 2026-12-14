@@ -181,7 +181,7 @@ Das Chat-Plugin zeigt im Header das Eingabefeld und den Sitzungsverlauf. Es kenn
 
 ### Chat-Eingabe
 
-Im Chat-Textfeld sendet `Enter` die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Shift+Enter` fügt einen Zeilenumbruch ein. Der dezente Hinweis „Enter zum Senden, Shift+Enter für neue Zeile“ steht links in der Aktionszeile unter dem Textfeld und ist als Eingabebeschreibung zugänglich. Das Textfeld und die Aktionszeile (Spracheingabe, runder Senden-Button mit Pfeil-Symbol) liegen in einem einzigen abgerundeten Feld; den Senden-Button gibt es nur als Symbol mit zugänglichem Namen. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
+Im Chat-Textfeld sendet `Enter` die Nachricht über denselben Ablauf wie die Senden-Schaltfläche. `Shift+Enter` fügt einen Zeilenumbruch ein. Der Hinweis „Enter zum Senden, Shift+Enter für neue Zeile“ ist nur für Hilfstechnik vorhanden (visuell versteckt) und als Eingabebeschreibung mit dem Textfeld verbunden. Textfeld, Spracheingabe und runder Senden-Button mit Pfeil-Symbol stehen im Ruhezustand in einer Zeile in einem einzigen abgerundeten Feld; den Senden-Button gibt es nur als Symbol mit zugänglichem Namen. Leere Nachrichten und Tastenkürzel während einer laufenden Antwort werden nicht gesendet.
 
 Das Eingabefeld beginnt mit einer Textzeile und wächst automatisch bei Zeilenumbrüchen oder umgebrochenem Text. Nach dem Kürzen oder Absenden schrumpft es wieder; Breitenänderungen werden ebenfalls berücksichtigt.
 

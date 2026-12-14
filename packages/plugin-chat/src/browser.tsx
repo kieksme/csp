@@ -359,22 +359,18 @@ function LegacyChat(ctx: BrowserContext) {
                     placeholder={ctx.t('chat.placeholder.legacy')}
                     required
                   />
-                  <div className="chat-compose-toolbar">
-                    <Shortcut id="chat-shortcut" t={ctx.t} />
-                    <div className="chat-compose-actions">
-                      {controls}
-                      <button
-                        type="submit"
-                        disabled={
-                          busy || voiceBusy || resolved || !input.trim()
-                        }
-                        className="chat-send"
-                        aria-label={ctx.t('chat.send.aria')}
-                        title={ctx.t('chat.send.aria')}
-                      >
-                        <SendIcon />
-                      </button>
-                    </div>
+                  <Shortcut id="chat-shortcut" t={ctx.t} />
+                  <div className="chat-compose-actions">
+                    {controls}
+                    <button
+                      type="submit"
+                      disabled={busy || voiceBusy || resolved || !input.trim()}
+                      className="chat-send"
+                      aria-label={ctx.t('chat.send.aria')}
+                      title={ctx.t('chat.send.aria')}
+                    >
+                      <SendIcon />
+                    </button>
                   </div>
                 </form>
                 {details}
