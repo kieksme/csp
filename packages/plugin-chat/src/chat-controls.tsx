@@ -22,6 +22,53 @@ export function Shortcut({ id, t }: { id: string; t: Translate }) {
     </span>
   );
 }
+export function SendIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+  );
+}
+function resizeInput(field: HTMLTextAreaElement | null) {
+  if (!field) return;
+  field.style.height = 'auto';
+  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+}
+/**
+ * Grows the textarea with its content; the CSS `max-height` caps it.
+ * `rendered` is false while the textarea is not in the DOM yet.
+ */
+export function useAutoGrow<T extends HTMLTextAreaElement>(
+  value: string,
+  rendered = true,
+) {
+  const field = useRef<T>(null);
+  useLayoutEffect(() => resizeInput(field.current), [value]);
+  useEffect(() => {
+    const element = field.current;
+    if (!element) return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== width) {
+        width = element.clientWidth;
+        resizeInput(element);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [rendered]);
+  return field;
+}
 export function useChatScroll(content: unknown, conversation?: string) {
   const history = useRef<HTMLDivElement>(null),
     pinned = useRef(true);

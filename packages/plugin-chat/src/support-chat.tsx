@@ -10,8 +10,10 @@ import {
   ChatHeading,
   ChatWelcome,
   NewMessages,
+  SendIcon,
   Shortcut,
   sendShortcut,
+  useAutoGrow,
   useChatScroll,
 } from './chat-controls.js';
 import { VoiceInput } from './voice-input.js';
@@ -42,6 +44,7 @@ export function SupportChat(ctx: BrowserContext) {
     [ready, setReady] = useState(false),
     [auth, setAuth] = useState<Session | null>(null);
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const inputField = useAutoGrow<HTMLTextAreaElement>(input, ready);
   const scroll = useChatScroll(current?.messages, current?.id);
   const seenResolutions = useRef(new Set<string>());
   const seenReplies = useRef(new Set<string>());
@@ -439,40 +442,36 @@ export function SupportChat(ctx: BrowserContext) {
           >
             {(controls, details) => (
               <>
-                <form
-                  onSubmit={submit}
-                  className="chat-form flex gap-2.5 items-end"
-                >
+                <form onSubmit={submit} className="chat-form">
                   <label htmlFor="support-chat-input" className="sr-only">
                     {ctx.t('chat.field.message')}
                   </label>
-                  <div className="chat-compose-field">
-                    <textarea
-                      id="support-chat-input"
-                      value={input}
-                      rows={1}
-                      maxLength={4000}
-                      disabled={current?.status === 'closed'}
-                      className="flex-1 min-w-0 max-h-[180px] overflow-auto resize-none border border-line rounded-card bg-card p-3"
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) =>
-                        sendShortcut(e, blocked || !input.trim())
-                      }
-                      aria-keyshortcuts="Enter"
-                      aria-describedby="support-chat-shortcut"
-                      placeholder={ctx.t('chat.placeholder.support')}
-                    />
-                    <Shortcut id="support-chat-shortcut" t={ctx.t} />
-                  </div>
+                  <textarea
+                    id="support-chat-input"
+                    ref={inputField}
+                    value={input}
+                    rows={1}
+                    maxLength={4000}
+                    disabled={current?.status === 'closed'}
+                    className="max-h-[180px] overflow-auto"
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => sendShortcut(e, blocked || !input.trim())}
+                    aria-keyshortcuts="Enter"
+                    aria-describedby="support-chat-shortcut"
+                    placeholder={ctx.t('chat.placeholder.support')}
+                  />
                   <div className="chat-compose-toolbar">
+                    <Shortcut id="support-chat-shortcut" t={ctx.t} />
                     <div className="chat-compose-actions">
                       {controls}
                       <button
                         type="submit"
                         className="chat-send"
+                        aria-label={ctx.t('chat.send')}
+                        title={ctx.t('chat.send')}
                         disabled={blocked || !input.trim()}
                       >
-                        {ctx.t('chat.send')}
+                        <SendIcon />
                       </button>
                     </div>
                   </div>
