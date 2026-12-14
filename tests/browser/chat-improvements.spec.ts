@@ -73,9 +73,9 @@ test('requests a human before the first message, pauses the bot and preserves wa
     .getByRole('button', { name: 'Problem gelöst', exact: true })
     .click();
 });
-test('follows long conversations but preserves the reader position and offers new messages', async ({
-  page,
-}, info) => {
+const distanceToEnd = (e: Element) =>
+  e.scrollHeight - e.scrollTop - e.clientHeight;
+async function longSupportConversation(page: Page) {
   await freshSupport(page);
   await page
     .getByRole('button', {
@@ -96,10 +96,27 @@ test('follows long conversations but preserves the reader position and offers ne
     });
   const history = page.locator('.chat-history');
   await expect(history).toContainText('Antwort 11:');
+  await expect.poll(() => history.evaluate(distanceToEnd)).toBeLessThan(5);
+  return { c, history };
+}
+test('follows long conversations but preserves the reader position and offers new messages', async ({
+  page,
+}, info) => {
+  const { c, history } = await longSupportConversation(page);
+  const newMessages = page.getByRole('button', { name: 'Neue Nachrichten ↓' });
+  // A message at the bottom is followed smoothly; the hint stays hidden even while the animation is far from the end.
+  await page.request.post(`${api}/${c.id}/demo`, {
+    data: {
+      action: 'reply',
+      content: 'Mitlesen am Ende: ' + 'Weitere Details. '.repeat(40),
+    },
+  });
+  await expect(history).toContainText('Mitlesen am Ende:');
   await expect
-    .poll(() =>
-      history.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight),
-    )
+    .poll(async () => {
+      await expect(newMessages).toHaveCount(0);
+      return history.evaluate(distanceToEnd);
+    })
     .toBeLessThan(5);
   await history.evaluate((e) => {
     e.scrollTop = 0;
@@ -111,16 +128,11 @@ test('follows long conversations but preserves the reader position and offers ne
       content: 'Eine neue Nachricht während Sie ältere lesen.',
     },
   });
-  await expect(
-    page.getByRole('button', { name: 'Neue Nachrichten ↓' }),
-  ).toBeVisible();
+  await expect(newMessages).toBeVisible();
   expect(await history.evaluate((e) => e.scrollTop)).toBe(0);
-  await page.getByRole('button', { name: 'Neue Nachrichten ↓' }).click();
-  await expect
-    .poll(() =>
-      history.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight),
-    )
-    .toBeLessThan(5);
+  await newMessages.click();
+  await expect.poll(() => history.evaluate(distanceToEnd)).toBeLessThan(5);
+  await expect(newMessages).not.toBeVisible();
   await page.screenshot({
     path: `test-results/chat-long-${info.project.name}.png`,
     fullPage: true,
@@ -130,6 +142,41 @@ test('follows long conversations but preserves the reader position and offers ne
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.request.post(`${api}/${c.id}/resolve`, { data: {} });
+});
+test('jumps to the end without animation when reduced motion is requested', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    // Record every explicit scrollTo so the test can see whether it asked for an animation.
+    const behaviors: string[] = [];
+    (window as unknown as { scrollBehaviors: string[] }).scrollBehaviors =
+      behaviors;
+    const original = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = function (
+      this: Element,
+      ...args: [ScrollToOptions?]
+    ) {
+      behaviors.push(String(args[0]?.behavior));
+      return original.apply(this, args as never);
+    } as typeof original;
+  });
+  const { c, history } = await longSupportConversation(page);
+  await page.request.post(`${api}/${c.id}/demo`, {
+    data: {
+      action: 'reply',
+      content: 'Sprung ans Ende: ' + 'Weitere Details. '.repeat(40),
+    },
+  });
+  await expect(history).toContainText('Sprung ans Ende:');
+  await expect.poll(() => history.evaluate(distanceToEnd)).toBeLessThan(5);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { scrollBehaviors: string[] }).scrollBehaviors,
+    ),
+  ).not.toContain('smooth');
   await page.request.post(`${api}/${c.id}/resolve`, { data: {} });
 });
 async function mockMicrophone(page: Page) {
