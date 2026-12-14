@@ -1,5 +1,11 @@
-import type { Monitor, MonitorDay, MonitorDayStatus } from '@kieksme/csp-sdk';
-import { HISTORY_DAYS } from './history.js';
+import type {
+  Monitor,
+  MonitorDay,
+  MonitorDayStatus,
+  MonitorHour,
+  MonitorHourStatus,
+} from '@kieksme/csp-sdk';
+import { HISTORY_DAYS, HISTORY_HOURS } from './history.js';
 
 /** Synthetic monitors of the demo mode (public plugin and admin simulation). */
 export const DEMO_MONITORS: Monitor[] = [
@@ -18,9 +24,19 @@ const DEMO_DISTURBANCES: Record<
   '3': { partial: [27], outage: [63] },
 };
 
-/** `DEMO_MONITORS` with a deterministic, complete 90-day history up to `now` (UTC). */
+/** Hours before the current one with a state other than `up`, per monitor id. */
+const DEMO_HOUR_EVENTS: Record<
+  string,
+  Partial<Record<MonitorHourStatus, number[]>>
+> = {
+  '1': { down: [12] },
+  '2': { maintenance: [7, 6, 5] },
+};
+
+/** `DEMO_MONITORS` with a deterministic, complete 90-day history and 24-hour strip up to `now` (UTC). */
 export function demoMonitors(now: Date = new Date()): Monitor[] {
   const today = Date.parse(now.toISOString().slice(0, 10));
+  const thisHour = Math.floor(now.getTime() / 3600000) * 3600000;
   return DEMO_MONITORS.map((monitor) => {
     const disturbances = DEMO_DISTURBANCES[monitor.id] ?? {};
     const days: MonitorDay[] = Array.from({ length: HISTORY_DAYS }, (_, i) => {
@@ -35,6 +51,21 @@ export function demoMonitors(now: Date = new Date()): Monitor[] {
         status,
       };
     });
-    return { ...monitor, days };
+    const events = DEMO_HOUR_EVENTS[monitor.id] ?? {};
+    const hours: MonitorHour[] = Array.from(
+      { length: HISTORY_HOURS },
+      (_, i) => {
+        const ago = HISTORY_HOURS - 1 - i;
+        const status =
+          (Object.keys(events) as MonitorHourStatus[]).find((s) =>
+            events[s]?.includes(ago),
+          ) ?? 'up';
+        return {
+          hour: new Date(thisHour - ago * 3600000).toISOString(),
+          status,
+        };
+      },
+    );
+    return { ...monitor, days, hours };
   });
 }

@@ -127,7 +127,7 @@ test('shows the 90-day history band per monitor', async ({ page }) => {
   const monitor = page
     .locator('#status .monitor')
     .filter({ hasText: 'Kundenportal' });
-  const band = monitor.getByRole('img');
+  const band = monitor.locator('.monitor-history');
   await expect(band).toHaveCount(1);
   await expect(band).toHaveAttribute(
     'aria-label',
@@ -141,6 +141,47 @@ test('shows the 90-day history band per monitor', async ({ page }) => {
   await expect(monitor).toContainText('Heute');
   await expect(monitor).toContainText('% / 24 h');
 });
+test('shows the 24-hour strip for the demo monitors', async ({ page }) => {
+  await page.goto('/');
+  const strip = (name: string) =>
+    page
+      .locator('#status .monitor')
+      .filter({ hasText: name })
+      .locator('.monitor-hours');
+  const portal = strip('Kundenportal');
+  await expect(portal.locator('.monitor-hour')).toHaveCount(24);
+  await expect(portal.locator('[data-status]')).toHaveCount(24);
+  await expect(portal).toHaveAttribute(
+    'aria-label',
+    /Verlauf der letzten 24 Stunden/,
+  );
+  await expect(portal.locator('[data-status="down"]').first()).toBeAttached();
+  await expect(
+    strip('Cloud-Infrastruktur').locator('[data-status="maintenance"]').first(),
+  ).toBeAttached();
+  await expect(
+    strip('Support & Tickets').locator('[data-status]:not([data-status="up"])'),
+  ).toHaveCount(0);
+});
+for (const size of [
+  { width: 360, height: 740 },
+  { width: 1280, height: 800 },
+]) {
+  test(`24-hour strip does not overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    const monitors = page.locator('#status .monitor');
+    await expect(monitors.first().locator('.monitor-hours')).toBeVisible();
+    for (const monitor of await monitors.all()) {
+      const fits = await monitor.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth,
+      );
+      expect(fits).toBe(true);
+    }
+  });
+}
 test('renders a monitor without history without a band', async ({ page }) => {
   await page.route('**/api/v1/status', (route) =>
     route.fulfill({
@@ -161,6 +202,7 @@ test('renders a monitor without history without a band', async ({ page }) => {
   await expect(monitor).toContainText('Test Service');
   await expect(monitor).toContainText('% / 24 h');
   await expect(monitor.getByRole('img')).toHaveCount(0);
+  await expect(monitor.locator('.monitor-hours')).toHaveCount(0);
 });
 test('marks a failed live source and keeps hotline available', async ({
   page,

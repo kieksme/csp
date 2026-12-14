@@ -9,11 +9,16 @@ import {
   type BrowserPlugin,
   type Status,
 } from '@kieksme/csp-sdk';
-import { summarizeDays } from './history.js';
+import { summarizeDays, summarizeHours } from './history.js';
 function StatusView(ctx: BrowserContext) {
   const live = useLive<Status>(ctx, '/status');
   const date = new Intl.DateTimeFormat(intlLocale(ctx.locale), {
     dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
+  const hourFormat = new Intl.DateTimeFormat(intlLocale(ctx.locale), {
+    dateStyle: 'short',
+    timeStyle: 'short',
     timeZone: 'UTC',
   });
   const uptimeText = (uptime: number) =>
@@ -28,11 +33,12 @@ function StatusView(ctx: BrowserContext) {
       <div className="monitor-grid grid grid-cols-[repeat(3,_1fr)] gap-3 compact:grid-cols-[1fr]">
         {live.data?.monitors.map((m) => {
           const days = m.days?.length ? m.days : undefined;
+          const hours = m.hours?.length ? m.hours : undefined;
           return (
             <div
               className={
                 'monitor bg-card border border-line py-5.5 px-6 rounded-card flex gap-3 [&_small]:block [&_small]:text-muted [&_small]:text-[0.6875rem] [&_small]:mt-1.25 ' +
-                (days ? 'items-start' : 'items-center')
+                (days || hours ? 'items-start' : 'items-center')
               }
               key={m.id}
             >
@@ -40,7 +46,7 @@ function StatusView(ctx: BrowserContext) {
                 className={
                   'dot inline-block w-[8px] h-[8px] rounded-full bg-neutral shrink-0 [&.up]:[background:var(--success,_#388264)] [&.down]:[background:var(--danger,_#da642b)] [&.maintenance]:bg-warning ' +
                   // With the band the dot belongs to the name line.
-                  (days ? 'mt-[0.4rem] ' : '') +
+                  (days || hours ? 'mt-[0.4rem] ' : '') +
                   (live.stale ? 'unknown' : m.status)
                 }
               />
@@ -49,7 +55,7 @@ function StatusView(ctx: BrowserContext) {
                 <small>
                   {live.stale ? ctx.t('kuma.lastKnown') : ''}
                   {ctx.t('kuma.status.' + m.status)}
-                  {!days && m.uptime !== undefined
+                  {!days && !hours && m.uptime !== undefined
                     ? ' · ' + uptimeText(m.uptime)
                     : ''}
                 </small>
@@ -85,6 +91,34 @@ function StatusView(ctx: BrowserContext) {
                       <span className="justify-self-end">
                         {ctx.t('kuma.history.end')}
                       </span>
+                    </div>
+                  </>
+                )}
+                {hours && (
+                  <>
+                    <div
+                      className="monitor-hours flex items-end h-5 gap-px mt-3"
+                      role="img"
+                      aria-label={ctx.t(
+                        'kuma.hours.label',
+                        summarizeHours(hours),
+                      )}
+                    >
+                      {hours.map((h) => (
+                        <span
+                          className="monitor-hour h-3 min-w-0 flex-1 rounded-[1px] bg-neutral opacity-40 data-[status=up]:opacity-100 data-[status=up]:[background:var(--success,_#388264)] data-[status=down]:opacity-100 data-[status=down]:h-5 data-[status=down]:[background:var(--danger,_#da642b)] data-[status=maintenance]:opacity-100 data-[status=maintenance]:h-1.5 data-[status=maintenance]:bg-warning"
+                          key={h.hour}
+                          aria-hidden="true"
+                          data-status={h.status}
+                          title={ctx.t('kuma.hours.' + h.status, {
+                            hour: hourFormat.format(new Date(h.hour)),
+                          })}
+                        />
+                      ))}
+                    </div>
+                    <div className="monitor-hours-legend flex justify-between gap-1 mt-1.25 whitespace-nowrap text-muted text-[0.6875rem] font-normal">
+                      <span>{ctx.t('kuma.hours.start')}</span>
+                      <span>{ctx.t('kuma.hours.end')}</span>
                     </div>
                   </>
                 )}

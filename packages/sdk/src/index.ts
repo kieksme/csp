@@ -68,6 +68,12 @@ export interface MonitorDay {
   date: string;
   status: MonitorDayStatus;
 }
+export type MonitorHourStatus = 'up' | 'down' | 'maintenance' | 'unknown';
+export interface MonitorHour {
+  /** Start of the UTC hour as ISO 8601, e.g. `2026-10-06T09:00:00.000Z`. */
+  hour: string;
+  status: MonitorHourStatus;
+}
 export interface Monitor {
   id: string;
   name: string;
@@ -75,6 +81,8 @@ export interface Monitor {
   uptime?: number;
   /** Up to 90 UTC days, oldest first; the last entry is today. */
   days?: MonitorDay[];
+  /** Up to 24 UTC hours, oldest first; the last entry is the current hour. */
+  hours?: MonitorHour[];
 }
 export interface Status {
   monitors: Monitor[];
