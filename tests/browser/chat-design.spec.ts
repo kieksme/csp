@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 for (const support of [false, true]) {
   test(`chat keeps its composer usable and speakers distinct (${support ? 'support' : 'assistant'})`, async ({
@@ -68,4 +68,189 @@ for (const support of [false, true]) {
       path: info.outputPath('chat-dark.png'),
     });
   });
+}
+
+async function openChat(page: Page, support: boolean) {
+  await page.route('**/api/v1/chat/capabilities', (route) =>
+    route.fulfill({ json: { transcription: true } }),
+  );
+  if (support) {
+    const api = 'http://127.0.0.1:3017/api/v1/conversations';
+    for (const c of await (await page.request.get(api)).json())
+      if (c.status !== 'closed')
+        await page.request.post(`${api}/${c.id}/resolve`, { data: {} });
+  }
+  await page.goto(support ? 'http://127.0.0.1:4176' : '/');
+  const panel = page.locator('.chat-panel');
+  const start = panel.getByRole('button', {
+    name: 'Neuen Chat starten',
+    exact: true,
+  });
+  if (support && (await start.isVisible())) await start.click();
+  const input = panel.getByRole('textbox');
+  await expect(input).toBeEnabled();
+  return {
+    panel,
+    input,
+    send: panel.getByRole('button', {
+      name: support ? 'Senden' : 'Frage senden',
+      exact: true,
+    }),
+    shortcut: page.locator(
+      support ? '#support-chat-shortcut' : '#chat-shortcut',
+    ),
+  };
+}
+
+for (const support of [false, true]) {
+  const mode = support ? 'support' : 'assistant';
+  test(`composer is one rounded container with a borderless field (${mode})`, async ({
+    page,
+  }) => {
+    const { panel, input, send, shortcut } = await openChat(page, support);
+    const composer = panel.locator('.chat-composer');
+    const box = await composer.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        border: style.borderTopWidth,
+        radius: parseFloat(style.borderTopLeftRadius),
+        background: style.backgroundColor,
+      };
+    });
+    expect(box.border).toBe('1px');
+    expect(box.radius).toBeGreaterThanOrEqual(16);
+    const field = await input.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        border: style.borderTopWidth,
+        background: style.backgroundColor,
+        resize: style.resize,
+      };
+    });
+    expect(field.border).toBe('0px');
+    expect(field.background).toBe('rgba(0, 0, 0, 0)');
+    expect(field.resize).toBe('none');
+    // Nothing between the container and the field draws a surface or border.
+    const between = await input.evaluate((element) => {
+      const found: string[] = [];
+      for (
+        let node = element.parentElement;
+        node && !node.classList.contains('chat-composer');
+        node = node.parentElement
+      ) {
+        const style = getComputedStyle(node);
+        if (
+          style.borderTopWidth !== '0px' ||
+          style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+        )
+          found.push(node.className);
+      }
+      return found;
+    });
+    expect(between).toEqual([]);
+
+    // The container shows the focus, not the field.
+    const before = await composer.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return `${style.borderTopColor}|${style.boxShadow}`;
+    });
+    await input.focus();
+    await expect
+      .poll(() =>
+        composer.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return `${style.borderTopColor}|${style.boxShadow}`;
+        }),
+      )
+      .not.toBe(before);
+    expect(
+      await input.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return style.outlineStyle === 'none' || style.outlineWidth === '0px';
+      }),
+    ).toBe(true);
+
+    // The send button is a round icon button with a name and no visible text.
+    expect(((await send.textContent()) ?? '').trim()).toBe('');
+    await expect(send.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    await expect(send).toHaveAttribute('type', 'submit');
+    await expect(send).toBeDisabled();
+    const sendBox = await send.boundingBox();
+    expect(sendBox!.width).toBe(44);
+    expect(sendBox!.height).toBe(44);
+    expect(
+      await send.evaluate((element) =>
+        parseFloat(getComputedStyle(element).borderTopLeftRadius),
+      ),
+    ).toBeGreaterThanOrEqual(22);
+    await input.fill('Text');
+    await expect(send).toBeEnabled();
+
+    // The hint stays connected, inside the container and below the field.
+    await expect(shortcut).toHaveText(
+      'Enter zum Senden, Shift+Enter für neue Zeile',
+    );
+    await expect(input).toHaveAttribute(
+      'aria-describedby',
+      support ? 'support-chat-shortcut' : 'chat-shortcut',
+    );
+    const [composerBox, hintBox, inputBox] = await Promise.all([
+      composer.boundingBox(),
+      shortcut.boundingBox(),
+      input.boundingBox(),
+    ]);
+    expect(hintBox!.x).toBeGreaterThanOrEqual(composerBox!.x);
+    expect(hintBox!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
+    expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(
+      composerBox!.y + composerBox!.height,
+    );
+    expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(sendBox!.x);
+  });
+
+  test(`composer field grows with its content up to 180px (${mode})`, async ({
+    page,
+  }) => {
+    const { input } = await openChat(page, support);
+    const height = async () => (await input.boundingBox())!.height;
+    const single = await height();
+    await input.fill('a\nb\nc\nd');
+    await expect.poll(height).toBeGreaterThan(single);
+    await input.fill('Zeile\n'.repeat(60));
+    await expect.poll(height).toBeGreaterThan(150);
+    expect(await height()).toBeLessThanOrEqual(180);
+  });
+
+  for (const width of [450, 375]) {
+    test(`composer fits ${width}px without overflow and keeps its actions in one row (${mode})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const { panel, input, send } = await openChat(page, support);
+      await input.fill('Text');
+      const microphone = panel.getByRole('button', {
+        name: 'Nachricht diktieren',
+        exact: true,
+      });
+      await expect(microphone).toBeVisible();
+      const [micBox, sendBox] = await Promise.all([
+        microphone.boundingBox(),
+        send.boundingBox(),
+      ]);
+      for (const button of [micBox, sendBox]) {
+        expect(button!.width).toBe(44);
+        expect(button!.height).toBe(44);
+      }
+      expect(
+        Math.abs(
+          micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
+        ),
+      ).toBeLessThanOrEqual(1);
+      expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(width);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    });
+  }
 }

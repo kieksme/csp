@@ -2,7 +2,7 @@ import { emitAnalytics } from '@kieksme/csp-sdk/browser';
 import { cspPlugin } from '../package.json';
 import { chatMessages } from './messages.js';
 import { chatTools } from './tools.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   BrowserPlugin,
   BrowserContext,
@@ -16,8 +16,10 @@ import {
   ChatHeading,
   ChatWelcome,
   NewMessages,
+  SendIcon,
   Shortcut,
   sendShortcut,
+  useAutoGrow,
   useChatScroll,
 } from './chat-controls.js';
 import { VoiceInput } from './voice-input.js';
@@ -36,11 +38,6 @@ interface Message {
   }[];
   /** MCP Apps to render below the answer. */
   apps?: McpAppPart[];
-}
-function resizeInput(field: HTMLTextAreaElement | null) {
-  if (!field) return;
-  field.style.height = 'auto';
-  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
 }
 function Chat(ctx: BrowserContext) {
   return ctx.config.chatSupport ? (
@@ -73,21 +70,7 @@ function LegacyChat(ctx: BrowserContext) {
   const [resolved, setResolved] = useState(false);
   // Groups the requests of one chat for the admin; memory only, new per chat.
   const [conversationId, setConversationId] = useState(newConversationId);
-  const inputField = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => resizeInput(inputField.current), [input]);
-  useEffect(() => {
-    const field = inputField.current;
-    if (!field) return;
-    let width = field.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (field.clientWidth !== width) {
-        width = field.clientWidth;
-        resizeInput(field);
-      }
-    });
-    observer.observe(field);
-    return () => observer.disconnect();
-  }, []);
+  const inputField = useAutoGrow<HTMLTextAreaElement>(input);
   const [busy, setBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const scroll = useChatScroll(messages);
@@ -351,39 +334,33 @@ function LegacyChat(ctx: BrowserContext) {
           >
             {(controls, details) => (
               <>
-                <form
-                  className="chat-form flex gap-2.5 items-end"
-                  onSubmit={submit}
-                >
+                <form className="chat-form" onSubmit={submit}>
                   <label className="sr-only" htmlFor="chat-input">
                     {ctx.t('chat.field.question')}
                   </label>
-                  <div className="chat-compose-field">
-                    <textarea
-                      id="chat-input"
-                      ref={inputField}
-                      rows={1}
-                      autoFocus
-                      className="search bg-card border border-line rounded-card pt-3.5 pb-7 px-4.5 text-ink w-full block max-h-[180px] overflow-auto"
-                      value={input}
-                      disabled={resolved}
-                      maxLength={4000}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) =>
-                        sendShortcut(
-                          e,
-                          busy || voiceBusy || resolved || !input.trim(),
-                        )
-                      }
-                      aria-keyshortcuts="Enter"
-                      aria-describedby="chat-shortcut"
-                      placeholder={ctx.t('chat.placeholder.legacy')}
-                      required
-                    />
-
-                    <Shortcut id="chat-shortcut" t={ctx.t} />
-                  </div>
+                  <textarea
+                    id="chat-input"
+                    ref={inputField}
+                    rows={1}
+                    autoFocus
+                    className="max-h-[180px] overflow-auto"
+                    value={input}
+                    disabled={resolved}
+                    maxLength={4000}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) =>
+                      sendShortcut(
+                        e,
+                        busy || voiceBusy || resolved || !input.trim(),
+                      )
+                    }
+                    aria-keyshortcuts="Enter"
+                    aria-describedby="chat-shortcut"
+                    placeholder={ctx.t('chat.placeholder.legacy')}
+                    required
+                  />
                   <div className="chat-compose-toolbar">
+                    <Shortcut id="chat-shortcut" t={ctx.t} />
                     <div className="chat-compose-actions">
                       {controls}
                       <button
@@ -393,8 +370,9 @@ function LegacyChat(ctx: BrowserContext) {
                         }
                         className="chat-send"
                         aria-label={ctx.t('chat.send.aria')}
+                        title={ctx.t('chat.send.aria')}
                       >
-                        {ctx.t('chat.send')}
+                        <SendIcon />
                       </button>
                     </div>
                   </div>

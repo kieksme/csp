@@ -86,10 +86,6 @@ textarea:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--ink);
 }
-.chat-form textarea:focus-visible {
-  outline: 1px solid var(--muted);
-  outline-offset: 2px;
-}
 h3 {
   font-size: 1.125rem;
   line-height: 1.5;
@@ -337,12 +333,13 @@ section .faq-controls button:hover {
   position: relative;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 20px;
   background: var(--card);
   transition:
     border-color 150ms,
     box-shadow 150ms;
 }
+/* The container shows the focus; the field inside carries no outline. */
 .chat-composer:focus-within {
   border-color: var(--muted);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 5%, transparent);
@@ -351,18 +348,17 @@ section .faq-controls button:hover {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
 }
 .chat-panel .chat-form textarea {
   display: block;
   width: 100%;
   min-width: 0;
-  flex: 1;
   min-height: 36px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font-size: 0.875rem;
@@ -376,19 +372,34 @@ section .faq-controls button:hover {
 .chat-panel .chat-form textarea:focus-visible {
   outline: none;
 }
+.chat-compose-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.chat-compose-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
 .chat-panel .chat-send {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
   flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 0.8125rem;
-  font-weight: 700;
   transition:
     filter 150ms,
     transform 150ms;
@@ -402,12 +413,14 @@ section .faq-controls button:hover {
   cursor: not-allowed;
 }
 .chat-shortcut {
-  display: block;
-  margin-top: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 6px;
   font-family: var(--font-mono);
   color: var(--muted);
   font-size: 0.625rem;
-  line-height: 1.6;
+  line-height: 1.4;
 }
 .chat-voice {
   border-top: 1px solid var(--line);
@@ -500,12 +513,6 @@ section .faq-controls button:hover {
     padding-bottom: 16px;
     margin-bottom: 16px;
   }
-  .chat-panel .chat-send {
-    padding: 0 12px;
-  }
-  .chat-panel .chat-form {
-    gap: 8px;
-  }
   .chat-composer {
     padding: 10px;
   }
@@ -537,77 +544,14 @@ section .faq-controls button:hover {
   }
 }
 
-.chat-compose-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 6px;
-}
-.chat-compose-toolbar .chat-shortcut {
-  margin: 0;
-}
-.chat-compose-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: nowrap;
-  gap: 6px;
-  max-width: 100%;
-  margin-inline-start: auto;
-}
-.chat-compose-actions .chat-voice-button,
-.chat-compose-actions .chat-voice-cancel {
-  margin: 0;
-}
-
-/* Keep the shortcut inside the field without covering editable text. */
-.chat-compose-field {
-  position: relative;
-  min-width: 0;
-  padding-bottom: 18px;
-  border-radius: 6px;
-  background: var(--soft);
-}
-.chat-compose-field:focus-within {
-  outline: 2px solid var(--muted);
-  outline-offset: 0;
-}
-.chat-compose-field .chat-shortcut {
-  position: absolute;
-  right: 6px;
-  bottom: 0;
-  margin: 0;
-  pointer-events: none;
-}
-@media (max-width: 450px) {
-  .chat-compose-field {
-    padding-bottom: 0;
-  }
-  .chat-compose-field .chat-shortcut {
-    position: static;
-    padding: 0 6px 2px;
-    text-align: right;
-  }
-}
-.chat-panel .chat-composer {
-  padding: 8px;
-}
-.chat-panel .chat-form {
-  gap: 4px;
-}
-.chat-compose-actions .chat-send,
 .chat-compose-actions .chat-voice-button,
 .chat-compose-actions .chat-voice-cancel {
   box-sizing: border-box;
+  width: 44px;
   height: 44px;
   min-height: 44px;
-  padding-block: 0;
-}
-.chat-compose-actions .chat-voice-button,
-.chat-compose-actions .chat-voice-cancel {
-  width: 44px;
-  padding-inline: 0;
+  margin: 0;
+  padding: 0;
   justify-content: center;
 }
 .chat-composer .chat-voice {
