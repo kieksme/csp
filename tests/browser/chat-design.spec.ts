@@ -152,20 +152,27 @@ for (const support of [false, true]) {
     });
     expect(between).toEqual([]);
 
-    // The container shows the focus, not the field.
-    const before = await composer.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return `${style.borderTopColor}|${style.boxShadow}`;
-    });
-    await input.focus();
+    // The container shows the focus, not the field. The assistant focuses its
+    // field on open (autoFocus), so blur it first to read the unfocused style.
+    const containerStyle = () =>
+      composer.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return `${style.borderTopColor}|${style.boxShadow}`;
+      });
+    await input.blur();
+    await expect(input).not.toBeFocused();
+    // Wait until the focus transition has settled on the unfocused style.
+    let before = await containerStyle();
     await expect
-      .poll(() =>
-        composer.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return `${style.borderTopColor}|${style.boxShadow}`;
-        }),
-      )
-      .not.toBe(before);
+      .poll(async () => {
+        const current = await containerStyle();
+        const settled = current === before;
+        before = current;
+        return settled;
+      })
+      .toBe(true);
+    await input.focus();
+    await expect.poll(containerStyle).not.toBe(before);
     expect(
       await input.evaluate((element) => {
         const style = getComputedStyle(element);
@@ -267,19 +274,22 @@ for (const support of [false, true]) {
         exact: true,
       });
       await expect(microphone).toBeVisible();
-      const [micBox, sendBox] = await Promise.all([
-        microphone.boundingBox(),
-        send.boundingBox(),
-      ]);
+      const boxes = () =>
+        Promise.all([microphone.boundingBox(), send.boundingBox()]);
+      const centreOffset = async () => {
+        const [micBox, sendBox] = await boxes();
+        return Math.abs(
+          micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
+        );
+      };
+      // Wait for the layout to settle (voice controls, field height, transitions).
+      await expect.poll(centreOffset).toBeLessThanOrEqual(1);
+      const [micBox, sendBox] = await boxes();
       for (const button of [micBox, sendBox]) {
         expect(button!.width).toBe(44);
         expect(button!.height).toBe(44);
       }
-      expect(
-        Math.abs(
-          micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
-        ),
-      ).toBeLessThanOrEqual(1);
+      expect(await centreOffset()).toBeLessThanOrEqual(1);
       expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(width);
       expect(
         await page.evaluate(
