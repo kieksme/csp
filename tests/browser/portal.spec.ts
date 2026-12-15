@@ -188,6 +188,8 @@ test('shows a tooltip with name, date and status on a day bar', async ({
   page,
 }) => {
   await page.goto('/');
+  // Late data above the status section would shift the segment under the pointer.
+  await page.waitForLoadState('networkidle');
   const day = kundenportal(page).locator('.monitor-day').nth(10);
   await expect(day).not.toHaveAttribute('title');
   await day.hover();
@@ -204,6 +206,8 @@ test('shows a tooltip with time and outage on an hour segment', async ({
   page,
 }) => {
   await page.goto('/');
+  // Late data above the status section would shift the segment under the pointer.
+  await page.waitForLoadState('networkidle');
   const hour = kundenportal(page).locator('.monitor-hour[data-status="down"]');
   await expect(hour.first()).not.toHaveAttribute('title');
   await hour.first().hover();
@@ -216,6 +220,8 @@ test('opens the tooltip by keyboard focus and closes it with Escape', async ({
   page,
 }) => {
   await page.goto('/');
+  // Late data above the status section would shift the segment under the pointer.
+  await page.waitForLoadState('networkidle');
   const band = kundenportal(page).locator('.monitor-hours');
   await expect(band).toHaveAttribute(
     'aria-label',
@@ -233,12 +239,32 @@ test('opens the tooltip by keyboard focus and closes it with Escape', async ({
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
+test('keeps the tooltip at its segment when the page scrolls', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // Late data above the status section would shift the segment under the pointer.
+  await page.waitForLoadState('networkidle');
+  const day = kundenportal(page).locator('.monitor-day').nth(5);
+  await day.focus();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.evaluate(() => window.scrollBy(0, 40));
+  const seg = (await day.boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await page.getByRole('tooltip').boundingBox())!;
+      return Math.abs(seg.y - (box.y + box.height));
+    })
+    .toBeLessThanOrEqual(12);
+});
 test.describe('touch', () => {
   test.use({ hasTouch: true });
   test('opens the tooltip on tap and closes it on tap outside', async ({
     page,
   }) => {
     await page.goto('/');
+    // Late data above the status section would shift the segment under the pointer.
+    await page.waitForLoadState('networkidle');
     await kundenportal(page).locator('.monitor-day').nth(5).tap();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await page.locator('h1').first().tap();
@@ -252,6 +278,8 @@ for (const size of [
   test(`tooltip stays in the viewport at ${size.width}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto('/');
+    // Late data above the status section would shift the segment under the pointer.
+    await page.waitForLoadState('networkidle');
     const monitor = kundenportal(page);
     for (const sel of ['.monitor-day', '.monitor-hour']) {
       for (const point of [
@@ -266,6 +294,13 @@ for (const size of [
         expect(box!.y).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
         expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+        // The tooltip sits next to its segment (above, or below at the edge).
+        const seg = (await point.boundingBox())!;
+        const gap = Math.min(
+          Math.abs(seg.y - (box!.y + box!.height)),
+          Math.abs(box!.y - (seg.y + seg.height)),
+        );
+        expect(gap).toBeLessThanOrEqual(12);
         const fits = await monitor.evaluate(
           (el) => el.scrollWidth <= el.clientWidth,
         );

@@ -24,19 +24,36 @@ function SegmentTooltip({ tip, id }: { tip: TipState; id: string }) {
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const margin = 8;
-    const r = tip.el.getBoundingClientRect();
-    const w = node.offsetWidth;
-    const h = node.offsetHeight;
-    const maxLeft = Math.max(margin, window.innerWidth - w - margin);
-    const left = Math.min(
-      Math.max(margin, r.left + r.width / 2 - w / 2),
-      maxLeft,
-    );
-    const above = r.top - h - 6;
-    node.style.left = left + 'px';
-    node.style.top = (above >= margin ? above : r.bottom + 6) + 'px';
-    node.style.visibility = 'visible';
+    const place = () => {
+      const margin = 8;
+      // Measure at the origin so the previous position cannot wrap the text.
+      // A transformed ancestor (section reveal) turns it into the containing
+      // block of fixed elements, so its offset is subtracted below.
+      node.style.left = '0px';
+      node.style.top = '0px';
+      const origin = node.getBoundingClientRect();
+      const r = tip.el.getBoundingClientRect();
+      const w = node.offsetWidth;
+      const h = node.offsetHeight;
+      const maxLeft = Math.max(margin, window.innerWidth - w - margin);
+      const left = Math.min(
+        Math.max(margin, r.left + r.width / 2 - w / 2),
+        maxLeft,
+      );
+      const above = r.top - h - 6;
+      node.style.left = left - origin.left + 'px';
+      node.style.top =
+        (above >= margin ? above : r.bottom + 6) - origin.top + 'px';
+      node.style.visibility = 'visible';
+    };
+    place();
+    // Follow the segment when the page scrolls or resizes.
+    window.addEventListener('scroll', place, { capture: true, passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, { capture: true });
+      window.removeEventListener('resize', place);
+    };
   }, [tip]);
   return (
     <div
@@ -44,7 +61,7 @@ function SegmentTooltip({ tip, id }: { tip: TipState; id: string }) {
       id={id}
       role="tooltip"
       style={{ visibility: 'hidden' }}
-      className="monitor-tooltip fixed left-0 top-0 z-[20] max-w-[calc(100vw-16px)] bg-card text-ink border border-line rounded-card shadow-lg px-3 py-2 text-[0.75rem] font-normal pointer-events-none"
+      className="monitor-tooltip fixed left-0 top-0 z-[20] w-max max-w-[calc(100vw-16px)] bg-card text-ink border border-line rounded-card shadow-lg px-3 py-2 text-[0.75rem] font-normal pointer-events-none"
     >
       <strong className="block font-bold">{tip.name}</strong>
       <span className="flex items-center gap-2 mt-1">
