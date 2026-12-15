@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 for (const support of [false, true]) {
   test(`chat keeps its composer usable and speakers distinct (${support ? 'support' : 'assistant'})`, async ({
@@ -70,6 +70,22 @@ for (const support of [false, true]) {
   });
 }
 
+// Measures all elements in one page.evaluate, so every rect comes from the
+// same layout state instead of from separate boundingBox() round trips.
+async function measure(page: Page, ...locators: Locator[]) {
+  const handles = await Promise.all(
+    locators.map((locator) => locator.elementHandle()),
+  );
+  return page.evaluate(
+    (elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element!.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    handles,
+  );
+}
+
 async function openChat(page: Page, support: boolean) {
   await page.route('**/api/v1/chat/capabilities', (route) =>
     route.fulfill({ json: { transcription: true } }),
@@ -92,6 +108,18 @@ async function openChat(page: Page, support: boolean) {
     if (support && (await start.isVisible())) await start.click();
     await expect(input).toBeEnabled({ timeout: 1000 });
   }).toPass();
+  // Timing guard: measure only once the composer box is unchanged between two
+  // polls. The cause of the CI-only geometry flakes is not confirmed.
+  const composerBox = panel.locator('.chat-composer');
+  let last = '';
+  await expect
+    .poll(async () => {
+      const current = JSON.stringify(await composerBox.boundingBox());
+      const settled = current === last;
+      last = current;
+      return settled;
+    })
+    .toBe(true);
   return {
     panel,
     input,
@@ -152,20 +180,27 @@ for (const support of [false, true]) {
     });
     expect(between).toEqual([]);
 
-    // The container shows the focus, not the field.
-    const before = await composer.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return `${style.borderTopColor}|${style.boxShadow}`;
-    });
-    await input.focus();
+    // The container shows the focus, not the field. The assistant focuses its
+    // field on open (autoFocus), so blur it first to read the unfocused style.
+    const containerStyle = () =>
+      composer.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return `${style.borderTopColor}|${style.boxShadow}`;
+      });
+    await input.blur();
+    await expect(input).not.toBeFocused();
+    // Wait until the focus transition has settled on the unfocused style.
+    let before = await containerStyle();
     await expect
-      .poll(() =>
-        composer.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return `${style.borderTopColor}|${style.boxShadow}`;
-        }),
-      )
-      .not.toBe(before);
+      .poll(async () => {
+        const current = await containerStyle();
+        const settled = current === before;
+        before = current;
+        return settled;
+      })
+      .toBe(true);
+    await input.focus();
+    await expect.poll(containerStyle).not.toBe(before);
     expect(
       await input.evaluate((element) => {
         const style = getComputedStyle(element);
@@ -206,11 +241,7 @@ for (const support of [false, true]) {
     const { panel, input, send } = await openChat(page, support);
     const composer = panel.locator('.chat-composer');
     const form = composer.locator('form.chat-form');
-    const [formBox, inputBox, sendBox] = await Promise.all([
-      form.boundingBox(),
-      input.boundingBox(),
-      send.boundingBox(),
-    ]);
+    const [formBox, inputBox, sendBox] = await measure(page, form, input, send);
     expect(formBox!.height).toBeLessThanOrEqual(48);
     expect(
       Math.abs(
@@ -243,10 +274,7 @@ for (const support of [false, true]) {
     await input.fill('a\nb\nc\nd');
     await expect.poll(height).toBeGreaterThan(single);
     // The buttons stay at the bottom of the growing row.
-    const [grown, sendBox] = await Promise.all([
-      input.boundingBox(),
-      send.boundingBox(),
-    ]);
+    const [grown, sendBox] = await measure(page, input, send);
     expect(
       grown!.y + grown!.height - (sendBox!.y + sendBox!.height),
     ).toBeLessThanOrEqual(12);
@@ -267,19 +295,21 @@ for (const support of [false, true]) {
         exact: true,
       });
       await expect(microphone).toBeVisible();
-      const [micBox, sendBox] = await Promise.all([
-        microphone.boundingBox(),
-        send.boundingBox(),
-      ]);
+      let [micBox, sendBox] = await measure(page, microphone, send);
+      const centreOffset = async () => {
+        [micBox, sendBox] = await measure(page, microphone, send);
+        return Math.abs(
+          micBox.y + micBox.height / 2 - sendBox.y - sendBox.height / 2,
+        );
+      };
+      // Timing guard: poll until the centres align (1px tolerance); the exact
+      // cause of the first-run 10px offset seen in CI is not confirmed.
+      // micBox/sendBox hold the rects of the last poll, asserted below.
+      await expect.poll(centreOffset).toBeLessThanOrEqual(1);
       for (const button of [micBox, sendBox]) {
         expect(button!.width).toBe(44);
         expect(button!.height).toBe(44);
       }
-      expect(
-        Math.abs(
-          micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
-        ),
-      ).toBeLessThanOrEqual(1);
       expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(width);
       expect(
         await page.evaluate(
