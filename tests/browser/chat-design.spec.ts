@@ -70,8 +70,8 @@ for (const support of [false, true]) {
   });
 }
 
-// Measures all elements in one frame, so a scroll or layout shift between
-// separate boundingBox() calls cannot skew the comparison.
+// Measures all elements in one page.evaluate, so every rect comes from the
+// same layout state instead of from separate boundingBox() round trips.
 async function measure(page: Page, ...locators: Locator[]) {
   const handles = await Promise.all(
     locators.map((locator) => locator.elementHandle()),
@@ -108,8 +108,8 @@ async function openChat(page: Page, support: boolean) {
     if (support && (await start.isVisible())) await start.click();
     await expect(input).toBeEnabled({ timeout: 1000 });
   }).toPass();
-  // The panel can still scroll or settle after opening (mobile); measure only
-  // once the composer stays put between two frames.
+  // Timing guard: measure only once the composer box is unchanged between two
+  // polls. The cause of the CI-only geometry flakes is not confirmed.
   const composerBox = panel.locator('.chat-composer');
   let last = '';
   await expect
@@ -295,21 +295,21 @@ for (const support of [false, true]) {
         exact: true,
       });
       await expect(microphone).toBeVisible();
-      const boxes = () => measure(page, microphone, send);
+      let [micBox, sendBox] = await measure(page, microphone, send);
       const centreOffset = async () => {
-        const [micBox, sendBox] = await boxes();
+        [micBox, sendBox] = await measure(page, microphone, send);
         return Math.abs(
-          micBox!.y + micBox!.height / 2 - sendBox!.y - sendBox!.height / 2,
+          micBox.y + micBox.height / 2 - sendBox.y - sendBox.height / 2,
         );
       };
-      // Wait for the layout to settle (voice controls, field height, transitions).
+      // Timing guard: poll until the centres align (1px tolerance); the exact
+      // cause of the first-run 10px offset seen in CI is not confirmed.
+      // micBox/sendBox hold the rects of the last poll, asserted below.
       await expect.poll(centreOffset).toBeLessThanOrEqual(1);
-      const [micBox, sendBox] = await boxes();
       for (const button of [micBox, sendBox]) {
         expect(button!.width).toBe(44);
         expect(button!.height).toBe(44);
       }
-      expect(await centreOffset()).toBeLessThanOrEqual(1);
       expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(width);
       expect(
         await page.evaluate(
