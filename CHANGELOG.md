@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0](https://github.com/kieksme/csp/compare/v1.4.0...v1.5.0) (2026-12-15)
+
+
+### Features
+
+* **chat:** Chat-Eingabebereich als ein einziges abgerundetes Feld ([#144](https://github.com/kieksme/csp/issues/144)) ([deb68bf](https://github.com/kieksme/csp/commit/deb68bfca04d7494269150258171615187c09ff4))
+* **chat:** Chat-Eingabefeld kompakter gestalten ([#149](https://github.com/kieksme/csp/issues/149)) ([ff2454d](https://github.com/kieksme/csp/commit/ff2454d84d5f08e31d1277c441bdf66c51f197b9))
+* **chat:** Chat-Verlauf scrollt weich ans Ende ([#151](https://github.com/kieksme/csp/issues/151)) ([8e3fa2d](https://github.com/kieksme/csp/commit/8e3fa2daf4a04b9e7fef327da8732fe2234e2004))
+* **kuma:** 24-Stunden-Verlauf für die Demo-Monitore im Statusbereich ([#153](https://github.com/kieksme/csp/issues/153)) ([434eafe](https://github.com/kieksme/csp/commit/434eafe18aed800d966d1893185b46a259eaf954))
+* **kuma:** 90-Tage-Verlaufsband je Monitor ([#148](https://github.com/kieksme/csp/issues/148)) ([126a64d](https://github.com/kieksme/csp/commit/126a64d8e5b957e998234e0f0a7b6a2b63c17257))
+* **kuma:** Tooltip mit Details an den Verlaufs-Datenpunkten ([#155](https://github.com/kieksme/csp/issues/155)) ([dfdfa7a](https://github.com/kieksme/csp/commit/dfdfa7a3806c6ae4d8b582eedcae18cccd85715a))
+
+
+### Bug Fixes
+
+* **test:** Composer-Browsertests in chat-design.spec.ts ([#157](https://github.com/kieksme/csp/issues/157)) ([7da6c0a](https://github.com/kieksme/csp/commit/7da6c0ab19883fcd823aa585badd05fe98eec9c1))
+
 ## [1.4.0](https://github.com/kieksme/csp/compare/v1.3.0...v1.4.0) (2026-12-13)
 
 
