@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 for (const support of [false, true]) {
   test(`chat keeps its composer usable and speakers distinct (${support ? 'support' : 'assistant'})`, async ({
@@ -70,6 +70,22 @@ for (const support of [false, true]) {
   });
 }
 
+// Measures all elements in one frame, so a scroll or layout shift between
+// separate boundingBox() calls cannot skew the comparison.
+async function measure(page: Page, ...locators: Locator[]) {
+  const handles = await Promise.all(
+    locators.map((locator) => locator.elementHandle()),
+  );
+  return page.evaluate(
+    (elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element!.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    handles,
+  );
+}
+
 async function openChat(page: Page, support: boolean) {
   await page.route('**/api/v1/chat/capabilities', (route) =>
     route.fulfill({ json: { transcription: true } }),
@@ -92,6 +108,18 @@ async function openChat(page: Page, support: boolean) {
     if (support && (await start.isVisible())) await start.click();
     await expect(input).toBeEnabled({ timeout: 1000 });
   }).toPass();
+  // The panel can still scroll or settle after opening (mobile); measure only
+  // once the composer stays put between two frames.
+  const composerBox = panel.locator('.chat-composer');
+  let last = '';
+  await expect
+    .poll(async () => {
+      const current = JSON.stringify(await composerBox.boundingBox());
+      const settled = current === last;
+      last = current;
+      return settled;
+    })
+    .toBe(true);
   return {
     panel,
     input,
@@ -213,11 +241,7 @@ for (const support of [false, true]) {
     const { panel, input, send } = await openChat(page, support);
     const composer = panel.locator('.chat-composer');
     const form = composer.locator('form.chat-form');
-    const [formBox, inputBox, sendBox] = await Promise.all([
-      form.boundingBox(),
-      input.boundingBox(),
-      send.boundingBox(),
-    ]);
+    const [formBox, inputBox, sendBox] = await measure(page, form, input, send);
     expect(formBox!.height).toBeLessThanOrEqual(48);
     expect(
       Math.abs(
@@ -250,10 +274,7 @@ for (const support of [false, true]) {
     await input.fill('a\nb\nc\nd');
     await expect.poll(height).toBeGreaterThan(single);
     // The buttons stay at the bottom of the growing row.
-    const [grown, sendBox] = await Promise.all([
-      input.boundingBox(),
-      send.boundingBox(),
-    ]);
+    const [grown, sendBox] = await measure(page, input, send);
     expect(
       grown!.y + grown!.height - (sendBox!.y + sendBox!.height),
     ).toBeLessThanOrEqual(12);
@@ -274,8 +295,7 @@ for (const support of [false, true]) {
         exact: true,
       });
       await expect(microphone).toBeVisible();
-      const boxes = () =>
-        Promise.all([microphone.boundingBox(), send.boundingBox()]);
+      const boxes = () => measure(page, microphone, send);
       const centreOffset = async () => {
         const [micBox, sendBox] = await boxes();
         return Math.abs(
