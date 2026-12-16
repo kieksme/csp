@@ -2,7 +2,7 @@
 
 Part of the Customer Service Portal. See the product README and docs/plugin-sdk.md for configuration and usage.
 
-The question field and session history appear once in the service header. Automatic replies are labelled as a digital assistant; the hotline remains the route for personal contact. The assistant stays available between shifts. See [the header contract](../../docs/plugin-sdk.md#persönlicher-header).
+The compact Service Chat header keeps the status and contact guidance visible. In AI-only chat, visitors write to the digital assistant for automated replies. They can call the hotline directly to speak to someone. The assistant stays available between shifts. See [the header contract](../../docs/plugin-sdk.md#persönlicher-header).
 
 For local provider testing, set `CSP_DEMO=true` and `CSP_CHAT_DEMO=false`: portal sources remain synthetic while the configured provider streams real answers. Without `CSP_CHAT_DEMO`, the chat inherits the global demo mode. Model/provider configuration is required for real chat. See [configuration](../../docs/configuration.md#ki-provider).
 
@@ -32,7 +32,7 @@ Users can mark a chat **Problem gelöst** and start a new chat afterward. With a
 
 The assistant asks one short clarifying question for vague requests (for example “Hallo, meine Email”) before offering tickets. It uses supplied help/status facts and reserves ticket links for escalation or an explicit ticket request. Model behaviour requires a real-provider acceptance test.
 
-Long histories follow new messages while the visitor reads at the bottom; scrolling up preserves the reading position and offers **Neue Nachrichten ↓**. Real OpenAI providers expose editable dictation through the server-only transcription API. With a support transport, **Ich möchte mit einer echten Person sprechen** pauses the bot immediately and queues a persistent, directed support request. See [chat behaviour and APIs](../../docs/chat.md) and [runtime options](../../docs/configuration.md#spracheingabe-und-supportanfragen).
+Long histories follow new messages while the visitor reads at the bottom; scrolling up preserves the reading position and offers **Neue Nachrichten ↓**. Real OpenAI providers expose editable dictation through the server-only transcription API. With a support transport, the initial hint by the composer explains that sending a message starts with the digital assistant. **Ich möchte mit einer echten Person sprechen** also works with an empty field and stays available during the bot conversation. The request queues a persistent notification and pauses the bot while the team takes over. The waiting status distinguishes pending notification, successful delivery and delayed delivery. The named support status appears after takeover. The header names the configured sharing channel or explains that the support demo does not forward messages. See [chat behaviour and APIs](../../docs/chat.md) and [runtime options](../../docs/configuration.md#spracheingabe-und-supportanfragen).
 
 Both chat modes share a service-chat header and composer. Visitor messages align to the right, assistant and human replies to the left with visible sender labels. Customer theme colours, dark mode and mobile layouts apply throughout. See [chat design](../../docs/chat.md#gestaltung).
 

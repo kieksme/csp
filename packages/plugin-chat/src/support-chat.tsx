@@ -8,7 +8,6 @@ import {
 } from './support-session.js';
 import {
   ChatHeading,
-  ChatWelcome,
   NewMessages,
   SendIcon,
   Shortcut,
@@ -345,6 +344,9 @@ export function SupportChat(ctx: BrowserContext) {
                     ? ctx.t('chat.status.resolved')
                     : ctx.t('chat.status.closed')
                   : ctx.t('chat.status.bot')}
+            {current?.status === 'waiting'
+              ? ' · ' + ctx.t('chat.status.waiting.takeover')
+              : ''}
             {auth && ready && !demo
               ? anonymous
                 ? ctx.t('chat.status.anonymous', { name: auth.name })
@@ -353,7 +355,6 @@ export function SupportChat(ctx: BrowserContext) {
           </>
         }
       />
-      {!current?.messages.length && <ChatWelcome t={ctx.t} />}
       <div
         ref={scroll.history}
         onScroll={scroll.onScroll}
@@ -430,6 +431,11 @@ export function SupportChat(ctx: BrowserContext) {
               : ctx.t('chat.action.msLogin')}
         </button>
       )}
+      {ready &&
+        (!current ||
+          (current.status === 'bot' && current.messages.length === 0)) && (
+          <p className="chat-entry-hint">{ctx.t('chat.entry.support')}</p>
+        )}
       {ready && (
         <div className="chat-composer">
           <VoiceInput

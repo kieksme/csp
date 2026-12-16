@@ -1,22 +1,25 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
+const supportUrl =
+  process.env.CSP_BROWSER_SUPPORT_URL ?? 'http://127.0.0.1:4176';
+const conversationsUrl =
+  (process.env.CSP_BROWSER_SUPPORT_API ?? 'http://127.0.0.1:3017') +
+  '/api/v1/conversations';
+
 for (const support of [false, true]) {
   test(`chat keeps its composer usable and speakers distinct (${support ? 'support' : 'assistant'})`, async ({
     page,
   }, info) => {
     let existing: { id: string; status: string }[] = [];
     if (support) {
-      existing = await (
-        await page.request.get('http://127.0.0.1:3017/api/v1/conversations')
-      ).json();
+      existing = await (await page.request.get(conversationsUrl)).json();
       for (const c of existing)
         if (c.status !== 'closed')
-          await page.request.post(
-            `http://127.0.0.1:3017/api/v1/conversations/${c.id}/resolve`,
-            { data: {} },
-          );
+          await page.request.post(`${conversationsUrl}/${c.id}/resolve`, {
+            data: {},
+          });
     }
-    await page.goto(support ? 'http://127.0.0.1:4176' : '/');
+    await page.goto(support ? supportUrl : '/');
     const panel = page.locator('.chat-panel');
     await expect(
       panel.getByRole('heading', { name: 'Service-Chat' }),
@@ -36,6 +39,10 @@ for (const support of [false, true]) {
     const user = panel.locator('.message.user').last();
     await expect(user.locator('.chat-author')).toHaveText('Sie');
     await expect(panel.locator('.message.assistant').last()).toBeVisible();
+    if (!support)
+      await expect(panel.locator('.chat-notice')).toHaveText(
+        'Schreiben Sie dem digitalen Assistenten für automatische Antworten. Für persönlichen Kontakt rufen Sie direkt die Hotline an.',
+      );
     const log = panel.getByRole('log', { name: 'Gesprächsverlauf' });
     await log.focus();
     await expect(log).toBeFocused();
@@ -91,12 +98,13 @@ async function openChat(page: Page, support: boolean) {
     route.fulfill({ json: { transcription: true } }),
   );
   if (support) {
-    const api = 'http://127.0.0.1:3017/api/v1/conversations';
-    for (const c of await (await page.request.get(api)).json())
+    for (const c of await (await page.request.get(conversationsUrl)).json())
       if (c.status !== 'closed')
-        await page.request.post(`${api}/${c.id}/resolve`, { data: {} });
+        await page.request.post(`${conversationsUrl}/${c.id}/resolve`, {
+          data: {},
+        });
   }
-  await page.goto(support ? 'http://127.0.0.1:4176' : '/');
+  await page.goto(support ? supportUrl : '/');
   const panel = page.locator('.chat-panel');
   const start = panel.getByRole('button', {
     name: 'Neuen Chat starten',
@@ -135,6 +143,91 @@ async function openChat(page: Page, support: boolean) {
 
 for (const support of [false, true]) {
   const mode = support ? 'support' : 'assistant';
+  for (const width of [375, 1440]) {
+    test(`empty ${mode} entry fits at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 800 });
+      const { panel, input } = await openChat(page, support);
+      const heading = panel.getByRole('heading', {
+        name: 'Service-Chat',
+        level: 2,
+      });
+      const status = panel.getByRole('status').filter({
+        hasText: 'Digitaler Assistent',
+      });
+      const notice = panel.locator('.chat-notice');
+      const composer = panel.locator('.chat-composer');
+      const request = panel.getByRole('button', {
+        name: 'Ich möchte mit einer echten Person sprechen',
+        exact: true,
+      });
+      await expect(panel.getByRole('heading')).toHaveCount(1);
+      await expect(panel.getByText('Was können wir für Sie tun?')).toHaveCount(
+        0,
+      );
+      await expect(input).toHaveValue('');
+      await expect(notice).toHaveText(
+        support
+          ? 'Synthetische Demo · keine Weiterleitung an den Support.'
+          : 'Schreiben Sie dem digitalen Assistenten für automatische Antworten. Für persönlichen Kontakt rufen Sie direkt die Hotline an.',
+      );
+      const hints = [notice];
+      if (support) {
+        const entry = panel.getByText(
+          'Schreiben Sie dem digitalen Assistenten oder fragen Sie persönlichen Support an.',
+        );
+        await expect(entry).toBeVisible();
+        hints.push(entry);
+        await expect(request).toBeEnabled();
+      } else {
+        await expect(request).toHaveCount(0);
+      }
+      const controls = [
+        heading,
+        status,
+        ...hints,
+        input,
+        ...(support ? [request] : []),
+      ];
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await panel.evaluate((element) =>
+        element.scrollIntoView({ block: 'start', behavior: 'instant' }),
+      );
+      const [panelBox, composerBox, ...controlBoxes] = await measure(
+        page,
+        panel,
+        composer,
+        ...controls,
+      );
+      for (const box of controlBoxes) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(800);
+      }
+      for (const control of [
+        heading,
+        status,
+        ...hints,
+        ...(support ? [request] : []),
+      ]) {
+        expect(
+          await control.evaluate(
+            (element) =>
+              element.scrollWidth <= element.clientWidth &&
+              element.scrollHeight <= element.clientHeight,
+          ),
+        ).toBe(true);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await info.attach('panel-to-composer', {
+        body: String(composerBox.y - panelBox.y),
+        contentType: 'text/plain',
+      });
+    });
+  }
+
   test(`composer is one rounded container with a borderless field (${mode})`, async ({
     page,
   }) => {

@@ -14,7 +14,6 @@ import { SupportChat } from './support-chat.js';
 import { sharedSupportSession } from './support-session.js';
 import {
   ChatHeading,
-  ChatWelcome,
   NewMessages,
   SendIcon,
   Shortcut,
@@ -240,7 +239,6 @@ function LegacyChat(ctx: BrowserContext) {
           }
           notice={ctx.t('chat.notice.auto')}
         />
-        {!messages.length && <ChatWelcome t={ctx.t} />}
         <div
           ref={scroll.history}
           onScroll={scroll.onScroll}
