@@ -73,3 +73,9 @@ JSON bearbeiten und Frontend neu bauen: Der Build validiert die Datei und bettet
 Inhalte sind öffentlich und können an den konfigurierten KI-Provider übermittelt werden. Interne Zugangsdaten oder vertrauliche Anweisungen gehören nicht in diese Datei.
 
 Weiter: [Konfiguration](configuration.md), [Deployment](deployment.md), [Sicherheit und Daten](security.md).
+
+## Optionale lokale FAQ-Redaktion mit Payload
+
+Die [FAQ-CMS-Referenz](https://github.com/kieksme/csp/tree/main/examples/faq-cms) zeigt den vollständigen Ablauf mit synthetischen Beispielen. Das CMS wird separat per `npm ci` installiert und benötigt Node `^22.23.5 || ^24.22.3 || >=26.13.1`. Es speichert die Inhalte eines Portals in einer lokalen SQLite-Datei. Nach dem lokalen Bootstrap legt der CMS-Admin Redaktionskonten an. Redakteure pflegen Frage, Markdown-Antwort, Kategorie und Reihenfolge, speichern Entwürfe, veröffentlichen Beiträge oder ziehen sie zurück.
+
+`npm run export:faq -- /pfad/zur/content.json` im CMS-Verzeichnis ersetzt den gesamten FAQ-Bereich der bestehenden Datei atomar. Der Export übernimmt die zuletzt veröffentlichte Fassung je Eintrag, sortiert nach redaktioneller Reihenfolge. Die übrigen Inhalte der Datei bleiben erhalten. Nach Frontend-Build und API-Neustart verwenden das Portal, die Chat-Wissensquellen und die aktivierten MCP-Werkzeuge dieselben öffentlichen FAQ. Entwürfe, Versionen, Konten und CMS-Secrets bleiben lokal. Die direkte Pflege der JSON-Datei bleibt möglich.

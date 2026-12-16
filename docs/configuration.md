@@ -467,3 +467,15 @@ Diese Optionen gelten nur zur Runtime im API-Prozess, nicht für Frontend-Builds
 Vorhandene Origin-Header werden gegen `CSP_ALLOWED_ORIGINS` geprüft. Ohne Origin sind Server-Clients zugelassen.
 
 Die Suchmaschinenregeln sind ein fester Build-Default ohne Env-/Profiloption: `noindex, nofollow`, Root-`robots.txt` mit `Disallow: /` und eine statische Header-Vorlage. Runtime-API und Dev-/Preview-Server setzen `X-Robots-Tag`. Hosting unter `CSP_BASE_PATH` benötigt zusätzlich die Root-Datei; siehe [Deployment](deployment.md#suchmaschinensteuerung).
+
+## Lokale FAQ-CMS-Referenz
+
+Die [FAQ-CMS-Referenz](content.md#optionale-lokale-faq-redaktion-mit-payload) verwendet folgende Einstellungen für die lokale CMS-Runtime einschließlich Export. CSP liest weiterhin nur die exportierte Inhaltsdatei.
+
+| Einstellung                          | Zweck                               | Pflicht und Standard               | Zulässige Werte                                                                                        |
+| ------------------------------------ | ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PAYLOAD_SECRET`                     | Signiert die CMS-Anmeldesitzungen   | Pflicht, kein Standard             | Geheimer Wert mit mindestens 32 Zeichen                                                                |
+| `FAQ_CMS_DATABASE_URL`               | Lokale SQLite-Datei für ein Portal  | Pflicht, kein Standard             | `file:`-URL mit nichtleerem lokalem Pfad, zum Beispiel `file:./.data/demo.sqlite`                      |
+| Argument für `npm run export:faq --` | Inhaltsdatei für den lokalen Export | Pflicht beim Export, kein Standard | Absoluter oder zum CMS-Arbeitsverzeichnis relativer Pfad zu einer bestehenden regulären CSP-JSON-Datei |
+
+Datenbank, Sitzungen, Konten, Entwürfe und Versionsdaten bleiben im CMS. Der Export enthält die öffentlichen FAQ-Felder und erhält die übrigen Daten der Inhaltsdatei.

@@ -1,0 +1,33 @@
+{
+  "name": "csp-faq-cms",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.23.5 || ^24.22.3 || >=26.13.1"
+  },
+  "scripts": {
+    "dev": "next dev --webpack --hostname 127.0.0.1",
+    "export:faq": "tsx export-cli.ts",
+    "test": "tsx --test *.test.ts"
+  },
+  "dependencies": {
+    "@payloadcms/db-sqlite": "3.96.0",
+    "@payloadcms/next": "3.96.0",
+    "graphql": "16.12.0",
+    "next": "16.5.1",
+    "payload": "3.96.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
+  }
+}
