@@ -209,31 +209,31 @@ section .faq-controls button:hover {
 .chat-heading {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  padding-bottom: 20px;
+  gap: 10px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 .chat-emblem {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   border-radius: 12px;
   background: var(--soft);
   color: var(--ink);
 }
 .chat-emblem svg {
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
 }
 .chat-heading-copy {
   min-width: 0;
 }
 .chat-heading h2,
 .chat-heading h3 {
-  margin: 0 0 5px;
+  margin: 0 0 2px;
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -269,20 +269,11 @@ section .faq-controls button:hover {
   font-size: 0.6875rem;
   line-height: 1.6;
 }
-.chat-welcome {
-  padding: 4px 0 22px;
-}
-.chat-welcome p {
-  margin: 5px 0 0;
-  font-size: 0.8125rem;
+.chat-entry-hint {
+  margin: 0 0 8px;
   color: var(--muted);
-  line-height: 1.7;
-}
-.chat-welcome .chat-welcome-title {
-  color: var(--ink);
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 .chat-panel .chat-history {
   padding: 2px 8px 2px 0;
@@ -506,11 +497,6 @@ section .faq-controls button:hover {
   .chat-panel .message {
     max-width: 94%;
     padding: 12px;
-  }
-  .chat-heading {
-    gap: 10px;
-    padding-bottom: 16px;
-    margin-bottom: 16px;
   }
   .chat-composer {
     padding: 8px;

@@ -221,11 +221,3 @@ export function ChatHeading({
     </header>
   );
 }
-export function ChatWelcome({ t }: { t: Translate }) {
-  return (
-    <div className="chat-welcome">
-      <p className="chat-welcome-title">{t('chat.welcome.title')}</p>
-      <p>{t('chat.welcome.text')}</p>
-    </div>
-  );
-}

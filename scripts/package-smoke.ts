@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { stringify } from 'yaml';
 const root = process.cwd();
 const { version: sdkVersion } = JSON.parse(
   await readFile(join(root, 'packages/sdk/package.json'), 'utf8'),
@@ -76,14 +77,10 @@ try {
   const pkg = JSON.parse(await readFile(pkgPath, 'utf8'));
   await writeFile(
     join(customer, 'pnpm-workspace.yaml'),
-    JSON.stringify(
-      {
-        overrides,
-        allowBuilds: { esbuild: true, sharp: false, protobufjs: false },
-      },
-      null,
-      2,
-    ),
+    stringify({
+      overrides,
+      allowBuilds: { esbuild: true, sharp: false, protobufjs: false },
+    }),
   );
   pkg.devDependencies['@kieksme/csp-cli'] = overrides['@kieksme/csp-cli'];
   await writeFile(pkgPath, JSON.stringify(pkg, null, 2));

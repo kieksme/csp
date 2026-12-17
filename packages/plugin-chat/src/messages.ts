@@ -19,22 +19,22 @@ export const chatMessages = defineMessages({
     'chat.status.resolved': 'Problem gelöst',
     'chat.status.closed': 'Gespräch abgeschlossen',
     'chat.status.support': '{name} · Support',
-    'chat.status.waiting.sent': 'Support-Team informiert · KI pausiert',
+    'chat.status.waiting.sent': 'Support-Team informiert',
     'chat.status.waiting.failed':
-      'Zustellung verzögert · erneuter Versuch läuft · KI pausiert',
-    'chat.status.waiting.pending':
-      'Persönlicher Support angefragt · KI pausiert',
+      'Zustellung verzögert · erneuter Versuch läuft',
+    'chat.status.waiting.pending': 'Persönlicher Support angefragt',
+    'chat.status.waiting.takeover':
+      'KI pausiert. Das Team muss den Chat noch übernehmen.',
     'chat.status.anonymous': ' · {name}',
     'chat.status.signedIn': ' · Angemeldet als {name}',
     'chat.notice.auto':
-      'Ihre Frage wird automatisch beantwortet. Persönlichen Kontakt finden Sie über die Hotline.',
+      'Schreiben Sie dem digitalen Assistenten für automatische Antworten. Für persönlichen Kontakt rufen Sie direkt die Hotline an.',
     'chat.notice.demo':
       'Synthetische Demo · keine Weiterleitung an den Support.',
     'chat.notice.shared':
       'Nachrichten werden mit dem Support in {channel} geteilt.',
-    'chat.welcome.title': 'Was können wir für Sie tun?',
-    'chat.welcome.text':
-      'Beschreiben Sie kurz Ihr Anliegen. Wir helfen Ihnen Schritt für Schritt weiter.',
+    'chat.entry.support':
+      'Schreiben Sie dem digitalen Assistenten oder fragen Sie persönlichen Support an.',
     'chat.author.you': 'Sie',
     'chat.author.botOnDuty': 'Digitaler Assistent von {name}',
     'chat.author.botTeam': 'Digitaler Assistent des Service-Teams',
@@ -203,22 +203,22 @@ export const chatMessages = defineMessages({
     'chat.status.resolved': 'Problem gelöst',
     'chat.status.closed': 'Gespräch abgeschlossen',
     'chat.status.support': '{name} · Support',
-    'chat.status.waiting.sent': 'Support-Team informiert · KI pausiert',
+    'chat.status.waiting.sent': 'Support-Team informiert',
     'chat.status.waiting.failed':
-      'Zustellung verzögert · erneuter Versuch läuft · KI pausiert',
-    'chat.status.waiting.pending':
-      'Persönlicher Support angefragt · KI pausiert',
+      'Zustellung verzögert · erneuter Versuch läuft',
+    'chat.status.waiting.pending': 'Persönlicher Support angefragt',
+    'chat.status.waiting.takeover':
+      'KI pausiert. Das Team muss den Chat noch übernehmen.',
     'chat.status.anonymous': ' · {name}',
     'chat.status.signedIn': ' · Angemeldet als {name}',
     'chat.notice.auto':
-      'Deine Frage wird automatisch beantwortet. Persönlichen Kontakt findest du über die Hotline.',
+      'Schreib dem digitalen Assistenten für automatische Antworten. Für persönlichen Kontakt ruf direkt die Hotline an.',
     'chat.notice.demo':
       'Synthetische Demo · keine Weiterleitung an den Support.',
     'chat.notice.shared':
       'Nachrichten werden mit dem Support in {channel} geteilt.',
-    'chat.welcome.title': 'Was können wir für dich tun?',
-    'chat.welcome.text':
-      'Beschreibe kurz dein Anliegen. Wir helfen dir Schritt für Schritt weiter.',
+    'chat.entry.support':
+      'Schreib dem digitalen Assistenten oder frag persönlichen Support an.',
     'chat.author.you': 'Du',
     'chat.author.botOnDuty': 'Digitaler Assistent von {name}',
     'chat.author.botTeam': 'Digitaler Assistent des Service-Teams',
@@ -387,18 +387,19 @@ export const chatMessages = defineMessages({
     'chat.status.resolved': 'Problem solved',
     'chat.status.closed': 'Conversation closed',
     'chat.status.support': '{name} · Support',
-    'chat.status.waiting.sent': 'Support team notified · AI paused',
-    'chat.status.waiting.failed': 'Delivery delayed · retrying · AI paused',
-    'chat.status.waiting.pending': 'Personal support requested · AI paused',
+    'chat.status.waiting.sent': 'Support team notified',
+    'chat.status.waiting.failed': 'Delivery delayed · retrying',
+    'chat.status.waiting.pending': 'Personal support requested',
+    'chat.status.waiting.takeover':
+      'AI is paused. The team still needs to take over.',
     'chat.status.anonymous': ' · {name}',
     'chat.status.signedIn': ' · Signed in as {name}',
     'chat.notice.auto':
-      'Your question is answered automatically. For personal contact, use the hotline.',
+      'Message the digital assistant for automated replies. Call the hotline directly to speak to someone.',
     'chat.notice.demo': 'Synthetic demo · no forwarding to support.',
     'chat.notice.shared': 'Messages are shared with support in {channel}.',
-    'chat.welcome.title': 'What can we do for you?',
-    'chat.welcome.text':
-      'Briefly describe your request. We will help you step by step.',
+    'chat.entry.support':
+      'Message the digital assistant or request personal support.',
     'chat.author.you': 'You',
     'chat.author.botOnDuty': 'Digital assistant of {name}',
     'chat.author.botTeam': 'Digital assistant of the service team',
