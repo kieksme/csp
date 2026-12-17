@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/kieksme/csp/compare/v1.5.0...v1.6.0) (2026-12-17)
+
+
+### Features
+
+* **chat:** Service-Chat kompakter gestalten und direkten Support erklären ([#162](https://github.com/kieksme/csp/issues/162)) ([bcb33fe](https://github.com/kieksme/csp/commit/bcb33fece60b66465907e0585ac465d7ffa4b6f1))
+
+
+### Bug Fixes
+
+* **contact:** Telefonnummer auf der Hotline-Karte hervorheben ([#164](https://github.com/kieksme/csp/issues/164)) ([bdf5283](https://github.com/kieksme/csp/commit/bdf52835612361fe40958410966b453f354a1dee))
+
 ## [1.5.0](https://github.com/kieksme/csp/compare/v1.4.0...v1.5.0) (2026-12-15)
 
 
