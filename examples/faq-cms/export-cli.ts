@@ -1,5 +1,5 @@
 import { getPayload } from 'payload';
-import { exportFaq } from './export';
+import { ExportConflict, exportFaq } from './export';
 
 const [target] = process.argv.slice(2);
 if (!target || process.argv.length !== 3) {
@@ -15,10 +15,12 @@ if (!target || process.argv.length !== 3) {
     } finally {
       await payload.destroy();
     }
-  } catch {
-    console.error(
-      'FAQ-Export fehlgeschlagen. Prüfe Datenbank, Migration, Leserechte und Inhaltsdatei.',
-    );
+  } catch (error) {
+    const hint =
+      error instanceof ExportConflict
+        ? error.message
+        : 'Prüfe Datenbank, Migration, Leserechte und Inhaltsdatei.';
+    console.error(`FAQ-Export fehlgeschlagen. ${hint}`);
     process.exitCode = 1;
   }
 }

@@ -1,12 +1,15 @@
+import { lstatSync, readFileSync, renameSync } from 'node:fs';
 import {
-  mkdtemp,
   lstat,
+  mkdir,
+  mkdtemp,
   readFile,
-  rename,
+  realpath,
   rm,
+  rmdir,
   writeFile,
 } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { Payload } from 'payload';
 import { migrations } from './migrations';
 import { publicConfig } from '../../packages/core/dist/config.js';
@@ -70,12 +73,35 @@ async function readPublishedFaq(payload: ExportSource) {
   }
 }
 
+export class ExportConflict extends Error {}
+
 export async function exportFaq(payload: ExportSource, target: string) {
   target = resolve(target);
+  target = join(await realpath(dirname(target)), basename(target));
+  const lock = `${target}.faq-export.lock`;
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new ExportConflict(
+        'Die Inhaltsdatei ist gesperrt. Wiederhole den Export nach dem laufenden Vorgang.',
+      );
+    throw error;
+  }
+
+  try {
+    await replaceFaq(payload, target);
+  } finally {
+    await rmdir(lock);
+  }
+}
+
+async function replaceFaq(payload: ExportSource, target: string) {
   const info = await lstat(target);
   if (!info.isFile())
     throw new Error('Ziel muss eine bestehende reguläre Datei sein.');
-  const original = JSON.parse(await readFile(target, 'utf8'));
+  const originalBytes = await readFile(target);
+  const original = JSON.parse(originalBytes.toString('utf8'));
   if (!original || typeof original !== 'object' || Array.isArray(original))
     throw new Error('Die Inhaltsdatei muss ein JSON-Objekt enthalten.');
 
@@ -101,7 +127,18 @@ export async function exportFaq(payload: ExportSource, target: string) {
       },
     );
     publicConfig({ CSP_CONTENT_PATH: staged });
-    await rename(staged, target);
+    const current = lstatSync(target, { throwIfNoEntry: false });
+    if (
+      !current?.isFile() ||
+      current.dev !== info.dev ||
+      current.ino !== info.ino ||
+      current.mode !== info.mode ||
+      !originalBytes.equals(readFileSync(target))
+    )
+      throw new ExportConflict(
+        'Die Inhaltsdatei wurde während des Exports geändert. Wiederhole den Export.',
+      );
+    renameSync(staged, target);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

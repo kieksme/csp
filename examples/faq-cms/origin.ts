@@ -5,9 +5,12 @@ export function cmsOrigin() {
   if (
     !url ||
     url.origin !== value ||
-    !['http:', 'https:'].includes(url.protocol)
+    !['http:', 'https:'].includes(url.protocol) ||
+    !/^faq-[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?\.localhost$/.test(url.hostname)
   )
-    throw new Error('FAQ_CMS_ORIGIN benötigt eine exakte HTTP(S)-Origin.');
+    throw new Error(
+      'FAQ_CMS_ORIGIN benötigt eine exakte HTTP(S)-Origin mit eigenem Host faq-<portal>.localhost.',
+    );
   return url.origin;
 }
 

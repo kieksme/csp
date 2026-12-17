@@ -14,6 +14,26 @@ REVOKE ALL ON DATABASE csp_faq_demo FROM PUBLIC;
 GRANT CONNECT ON DATABASE csp_faq_demo TO faq_demo_runtime;
 ```
 
+Neue Datenbanken gewähren `PUBLIC` standardmäßig `CONNECT`. Der Entzug auf der CMS-Datenbank schützt den eingehenden Zugriff. Auf bereits bestehenden Nachbardatenbanken können beide CMS-Rollen weiterhin `CONNECT` über `PUBLIC` erben. Der Betrieb muss deshalb vor der ersten Migration die effektive Verbindungsgrenze in beiden Richtungen bestätigen. Bei offenen Nachbar-ACLs braucht es eine vom Betrieb freigegebene Verbindungsbeschränkung, etwa rollen- und datenbankspezifische Regeln in `pg_hba.conf`. [PostgreSQL-Datenbankprivilegien](https://www.postgresql.org/docs/17/ddl-priv.html).
+
+Beispiel für einen isolierten IPv4-Loopback-Testcluster mit SCRAM-Logins. Platziere die Regeln vor allgemeinen Freigaben. Der Betrieb passt die erlaubte Quelladresse und Authentifizierung an den vorgesehenen Verbindungsweg an. PostgreSQL wendet die erste passende Regel an. [PostgreSQL-Clientauthentifizierung](https://www.postgresql.org/docs/17/auth-pg-hba-conf.html).
+
+```text
+host  csp_faq_demo  faq_demo_migration,faq_demo_runtime  127.0.0.1/32  scram-sha-256
+host  all           faq_demo_migration,faq_demo_runtime  0.0.0.0/0     reject
+host  all           faq_demo_migration,faq_demo_runtime  ::/0         reject
+local all           faq_demo_migration,faq_demo_runtime              reject
+```
+
+Prüfe mit tatsächlichen Anmeldeversuchen und den vorgesehenen Netzwerkpfaden, etwa mit `psql -X -h <host> -p <port> -U <rolle> -d <datenbank> -c 'SELECT 1'`. Stelle Kennwörter über den vorgesehenen Secret-Kanal bereit. Im isolierten Test sollen bestehende Nachbardatenbanken ihre normalen `PUBLIC CONNECT`-Rechte behalten.
+
+| Test                             | Erwartung                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migrations- und Runtime-Rolle    | Beide erreichen `csp_faq_demo`. Verbindungen zu allen anderen Datenbanken scheitern, einschließlich DataHub, fremder Portale und `postgres`. |
+| DataHub- und fremde Portalrollen | Jede Rolle erreicht ihre eigene Datenbank. Die Verbindung zu `csp_faq_demo` scheitert.                                                       |
+
+Authentifiziere jede Rolle zuerst erfolgreich an ihrer eigenen Datenbank. Prüfe danach, dass die Gegenprobe an der Verbindungsregel oder Datenbankberechtigung scheitert. Erst nach dokumentierter Bestätigung aller Prüfungen durch den Betrieb folgt die erste Migration.
+
 In `csp_faq_demo` vor der Migration als Eigentümer ausführen:
 
 ```sql
@@ -26,7 +46,7 @@ Im CSP-Checkout zuerst mit `pnpm install --frozen-lockfile` und `pnpm build` die
 ```sh
 cd examples/faq-cms
 npm ci
-export FAQ_CMS_ORIGIN=http://127.0.0.1:5350
+export FAQ_CMS_ORIGIN=http://faq-demo.localhost:5350
 export PAYLOAD_SECRET="$(openssl rand -hex 32)"
 FAQ_CMS_DATABASE_URL="$FAQ_CMS_MIGRATION_URL" npm run migrate
 ```
@@ -43,13 +63,13 @@ REVOKE INSERT, UPDATE, DELETE ON public.payload_migrations FROM faq_demo_runtime
 
 ## Lokal starten
 
-Setze `FAQ_CMS_DATABASE_URL` als Runtime-Secret mit der URL der Runtime-Rolle zur migrierten Datenbank. Eine URL ohne Kennwort hat zum Beispiel die Form `postgresql://faq_demo_runtime@127.0.0.1:5432/csp_faq_demo`. Setze für Server und Export dieselbe `FAQ_CMS_ORIGIN` und behalte das CMS-Secret bei Neustarts bei. Halte den CMS-Server an die lokale Adresse gebunden.
+Setze `FAQ_CMS_DATABASE_URL` als Runtime-Secret mit der URL der Runtime-Rolle zur migrierten Datenbank. Eine URL ohne Kennwort hat zum Beispiel die Form `postgresql://faq_demo_runtime@127.0.0.1:5432/csp_faq_demo`. Setze für Server und Export dieselbe `FAQ_CMS_ORIGIN` und behalte das CMS-Secret bei Neustarts bei. Halte den CMS-Server an `127.0.0.1` gebunden. Verwende pro CMS einen eigenen Browser-Host wie `faq-demo.localhost` und reserviere ihn auf allen Ports für dieses CMS. Öffne das Admin-Panel in einem eigenen Browserprofil. Das hostgebundene Sitzungscookie gilt auf allen Ports desselben Hosts. Verwende für die Demo und andere lokale Dienste deshalb andere Hostnamen. [Cookie-Geltungsbereich](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
 
 ```sh
 npm run dev -- --port 5350
 ```
 
-Öffne [das lokale Admin-Panel](http://127.0.0.1:5350/admin). Bei einer leeren Datenbank führt es zum Formular für das erste Admin-Konto. Unter **Users** legt der Admin ein Konto mit Rolle `editor` an. Das Redaktionskonto kann FAQ und ihre Versionen lesen, Entwürfe speichern, Beiträge veröffentlichen und zurückziehen. `viewer` hat keinen FAQ-Zugriff. Die Rollen und Konten verwaltet der Admin. Schreibende Browseraufrufe müssen von der konfigurierten CMS-Origin einschließlich Port stammen.
+Öffne [das lokale Admin-Panel](http://faq-demo.localhost:5350/admin). Bei einer leeren Datenbank führt es zum Formular für das erste Admin-Konto. Unter **Users** legt der Admin ein Konto mit Rolle `editor` an. Das Redaktionskonto kann FAQ und ihre Versionen lesen, Entwürfe speichern, Beiträge veröffentlichen und zurückziehen. `viewer` hat keinen FAQ-Zugriff. Die Rollen und Konten verwaltet der Admin. Schreibende Browseraufrufe müssen von der konfigurierten CMS-Origin einschließlich Port stammen.
 
 ## Export ausprobieren
 
@@ -65,13 +85,19 @@ npm run dev -- --port 5350
 
 3. Der Export enthält A vor B und lässt C aus. Für alle folgenden Exporte `statuswechsel.json` verwenden. Speichere eine neue Antwort zu A zunächst als Entwurf und exportiere erneut. Die alte Antwort bleibt sichtbar. Veröffentliche die Änderung und exportiere erneut. Die Antwort ändert sich bei gleicher ID. Ziehe B zurück und exportiere erneut. Der Eintrag verschwindet. Nach Rückzug von A ergibt der Export `"faq": []`.
 
-Der Export ersetzt den gesamten FAQ-Bereich einer bestehenden regulären Datei. Er übernimmt die zuletzt veröffentlichte Fassung aller Einträge aus einem konsistenten PostgreSQL-Snapshot in der Reihenfolge der Positionswerte und nutzt bei Gleichstand die stabile Export-ID. Prozesse, Tickets und weitere JSON-Daten bleiben inhaltlich erhalten. Bei einem Fehler bleibt die bestehende Datei verfügbar.
+Der Export ersetzt den gesamten FAQ-Bereich einer bestehenden regulären Datei. Er übernimmt die zuletzt veröffentlichte Fassung aller Einträge aus einem konsistenten PostgreSQL-Snapshot in der Reihenfolge der Positionswerte und nutzt bei Gleichstand die stabile Export-ID. Prozesse, Tickets und weitere JSON-Daten bleiben inhaltlich erhalten. Der Export sperrt das Ziel durch das benachbarte Verzeichnis `content.json.faq-export.lock` und prüft unmittelbar vor dem atomaren Austausch, ob es sich geändert hat. Bei einem Konflikt bleibt die aktuelle Datei erhalten und der Export kann wiederholt werden. Plane manuelle Änderungen außerhalb des Exportlaufs ein. Editoren, die die Sperre ignorieren, können im kurzen Zeitfenster zwischen Prüfung und Austausch weiterhin gleichzeitig schreiben. Entferne eine nach einem Prozessabbruch verbliebene Sperre erst, wenn kein Export mehr läuft.
 
-Für die Übernahme im Demo-Portal aus dem Repository-Root die unveränderte Exportkopie aus Schritt 2 als `CSP_CONTENT_PATH` beim Build und API-Start angeben. Beende vorher das CMS, damit Port 5350 für die Demo frei ist:
+Für die Übernahme im Demo-Portal aus dem Repository-Root die unveränderte Exportkopie aus Schritt 2 beim Build verwenden. Beende das CMS, damit Port 5350 für die Demo-Vorschau frei ist.
 
 ```sh
 CSP_CONTENT_PATH="$faq_demo_dir/content.json" pnpm --filter csp-demo build
-CSP_HOST=127.0.0.1 CSP_PORT=5350 CSP_DEMO=true CSP_CONTACT_PHONE='+49 000 000000' \
+pnpm --filter csp-demo exec vite preview --host 127.0.0.1 --port 5350 --strictPort
+```
+
+Öffne [die FAQ in der Demo-Vorschau](http://127.0.0.1:5350/#faq). Starte die API parallel in einer weiteren Shell aus dem Repository-Root. Setze dort `faq_demo_dir` auf denselben Pfad wie in Schritt 2.
+
+```sh
+CSP_HOST=127.0.0.1 CSP_PORT=5351 CSP_DEMO=true CSP_CONTACT_PHONE='+49 000 000000' \
   CSP_CONTENT_PATH="$faq_demo_dir/content.json" pnpm --filter csp-demo start:api
 ```
 
@@ -81,4 +107,4 @@ Für ein Kundenportal die exportierte Datei als bestehende `contentFile` verwend
 
 Nach `npm ci` und dem CSP-Build aus `examples/faq-cms` `npm test` ausführen. Für die PostgreSQL-Tests zusätzlich zwei frische Datenbanken mit Namen der Form `csp_faq_test_<name>` auf der isolierten Testinstanz bereitstellen. In der ersten Datenbank die Migration und Runtime-Grants wie oben anwenden und die Runtime-URL als `FAQ_CMS_TEST_DATABASE_URL` setzen. Die zweite Datenbank leer lassen und ihre Runtime-URL als `FAQ_CMS_TEST_UNMIGRATED_URL` setzen. Die Tests schreiben ausschließlich synthetische Daten und setzen für jeden erneuten Lauf eine frische erste Testdatenbank voraus. Ohne diese Variablen werden die jeweiligen PostgreSQL-Tests übersprungen.
 
-Die Tests prüfen Zugriffsrechte, Statuswechsel, Pagination bei parallelem Rückzug, Sortierung sowie den Dateierhalt bei Fehlern. Um auch die CSP-Verbraucher gegen die unveränderte Exportkopie aus Schritt 2 zu prüfen, aus dem Repository-Root `CSP_TEST_FAQ_EXPORT="$faq_demo_dir/content.json" pnpm test tests/mcp.test.ts` ausführen. Dafür muss die Kopie aus einer frischen Datenbank die oben angegebenen Testfragen in der angegebenen Anlagereihenfolge und mit exakt `**Beispielantwort**` enthalten.
+Die Tests prüfen Zugriffsrechte, Statuswechsel, Pagination bei parallelem Rückzug, Sortierung sowie den Dateierhalt bei Fehlern und parallelen Änderungen. Öffne für die Cookie-Gegenprobe im selben CMS-Browserprofil nach dem Login die Demo oder einen Prüfdienst unter `127.0.0.1` und kontrolliere in der Netzwerkanalyse, dass die Anfrage kein `payload-token`-Cookie sendet. Um auch die CSP-Verbraucher gegen die unveränderte Exportkopie aus Schritt 2 zu prüfen, aus dem Repository-Root `CSP_TEST_FAQ_EXPORT="$faq_demo_dir/content.json" pnpm test tests/mcp.test.ts` ausführen. Dafür muss die Kopie aus einer frischen Datenbank die oben angegebenen Testfragen in der angegebenen Anlagereihenfolge und mit exakt `**Beispielantwort**` enthalten.

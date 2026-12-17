@@ -34,7 +34,7 @@ const faq = (position: number, question = 'Synthetische Frage') => ({
 
 const testDatabase = process.env.FAQ_CMS_TEST_DATABASE_URL;
 const unmigratedDatabase = process.env.FAQ_CMS_TEST_UNMIGRATED_URL;
-const origin = 'http://127.0.0.1:5350';
+const origin = 'http://faq-test.localhost:5350';
 const postgresTest = testDatabase ? test : test.skip;
 const uninitializedTest = unmigratedDatabase ? test : test.skip;
 
@@ -122,7 +122,12 @@ postgresTest('PostgreSQL roles and export snapshots', async (t) => {
   const viewer = await login(users[1].email);
 
   const cookie = `payload-token=${editor}`;
-  for (const foreignOrigin of ['http://127.0.0.1:5351', 'null', undefined]) {
+  for (const foreignOrigin of [
+    'http://faq-test.localhost:5351',
+    'http://127.0.0.1:5350',
+    'null',
+    undefined,
+  ]) {
     const response = await request('faq', 'POST', faq(90), undefined, {
       cookie,
       origin: foreignOrigin,
@@ -363,4 +368,40 @@ test('failed retrieval, validation and file writes preserve the target bytes', a
   } finally {
     await chmod(dir, 0o700);
   }
+});
+
+test('a concurrent content edit survives and another export waits for a retry', async (t) => {
+  const { target } = await fixture(t);
+  const updated = JSON.parse(await readFile(target, 'utf8'));
+  updated.tickets[0].title = 'Parallele Ticketänderung';
+  const editedBytes = JSON.stringify(updated) + '\n';
+  const db = {
+    beginTransaction: async () => 'synthetic-snapshot',
+    commitTransaction: async () => {},
+    rollbackTransaction: async () => {},
+  };
+  const find: Payload['find'] = async ({ collection }) =>
+    ({
+      docs:
+        collection === 'payload-migrations'
+          ? migrations
+          : [{ ...faq(0), id: 1 }],
+      hasNextPage: false,
+    }) as never;
+  const editingFind: Payload['find'] = async (options) => {
+    if (options.collection === 'faq') {
+      await assert.rejects(exportFaq({ db, find }, target), /gesperrt/);
+      await writeFile(target, editedBytes);
+    }
+    return find(options);
+  };
+  await assert.rejects(
+    exportFaq({ db, find: editingFind }, target),
+    /während des Exports geändert/,
+  );
+  assert.equal(await readFile(target, 'utf8'), editedBytes);
+  await exportFaq({ db, find }, target);
+  const result = JSON.parse(await readFile(target, 'utf8'));
+  assert.deepEqual({ ...result, faq: updated.faq }, updated);
+  assert.equal(result.faq[0].id, 'cms-1');
 });
