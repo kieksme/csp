@@ -15,6 +15,11 @@
 | `@kieksme/csp-plugin-admin-topics`   | `admin-topics`   | Trendende Themen der KI-Chats per Modellklassifikation, unter `/admin/api/v1/topics`                  | `CSP_ADMIN_DATABASE_URL`, `CSP_ADMIN_TOPICS_DAILY_TOKEN_BUDGET`, `CSP_ADMIN_TOPICS_*` (optional) |
 | `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | WebSocket-Hub für Live-Updates unter `/admin/ws` (optional, nach `admin`)                             | optional `CSP_ADMIN_WS_*`                                                                        |
 
+Die Hotline-Karte des Kontakt-Plugins hebt die vollständige Telefonnummer in
+ihrem konfigurierten Anzeigeformat mit größerer Schrift und einem Telefonsymbol
+hervor. Auf schmalen Displays kann die Nummer umbrechen. Der Link „Jetzt
+anrufen“ öffnet die Telefon-App mit der konfigurierten Nummer.
+
 Die Plugins `contact`, `signl4`, `kuma`, `content`, `chat` und `datadog` stellen zusätzlich WebMCP-Tools für Browser-Agenten bereit: `signl4_*` (Dienst, Schichtplan, Team, vCard, Alerts), `kuma_get_status`, `contact_get_hotline`, `content_*` (FAQ, Prozesse, Ticketvorlagen), `datadog_*` (Bereitschaft, Monitore, SLOs, Cases) und `chat_ask`; die Teams-, Slack- und Telegram-Plugins sowie `swetrix` stellen keine Tools bereit. Die Liste mit Parametern steht unter [WebMCP](webmcp.md). Mit dem Hinzufügen oder Entfernen eines Plugins ändern sich die Tools automatisch; `public.webmcp: false` schaltet sie ab.
 
 `apps/demo` registriert alle Plugins einschließlich `admin` (Admin-Oberfläche unter `/admin`, nur im Demo-Modus mit `CSP_DEMO=true`) `admin-chats`, `admin-tickets` und `admin-topics`. `apps/northstar` und `templates/customer` registrieren Kontakt, Inhalte und Chat. Teams, Slack und Telegram benötigen `chat`; `admin-chats` benötigt `chat` (und lädt nach `admin`, wenn es installiert ist); `admin-tickets` benötigt `admin`; `admin-topics` hat nur weiche Abhängigkeiten (`admin`, `admin-chats`, `chat`); die übrigen mitgelieferten Plugins, auch `admin`, haben keine verpflichtenden Plugin-Abhängigkeiten; der Chat verwendet die Wissensquellen der tatsächlich installierten Plugins.

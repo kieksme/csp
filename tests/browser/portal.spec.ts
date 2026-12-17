@@ -72,6 +72,38 @@ test('serves every module, filters FAQ, downloads vCard and streams chat', async
     ),
   ).toBe(true);
 });
+test('highlights the hotline number and keeps the call link usable at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+
+  const card = page.locator('.call-card');
+  const label = card.locator('p');
+  const number = card.locator('.hotline-number');
+  const icon = card.locator('svg');
+  const call = card.getByRole('link', { name: 'Jetzt anrufen' });
+
+  await expect(number).toBeVisible();
+  await expect(number).toHaveText('+49 000 000000');
+  const fontSize = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+  expect(await number.evaluate(fontSize)).toBeGreaterThan(
+    await label.evaluate(fontSize),
+  );
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveAttribute('aria-hidden', 'true');
+  await expect(call).toBeVisible();
+  await expect(call).toHaveAttribute('href', 'tel:+49000000000');
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+
+  await call.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(call).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(call).toBeFocused();
+});
 test('keeps static contact and help offline without presenting cached live data', async ({
   page,
   context,
