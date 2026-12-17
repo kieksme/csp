@@ -1,5 +1,5 @@
 .next/
 next-env.d.ts
 *.tsbuildinfo
-.data/
 .env*
+!.env.example

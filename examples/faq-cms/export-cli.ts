@@ -15,8 +15,10 @@ if (!target || process.argv.length !== 3) {
     } finally {
       await payload.destroy();
     }
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+  } catch {
+    console.error(
+      'FAQ-Export fehlgeschlagen. Prüfe Datenbank, Migration, Leserechte und Inhaltsdatei.',
+    );
     process.exitCode = 1;
   }
 }

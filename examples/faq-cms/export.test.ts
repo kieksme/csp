@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import {
   chmod,
   copyFile,
@@ -12,6 +13,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { getPayload, handleEndpoints, type Payload } from 'payload';
 import { exportFaq } from './export';
+import { migrations } from './migrations';
 
 const demoContent = new URL('../../apps/demo/content.json', import.meta.url);
 
@@ -30,13 +32,32 @@ const faq = (position: number, question = 'Synthetische Frage') => ({
   category: 'Test',
 });
 
-test('enforces editorial access and exports published SQLite versions', async (t) => {
-  const { dir, target } = await fixture(t);
+const testDatabase = process.env.FAQ_CMS_TEST_DATABASE_URL;
+const unmigratedDatabase = process.env.FAQ_CMS_TEST_UNMIGRATED_URL;
+const origin = 'http://127.0.0.1:5350';
+const postgresTest = testDatabase ? test : test.skip;
+const uninitializedTest = unmigratedDatabase ? test : test.skip;
+
+function requireTestDatabase(value: string) {
+  assert.match(new URL(value).pathname, /^\/csp_faq_test_[a-z0-9_]+$/);
+}
+
+postgresTest('PostgreSQL roles and export snapshots', async (t) => {
+  const { target } = await fixture(t);
+  requireTestDatabase(testDatabase!);
   process.env.PAYLOAD_SECRET = 'synthetic-faq-tests-local-only-secret';
-  process.env.FAQ_CMS_DATABASE_URL = `file:${join(dir, 'cms.sqlite')}`;
+  process.env.FAQ_CMS_DATABASE_URL = testDatabase;
+  process.env.FAQ_CMS_ORIGIN = origin;
   const { default: config } = await import('./payload.config');
   const payload = await getPayload({ config });
   t.after(() => payload.destroy());
+  assert.equal((await payload.count({ collection: 'users' })).totalDocs, 0);
+  assert.equal((await payload.count({ collection: 'faq' })).totalDocs, 0);
+  const permissions = await payload.db.pool.query(`
+  SELECT has_schema_privilege('public', 'CREATE') AS ddl,
+         has_table_privilege('public.payload_migrations', 'UPDATE') AS migration_write
+`);
+  assert.deepEqual(permissions.rows, [{ ddl: false, migration_write: false }]);
   const original = JSON.parse(await readFile(target, 'utf8'));
 
   const password = 'Synthetic-password-123!';
@@ -45,24 +66,33 @@ test('enforces editorial access and exports published SQLite versions', async (t
     method = 'GET',
     body?: object,
     token?: string,
+    browser?: { origin?: string; cookie: string },
   ) {
     const headers = new Headers();
     if (body) headers.set('content-type', 'application/json');
     if (token) headers.set('authorization', `JWT ${token}`);
-    const url = new URL(`http://localhost/api/${path}`);
-    return handleEndpoints({
-      config,
-      path: url.pathname,
-      request: new Request(url, {
-        method,
-        headers,
-        body: JSON.stringify(body),
-      }),
+    if (browser) {
+      headers.set('cookie', browser.cookie);
+      if (browser.origin) headers.set('origin', browser.origin);
+    }
+    const url = new URL(`${origin}/api/${path}`);
+    const incoming = new Request(url, {
+      method,
+      headers,
+      body: JSON.stringify(body),
     });
+    if (browser) {
+      const { POST } = await import('./app/(payload)/api/[...slug]/route');
+      return POST(incoming, { params: Promise.resolve({ slug: ['faq'] }) });
+    }
+    return handleEndpoints({ config, path: url.pathname, request: incoming });
   }
 
   async function login(email: string) {
-    const response = await request('users/login', 'POST', { email, password });
+    const response = await request('users/login', 'POST', {
+      email,
+      password,
+    });
     assert.equal(response.status, 200);
     const { token } = await response.json();
     assert.ok(token);
@@ -90,6 +120,26 @@ test('enforces editorial access and exports published SQLite versions', async (t
   }
   const editor = await login(users[0].email);
   const viewer = await login(users[1].email);
+
+  const cookie = `payload-token=${editor}`;
+  for (const foreignOrigin of ['http://127.0.0.1:5351', 'null', undefined]) {
+    const response = await request('faq', 'POST', faq(90), undefined, {
+      cookie,
+      origin: foreignOrigin,
+    });
+    assert.equal(response.status, 403);
+  }
+  const sameOrigin = await request(
+    'faq?draft=true',
+    'POST',
+    faq(90),
+    undefined,
+    {
+      cookie,
+      origin,
+    },
+  );
+  assert.equal(sameOrigin.status, 201);
 
   async function save(path: string, method: 'POST' | 'PATCH', data: object) {
     const response = await request(path, method, data, editor);
@@ -220,20 +270,74 @@ test('enforces editorial access and exports published SQLite versions', async (t
     });
     ids.push(`cms-${doc.id}`);
   }
+  const withdrawn = Number(ids[0].slice('cms-'.length));
+  const find: Payload['find'] = async (options) => {
+    const result = await payload.find(options);
+    if (options.collection === 'faq' && options.page === 1) {
+      assert.equal(result.hasNextPage, true);
+      await save(`faq/${withdrawn}?unpublishAllLocales=true`, 'PATCH', {
+        _status: 'draft',
+      });
+    }
+    return result;
+  };
+  await exportFaq({ db: payload.db, find }, target);
+  const sortedIds = ids.sort((a, b) => a.localeCompare(b, 'en'));
+  const snapshot = JSON.parse(await readFile(target, 'utf8'));
+  assert.deepEqual(
+    snapshot.faq.map((entry: { id: string }) => entry.id),
+    sortedIds,
+  );
   assert.deepEqual(
     (await exported()).map((entry: { id: string }) => entry.id),
-    ids.sort((a, b) => a.localeCompare(b, 'en')),
+    sortedIds.filter((id) => id !== `cms-${withdrawn}`),
   );
+});
+
+uninitializedTest('CLI preserves bytes for invalid sources', async (t) => {
+  const { target } = await fixture(t);
+  const original = await readFile(target);
+  requireTestDatabase(unmigratedDatabase!);
+  const missing = new URL(unmigratedDatabase!);
+  missing.pathname = `/csp_faq_test_missing_${process.pid}`;
+  for (const url of [unmigratedDatabase!, missing.href]) {
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'export-cli.ts', target],
+      {
+        env: {
+          ...process.env,
+          FAQ_CMS_DATABASE_URL: url,
+          FAQ_CMS_ORIGIN: origin,
+          PAYLOAD_SECRET: 'synthetic-faq-tests-local-only-secret',
+        },
+        encoding: 'utf8',
+        timeout: 15_000,
+      },
+    );
+    assert.equal(result.status, 1, result.error?.message);
+    assert.match(result.stderr, /FAQ-Export fehlgeschlagen/);
+    assert.deepEqual(await readFile(target), original);
+  }
 });
 
 test('failed retrieval, validation and file writes preserve the target bytes', async (t) => {
   const { dir, target } = await fixture(t);
-  const find: Payload['find'] = async () =>
-    ({ docs: [], hasNextPage: false }) as never;
+  const db = {
+    beginTransaction: async () => 'synthetic-snapshot',
+    commitTransaction: async () => {},
+    rollbackTransaction: async () => {},
+  };
+  const find: Payload['find'] = async ({ collection }) =>
+    ({
+      docs: collection === 'payload-migrations' ? migrations : [],
+      hasNextPage: false,
+    }) as never;
   const original = await readFile(target);
   await assert.rejects(
     exportFaq(
       {
+        db,
         find: async () => {
           throw new Error('synthetic retrieval failure');
         },
@@ -248,13 +352,13 @@ test('failed retrieval, validation and file writes preserve the target bytes', a
     '{"processes":[{"id":"incident","href":"javascript:invalid"}]}\n',
   );
   await writeFile(target, invalid);
-  await assert.rejects(exportFaq({ find }, target), /URL/);
+  await assert.rejects(exportFaq({ db, find }, target), /URL/);
   assert.deepEqual(await readFile(target), invalid);
 
   await writeFile(target, original);
   await chmod(dir, 0o500);
   try {
-    await assert.rejects(exportFaq({ find }, target), { code: 'EACCES' });
+    await assert.rejects(exportFaq({ db, find }, target), { code: 'EACCES' });
     assert.deepEqual(await readFile(target), original);
   } finally {
     await chmod(dir, 0o700);

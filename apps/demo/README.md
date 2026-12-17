@@ -6,4 +6,4 @@ Die lokale Entwicklungs-API stellt `/mcp` über Streamable HTTP bereit. [Nutzera
 
 ## FAQ aus dem lokalen CMS ausprobieren
 
-Die [FAQ-CMS-Referenz](../../examples/faq-cms/README.md) beschreibt den Export synthetischer FAQ in eine Kopie von `content.json`. Übergib den absoluten Pfad dieser Kopie als `CSP_CONTENT_PATH` beim Demo-Build und beim API-Start.
+Die [FAQ-CMS-Referenz](../../examples/faq-cms/README.md) beschreibt den Export aus einer isolierten PostgreSQL-Datenbank in eine Kopie von `content.json` und zeigt die Werte für den synthetischen Demo-Start. Übergib den absoluten Pfad dieser unveränderten Exportkopie als `CSP_CONTENT_PATH` beim Demo-Build und beim API-Start.

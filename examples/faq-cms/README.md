@@ -1,49 +1,84 @@
 # FAQ-Pflege mit Payload CMS
 
-Die lokale Referenz verwaltet die FAQ eines Portals in einer eigenen SQLite-Datei. Payload, Payload Next und der SQLite-Adapter sind auf 3.96.0 gepinnt, Next.js auf 16.5.1. Verwende Node `^22.23.5 || ^24.22.3 || >=26.13.1` für das CMS. Die CSP-Voraussetzungen stehen in der [Projekt-README](../../README.md).
+Die lokale Referenz verwaltet die FAQ eines Portals in einer eigenen PostgreSQL-Datenbank. Payload, Payload Next und der PostgreSQL-Adapter sind auf 3.96.0 gepinnt, Next.js auf 16.5.1. Verwende Node `^22.23.5 || ^24.22.3 || >=26.13.1` für das CMS. Die CSP-Voraussetzungen stehen in der [Projekt-README](../../README.md).
 
-## Lokal starten
+## PostgreSQL vorbereiten
+
+Für die lokale Abnahme eine isolierte PostgreSQL-17-Testinstanz mit synthetischen Daten verwenden. Für eine vorhandene Instanz müssen Host, Datenbankname, Rollen und Berechtigungen vor der Migration durch den Betrieb bestätigt sein. Auf der privaten DataHub-PostgreSQL-Instanz bekommt jedes Portal eine eigene Datenbank. Die DataHub-Datenbank und ihre Zugangsdaten sind getrennt. [DataHub-Betriebsdokumentation](https://github.com/kieksme/kieks.me.datahub/blob/main/docs/deployment/coolify.md).
+
+Der Datenbankbetrieb richtet pro Portal eine eigene Migrationsrolle und eine eigene Runtime-Rolle ohne Superuser, `CREATEDB`, `CREATEROLE` oder Mitgliedschaft in anderen Portalrollen ein. Die folgenden Beispielnamen stehen für bereits bereitgestellte Logins. Passwörter und Verbindungs-URLs gehören in Runtime-Secrets.
+
+```sql
+CREATE DATABASE csp_faq_demo OWNER faq_demo_migration;
+REVOKE ALL ON DATABASE csp_faq_demo FROM PUBLIC;
+GRANT CONNECT ON DATABASE csp_faq_demo TO faq_demo_runtime;
+```
+
+In `csp_faq_demo` vor der Migration als Eigentümer ausführen:
+
+```sql
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO faq_demo_runtime;
+```
 
 Im CSP-Checkout zuerst mit `pnpm install --frozen-lockfile` und `pnpm build` die CSP-Pakete bauen. Anschließend aus dem Repository-Root:
 
 ```sh
 cd examples/faq-cms
 npm ci
-mkdir -p .data
-export FAQ_CMS_DATABASE_URL=file:./.data/demo.sqlite
+export FAQ_CMS_ORIGIN=http://127.0.0.1:5350
 export PAYLOAD_SECRET="$(openssl rand -hex 32)"
+FAQ_CMS_DATABASE_URL="$FAQ_CMS_MIGRATION_URL" npm run migrate
+```
+
+`FAQ_CMS_MIGRATION_URL` bezeichnet hier das separat bereitgestellte Secret der Migrationsrolle. Für dieselbe Datenbank führt der Betrieb jeweils nur einen Migrationslauf gleichzeitig aus. Der CMS-Start und der Export erstellen keine Datenbank und führen keinen Schema-Push aus.
+
+Nach der Migration in dieser Datenbank als Eigentümer ausführen. Nach Folgemigrationen die Rechte für neu angelegte Tabellen und Sequenzen ebenfalls vergeben:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO faq_demo_runtime;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO faq_demo_runtime;
+REVOKE INSERT, UPDATE, DELETE ON public.payload_migrations FROM faq_demo_runtime;
+```
+
+## Lokal starten
+
+Setze `FAQ_CMS_DATABASE_URL` als Runtime-Secret mit der URL der Runtime-Rolle zur migrierten Datenbank. Eine URL ohne Kennwort hat zum Beispiel die Form `postgresql://faq_demo_runtime@127.0.0.1:5432/csp_faq_demo`. Setze für Server und Export dieselbe `FAQ_CMS_ORIGIN` und behalte das CMS-Secret bei Neustarts bei. Halte den CMS-Server an die lokale Adresse gebunden.
+
+```sh
 npm run dev -- --port 5350
 ```
 
-Öffne [das lokale Admin-Panel](http://127.0.0.1:5350/admin). Lege beim ersten Aufruf mit leerer Datenbank das Admin-Konto an. Unter **Users** legt der Admin ein Konto mit Rolle `editor` an. Das Redaktionskonto kann FAQ und ihre Versionen lesen, Entwürfe speichern, Beiträge veröffentlichen und zurückziehen. `viewer` hat keinen FAQ-Zugriff. Die Rollen und Konten verwaltet der Admin. Halte den Server an die lokale Adresse gebunden und bewahre SQLite-Datei, Konten und Secret lokal auf. Verwende bei einem Neustart für diese Datenbank dasselbe Secret.
+Öffne [das lokale Admin-Panel](http://127.0.0.1:5350/admin). Bei einer leeren Datenbank führt es zum Formular für das erste Admin-Konto. Unter **Users** legt der Admin ein Konto mit Rolle `editor` an. Das Redaktionskonto kann FAQ und ihre Versionen lesen, Entwürfe speichern, Beiträge veröffentlichen und zurückziehen. `viewer` hat keinen FAQ-Zugriff. Die Rollen und Konten verwaltet der Admin. Schreibende Browseraufrufe müssen von der konfigurierten CMS-Origin einschließlich Port stammen.
 
 ## Export ausprobieren
 
-1. Melde dich als Redakteur an. Lege in **FAQ** „Testfrage B“ mit Position 20 und „Testfrage A“ mit Position 10 an. Wähle jeweils die Kategorie „Test“, schreibe etwa `**Beispielantwort**` und veröffentliche beide. Speichere „Testfrage C“ als Entwurf.
-2. Führe in einer zweiten Shell aus `examples/faq-cms` mit denselben Umgebungswerten den Export aus:
+1. Melde dich als Redakteur an. Lege in **FAQ** „Testfrage B“ mit Position 20 und „Testfrage A“ mit Position 10 an. Wähle jeweils die Kategorie „Test“, schreibe `**Beispielantwort**` und veröffentliche beide. Speichere „Testfrage C“ als Entwurf.
+2. Führe in einer zweiten Shell aus `examples/faq-cms` mit denselben Runtime-Werten den Export aus:
 
    ```sh
    faq_demo_dir="$(mktemp -d)"
    cp ../../apps/demo/content.json "$faq_demo_dir/content.json"
    npm run export:faq -- "$faq_demo_dir/content.json"
-   cat "$faq_demo_dir/content.json"
+   cp "$faq_demo_dir/content.json" "$faq_demo_dir/statuswechsel.json"
    ```
 
-3. Der Export enthält A vor B und lässt C aus. Speichere eine neue Antwort zu A zunächst als Entwurf und exportiere erneut. Die alte Antwort bleibt sichtbar. Veröffentliche die Änderung und exportiere erneut. Die Antwort ändert sich bei gleicher ID. Ziehe B zurück und exportiere erneut. Der Eintrag verschwindet. Nach Rückzug von A ergibt der Export `"faq": []`.
+3. Der Export enthält A vor B und lässt C aus. Für alle folgenden Exporte `statuswechsel.json` verwenden. Speichere eine neue Antwort zu A zunächst als Entwurf und exportiere erneut. Die alte Antwort bleibt sichtbar. Veröffentliche die Änderung und exportiere erneut. Die Antwort ändert sich bei gleicher ID. Ziehe B zurück und exportiere erneut. Der Eintrag verschwindet. Nach Rückzug von A ergibt der Export `"faq": []`.
 
-Der Export ersetzt den gesamten FAQ-Bereich einer bestehenden regulären Datei. Er übernimmt die zuletzt veröffentlichte Fassung in der Reihenfolge der Positionswerte und nutzt bei Gleichstand die stabile Export-ID. Prozesse, Tickets und weitere JSON-Daten bleiben inhaltlich erhalten. Bei einem Fehler bleibt die bestehende Datei verfügbar.
+Der Export ersetzt den gesamten FAQ-Bereich einer bestehenden regulären Datei. Er übernimmt die zuletzt veröffentlichte Fassung aller Einträge aus einem konsistenten PostgreSQL-Snapshot in der Reihenfolge der Positionswerte und nutzt bei Gleichstand die stabile Export-ID. Prozesse, Tickets und weitere JSON-Daten bleiben inhaltlich erhalten. Bei einem Fehler bleibt die bestehende Datei verfügbar.
 
-Für die Übernahme im Demo-Portal aus dem Repository-Root die Kopie als `CSP_CONTENT_PATH` beim Build und API-Start angeben:
+Für die Übernahme im Demo-Portal aus dem Repository-Root die unveränderte Exportkopie aus Schritt 2 als `CSP_CONTENT_PATH` beim Build und API-Start angeben. Beende vorher das CMS, damit Port 5350 für die Demo frei ist:
 
 ```sh
 CSP_CONTENT_PATH="$faq_demo_dir/content.json" pnpm --filter csp-demo build
-CSP_CONTENT_PATH="$faq_demo_dir/content.json" pnpm --filter csp-demo start:api
+CSP_HOST=127.0.0.1 CSP_PORT=5350 CSP_DEMO=true CSP_CONTACT_PHONE='+49 000 000000' \
+  CSP_CONTENT_PATH="$faq_demo_dir/content.json" pnpm --filter csp-demo start:api
 ```
 
-Für ein Kundenportal die exportierte Datei als bestehende `contentFile` verwenden, das Frontend neu bauen und ausliefern sowie die API neu starten. Die FAQ sind anschließend öffentlich im Portal, für die Chat-Wissensquellen sowie über die aktivierten MCP-Werkzeuge verfügbar. Entwürfe, Versionsdaten, Konten und das Secret bleiben im lokalen CMS.
+Für ein Kundenportal die exportierte Datei als bestehende `contentFile` verwenden, das Frontend neu bauen und ausliefern sowie die API neu starten. Die FAQ sind anschließend öffentlich im Portal, für die Chat-Wissensquellen sowie über die aktivierten MCP-Werkzeuge verfügbar. Entwürfe, Versionsdaten und Konten bleiben in der privaten CMS-Datenbank. Die Zugangsdaten bleiben im Laufzeit-Secret.
 
 ## Lokal prüfen
 
-Nach `npm ci` und dem CSP-Build aus `examples/faq-cms` `npm test` ausführen. Die Tests verwenden ausschließlich synthetische Daten und temporäre SQLite- und Inhaltsdateien. Sie prüfen Zugriffsrechte, Statuswechsel, Pagination, Sortierung sowie den Dateierhalt bei Fehlern.
+Nach `npm ci` und dem CSP-Build aus `examples/faq-cms` `npm test` ausführen. Für die PostgreSQL-Tests zusätzlich zwei frische Datenbanken mit Namen der Form `csp_faq_test_<name>` auf der isolierten Testinstanz bereitstellen. In der ersten Datenbank die Migration und Runtime-Grants wie oben anwenden und die Runtime-URL als `FAQ_CMS_TEST_DATABASE_URL` setzen. Die zweite Datenbank leer lassen und ihre Runtime-URL als `FAQ_CMS_TEST_UNMIGRATED_URL` setzen. Die Tests schreiben ausschließlich synthetische Daten und setzen für jeden erneuten Lauf eine frische erste Testdatenbank voraus. Ohne diese Variablen werden die jeweiligen PostgreSQL-Tests übersprungen.
 
-Um auch die CSP-Verbraucher gegen die exportierte Kopie aus Schritt 2 zu prüfen, aus dem Repository-Root `CSP_TEST_FAQ_EXPORT="$faq_demo_dir/content.json" pnpm test tests/mcp.test.ts` ausführen. Dafür muss die Kopie aus einer frischen SQLite-Datei die oben angegebenen Testfragen in der angegebenen Anlagereihenfolge und mit exakt `**Beispielantwort**` enthalten.
+Die Tests prüfen Zugriffsrechte, Statuswechsel, Pagination bei parallelem Rückzug, Sortierung sowie den Dateierhalt bei Fehlern. Um auch die CSP-Verbraucher gegen die unveränderte Exportkopie aus Schritt 2 zu prüfen, aus dem Repository-Root `CSP_TEST_FAQ_EXPORT="$faq_demo_dir/content.json" pnpm test tests/mcp.test.ts` ausführen. Dafür muss die Kopie aus einer frischen Datenbank die oben angegebenen Testfragen in der angegebenen Anlagereihenfolge und mit exakt `**Beispielantwort**` enthalten.

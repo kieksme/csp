@@ -7,11 +7,12 @@
   },
   "scripts": {
     "dev": "next dev --webpack --hostname 127.0.0.1",
+    "migrate": "payload migrate",
     "export:faq": "tsx export-cli.ts",
     "test": "tsx --test *.test.ts"
   },
   "dependencies": {
-    "@payloadcms/db-sqlite": "3.96.0",
+    "@payloadcms/db-postgres": "3.96.0",
     "@payloadcms/next": "3.96.0",
     "graphql": "16.12.0",
     "next": "16.5.1",

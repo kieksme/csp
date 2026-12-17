@@ -1,10 +1,12 @@
-import { sqliteAdapter } from '@payloadcms/db-sqlite';
+import { resolve } from 'node:path';
+import { postgresAdapter } from '@payloadcms/db-postgres';
 import {
   buildConfig,
   type Access,
   type CollectionConfig,
   type PayloadRequest,
 } from 'payload';
+import { cmsOrigin } from './origin';
 
 type Account = PayloadRequest['user'];
 const isAdmin = (user: Account) => user?.role === 'admin';
@@ -98,18 +100,35 @@ const faq: CollectionConfig = {
 const { PAYLOAD_SECRET, FAQ_CMS_DATABASE_URL } = process.env;
 if (!PAYLOAD_SECRET || PAYLOAD_SECRET.length < 32)
   throw new Error('PAYLOAD_SECRET muss mindestens 32 Zeichen enthalten.');
+const database = URL.parse(FAQ_CMS_DATABASE_URL ?? '');
 if (
-  !FAQ_CMS_DATABASE_URL?.startsWith('file:') ||
-  FAQ_CMS_DATABASE_URL.length <= 5
+  !database ||
+  !['postgres:', 'postgresql:'].includes(database.protocol) ||
+  !database.hostname ||
+  !database.username ||
+  !/^\/csp_faq_[a-z0-9_]{1,55}$/.test(database.pathname) ||
+  database.searchParams.has('dbname') ||
+  database.searchParams.has('database')
 )
   throw new Error(
-    'FAQ_CMS_DATABASE_URL muss auf eine lokale SQLite-Datei zeigen (file:…).',
+    'FAQ_CMS_DATABASE_URL benötigt eine PostgreSQL-URL mit Rolle zur eigenen Datenbank csp_faq_<portal>.',
   );
+if (process.env.PAYLOAD_DROP_DATABASE === 'true')
+  throw new Error('Das Löschen der CMS-Datenbank beim Start ist deaktiviert.');
+
+const origin = cmsOrigin();
 
 export default buildConfig({
   secret: PAYLOAD_SECRET,
-  admin: { user: users.slug },
-  db: sqliteAdapter({ client: { url: FAQ_CMS_DATABASE_URL } }),
+  admin: { user: users.slug, importMap: { autoGenerate: false } },
+  serverURL: origin,
+  csrf: [origin],
+  db: postgresAdapter({
+    pool: { connectionString: database.href, connectionTimeoutMillis: 5000 },
+    migrationDir: resolve('migrations'),
+    disableCreateDatabase: true,
+    push: false,
+  }),
   collections: [users, faq],
   graphQL: { disable: true },
   telemetry: false,

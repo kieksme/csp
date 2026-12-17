@@ -8,12 +8,69 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Payload } from 'payload';
+import { migrations } from './migrations';
 import { publicConfig } from '../../packages/core/dist/config.js';
 
-export async function exportFaq(
-  payload: Pick<Payload, 'find'>,
-  target: string,
-) {
+type ExportSource = Pick<Payload, 'find'> & {
+  db: Pick<
+    Payload['db'],
+    'beginTransaction' | 'commitTransaction' | 'rollbackTransaction'
+  >;
+};
+
+async function readPublishedFaq(payload: ExportSource) {
+  const { db } = payload;
+  const transactionID = await db.beginTransaction({
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+  if (transactionID == null) throw new Error('Datenbank-Snapshot fehlt.');
+
+  try {
+    const { docs } = await payload.find({
+      collection: 'payload-migrations',
+      where: {
+        batch: { greater_than: 0 },
+        name: { in: migrations.map(({ name }) => name) },
+      },
+      overrideAccess: true,
+      pagination: false,
+      depth: 0,
+      req: { transactionID },
+    });
+    const applied = new Set(docs.map(({ name }) => name));
+    if (migrations.some(({ name }) => !applied.has(name)))
+      throw new Error('CMS-Datenbank wurde nicht vollständig migriert.');
+
+    const entries = [];
+    let page = 1;
+    for (;;) {
+      const result = await payload.find({
+        collection: 'faq',
+        draft: false,
+        where: { _status: { equals: 'published' } },
+        overrideAccess: true,
+        sort: 'id',
+        depth: 0,
+        limit: 100,
+        page,
+        req: { transactionID },
+      });
+      for (const { id, position, category, question, answer } of result.docs) {
+        entries.push({ position, id: `cms-${id}`, category, question, answer });
+      }
+      if (!result.hasNextPage) break;
+      page++;
+    }
+    await db.commitTransaction(transactionID);
+    return entries;
+  } catch (error) {
+    await db.rollbackTransaction(transactionID);
+    throw error;
+  }
+}
+
+export async function exportFaq(payload: ExportSource, target: string) {
   target = resolve(target);
   const info = await lstat(target);
   if (!info.isFile())
@@ -22,25 +79,7 @@ export async function exportFaq(
   if (!original || typeof original !== 'object' || Array.isArray(original))
     throw new Error('Die Inhaltsdatei muss ein JSON-Objekt enthalten.');
 
-  const entries = [];
-  let page = 1;
-  for (;;) {
-    const result = await payload.find({
-      collection: 'faq',
-      draft: false,
-      where: { _status: { equals: 'published' } },
-      overrideAccess: true,
-      sort: 'id',
-      depth: 0,
-      limit: 100,
-      page,
-    });
-    for (const { id, position, category, question, answer } of result.docs) {
-      entries.push({ position, id: `cms-${id}`, category, question, answer });
-    }
-    if (!result.hasNextPage) break;
-    page++;
-  }
+  const entries = await readPublishedFaq(payload);
 
   entries.sort(
     (a, b) => a.position - b.position || a.id.localeCompare(b.id, 'en'),
