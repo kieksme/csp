@@ -8,7 +8,9 @@ Der Quickstart verwendet ausschließlich synthetische Zugangsdaten und Datenbank
 
 ### PostgreSQL 17 starten
 
-Mit laufendem Docker oder OrbStack, aus einem leeren lokalen Setup. Der [offizielle PostgreSQL-17-Container](https://hub.docker.com/_/postgres) speichert die Daten im benannten Volume.
+Für die Container-Variante brauchst du eine lokale Docker Engine ab 28.0.0 mit standardmäßiger Portisolierung. Prüfe mit `docker version` die Engine-Version unter `Server`. Bei älteren Engines können Rechner im selben Layer-2-Netz auf veröffentlichte Loopback-Ports zugreifen. Wenn du die Loopback-Isolation deiner Umgebung nicht bestätigen kannst, verwende den nativen Start unten. [Docker-Dokumentation zur Portfreigabe](https://docs.docker.com/engine/network/port-publishing/#publishing-ports).
+
+Der [offizielle PostgreSQL-17-Container](https://hub.docker.com/_/postgres) speichert die Daten im benannten Volume.
 
 ```sh
 docker volume create csp-faq-pg17
