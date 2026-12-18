@@ -479,4 +479,6 @@ Die [FAQ-CMS-Referenz](content.md#optionale-lokale-faq-redaktion-mit-payload) ve
 | `FAQ_CMS_ORIGIN`                     | Exakte CMS-Origin für Browseranfragen                                                  | Pflicht, kein Standard             | Kanonische HTTP(S)-Origin ohne Pfad mit CMS-exklusivem Host `faq-<portal>.localhost`, etwa `http://faq-demo.localhost:5350`.                                                     |
 | Argument für `npm run export:faq --` | Inhaltsdatei für den lokalen Export                                                    | Pflicht beim Export, kein Standard | Absoluter oder zum CMS-Arbeitsverzeichnis relativer Pfad zu einer bestehenden regulären CSP-JSON-Datei                                                                           |
 
+Der Datenbankname steht im URL-Pfad von `FAQ_CMS_DATABASE_URL`, etwa `/csp_faq_demo`. Die Query-Parameter `dbname` und `database` sind unzulässig. `PAYLOAD_DROP_DATABASE` bleibt ungesetzt. Der Wert `true` bricht das Laden der CMS-Konfiguration ab. Das gilt für den CMS-Start, den Export und die Migration.
+
 Verwende einen eigenen CMS-Host je Portal, der auf allen Ports für das CMS reserviert ist. Datenbank, Sitzungen, Konten, Entwürfe und Versionsdaten bleiben im CMS. Der Export enthält die öffentlichen FAQ-Felder und erhält die übrigen Daten der Inhaltsdatei.
