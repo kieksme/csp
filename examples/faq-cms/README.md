@@ -103,6 +103,8 @@ faq_migrate_local csp_faq_demo
 npm run dev -- --port 5350
 ```
 
+Falls der Dateiwächter `EMFILE` meldet, beende den Dev-Server und starte ihn mit `WATCHPACK_POLLING=true npm run dev -- --port 5350` erneut.
+
 Öffne [das lokale Admin-Panel](http://faq-demo.localhost:5350/admin) in einem eigenen Browserprofil. Reserviere `faq-demo.localhost` auf allen Ports für das CMS. Das Sitzungscookie ist an den Host gebunden. Das Formular für das erste Admin-Konto erscheint bei einer leeren Datenbank. Unter **Users** legt der Admin ein Konto mit Rolle `editor` an. Das Redaktionskonto kann FAQ und ihre Versionen lesen, Entwürfe speichern, Beiträge veröffentlichen und zurückziehen. `viewer` hat keinen FAQ-Zugriff. Die Rollen und Konten verwaltet der Admin. Schreibende Browseraufrufe müssen von der konfigurierten CMS-Origin einschließlich Port stammen.
 
 Für eine Pause beendest du Payload mit `Ctrl+C` und stoppst PostgreSQL mit `docker stop csp-faq-pg17` oder `pg_ctl -D "$faq_pg_dir/data" -m fast -w stop`. Beim nächsten Start nutzt du `docker start csp-faq-pg17` oder denselben `pg_ctl … start`-Befehl wie oben. Volume beziehungsweise Datenverzeichnis bleiben erhalten. Prüfe erneut die Bereitschaft, lade aus `examples/faq-cms` die bestehende Konfiguration mit `. "${XDG_STATE_HOME:-$HOME/.local/state}/csp-faq-demo/env"` und starte Payload wieder mit `npm run dev -- --port 5350`.
