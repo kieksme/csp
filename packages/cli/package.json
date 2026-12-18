@@ -23,15 +23,15 @@
     "build": "node ../../scripts/sync-template.mjs && tsup src/index.ts --format esm --dts --clean --external @kieksme/csp-sdk --external react --external react-dom --external @kieksme/csp-core --external @kieksme/csp-core/* --external vite --external @vitejs/plugin-react --external esbuild --external dotenv --external zod --external @opentelemetry/api --external @opentelemetry/sdk-node --external @opentelemetry/auto-instrumentations-node"
   },
   "dependencies": {
-    "@kieksme/csp-sdk": "workspace:^",
-    "semver": "^7.7.3",
-    "yaml": "^2.8.1",
     "@kieksme/csp-core": "workspace:^",
-    "vite": "^7.1.9",
-    "@vitejs/plugin-react": "^5.0.4",
-    "esbuild": "^0.25.10",
-    "dotenv": "^17.2.3",
+    "@kieksme/csp-sdk": "workspace:^",
+    "@vitejs/plugin-react": "^5.2.0",
+    "dotenv": "^17.4.2",
+    "esbuild": "^0.25.12",
     "picocolors": "^1.1.1",
+    "semver": "^7.8.6",
+    "vite": "^7.3.8",
+    "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },
   "engines": {
