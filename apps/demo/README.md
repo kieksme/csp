@@ -6,4 +6,4 @@ Die lokale Entwicklungs-API stellt `/mcp` über Streamable HTTP bereit. [Nutzera
 
 ## FAQ aus dem lokalen CMS ausprobieren
 
-Die [FAQ-CMS-Referenz](../../examples/faq-cms/README.md) beschreibt den Export aus einer isolierten PostgreSQL-Datenbank in eine Kopie von `content.json` und zeigt die Werte für den synthetischen Demo-Start. Übergib den absoluten Pfad dieser unveränderten Exportkopie als `CSP_CONTENT_PATH` beim Demo-Build und beim API-Start. Starte für die Browserprüfung anschließend die Vite-Vorschau auf einem separaten Port und öffne dort `/#faq`.
+Die [FAQ-CMS-Referenz](../../examples/faq-cms/README.md) beschreibt den Export aus einer isolierten PostgreSQL-Datenbank in eine Kopie von `content.json` und zeigt die Werte für den synthetischen Demo-Start. Übergib den absoluten Pfad dieser unveränderten Exportkopie als `CSP_CONTENT_PATH` beim Demo-Build und beim API-Start. Setze beim Build `CSP_API_URL` auf die Adresse der Demo-API. Starte die Vite-Vorschau auf einem separaten Port, erlaube ihre Origin beim API-Start über `CSP_ALLOWED_ORIGINS` und öffne `/#faq` in der Vorschau.

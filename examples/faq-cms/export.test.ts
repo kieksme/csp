@@ -374,7 +374,8 @@ test('a concurrent content edit survives and another export waits for a retry', 
   const { target } = await fixture(t);
   const updated = JSON.parse(await readFile(target, 'utf8'));
   updated.tickets[0].title = 'Parallele Ticketänderung';
-  const editedBytes = JSON.stringify(updated) + '\n';
+  const numericMetadata = '[9007199254740993,1e400,1e-400,-0]';
+  const editedBytes = `{"metadata":${numericMetadata},${JSON.stringify(updated).slice(1)}\n`;
   const db = {
     beginTransaction: async () => 'synthetic-snapshot',
     commitTransaction: async () => {},
@@ -401,7 +402,13 @@ test('a concurrent content edit survives and another export waits for a retry', 
   );
   assert.equal(await readFile(target, 'utf8'), editedBytes);
   await exportFaq({ db, find }, target);
-  const result = JSON.parse(await readFile(target, 'utf8'));
+  const exportedText = await readFile(target, 'utf8');
+  const { metadata, ...result } = JSON.parse(exportedText);
+  assert.deepEqual(metadata, [9007199254740992, Infinity, 0, -0]);
+  assert.equal(
+    exportedText.match(/"metadata":\s*(\[[^\]]+\])/)?.[1].replace(/\s/g, ''),
+    numericMetadata,
+  );
   assert.deepEqual({ ...result, faq: updated.faq }, updated);
   assert.equal(result.faq[0].id, 'cms-1');
 });

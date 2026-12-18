@@ -75,6 +75,19 @@ async function readPublishedFaq(payload: ExportSource) {
 
 export class ExportConflict extends Error {}
 
+// TypeScript's JSON definitions do not yet include the ES2025 source APIs.
+const sourceJson = JSON as unknown as {
+  parse(
+    text: string,
+    reviver: (
+      key: string,
+      value: unknown,
+      context: { source: string },
+    ) => unknown,
+  ): unknown;
+  rawJSON(text: string): unknown;
+};
+
 export async function exportFaq(payload: ExportSource, target: string) {
   target = resolve(target);
   target = join(await realpath(dirname(target)), basename(target));
@@ -101,7 +114,11 @@ async function replaceFaq(payload: ExportSource, target: string) {
   if (!info.isFile())
     throw new Error('Ziel muss eine bestehende reguläre Datei sein.');
   const originalBytes = await readFile(target);
-  const original = JSON.parse(originalBytes.toString('utf8'));
+  const original = sourceJson.parse(
+    originalBytes.toString('utf8'),
+    (_key, value, context) =>
+      typeof value === 'number' ? sourceJson.rawJSON(context.source) : value,
+  );
   if (!original || typeof original !== 'object' || Array.isArray(original))
     throw new Error('Die Inhaltsdatei muss ein JSON-Objekt enthalten.');
 
