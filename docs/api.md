@@ -57,7 +57,7 @@ Kontakt und statische Inhalte werden über öffentliche Konfiguration/HTML berei
 
 `MonitorHour` hat die Felder `hour` (Beginn der UTC-Stunde als ISO-8601-String, z. B. `2026-10-06T09:00:00.000Z`) und `status` (`MonitorHourStatus`: `up`, `down`, `maintenance`, `unknown`). `Monitor.hours` enthält bis zu 24 Einträge, den ältesten zuerst; der letzte Eintrag ist die laufende UTC-Stunde. Das Feld ist optional und additiv; derzeit liefert nur der Demo-Modus des Kuma-Plugins es (immer 24 Einträge). `hours` ist weder eine Zusammenfassung von `uptime` noch von `days`, sondern ein eigener, gröberer Verlauf über 24 Stunden.
 
-Eine Schicht ist ab `start` einschließlich bis `end` ausschließlich aktiv. Alle Zeitstempel als ISO-8601 behandeln. Das SIGNL4-Feld `avatar` enthält einen relativen API-Pfad wie `/team/<id>/avatar`; ihn gegen den API-Präfix auflösen.
+Eine Schicht ist ab `start` einschließlich bis `end` ausschließlich aktiv. Alle Zeitstempel als ISO-8601 behandeln. Das SIGNL4-Feld `avatar` enthält einen relativen API-Pfad wie `/team/<id>/avatar`; ihn gegen den API-Präfix auflösen. Hat ein SIGNL4-Mitglied keinen Namen, verwendet die Team-Route den Teil der E-Mail-Adresse vor dem `@`, sonst `Teammitglied`. Ohne Bild zeigt das Portal die Initialen; ohne Initialen ein neutrales Personensymbol statt eines leeren Kreises.
 
 ## Chat anfragen
 

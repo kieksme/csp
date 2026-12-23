@@ -1,1 +1,1 @@
-export { Avatar, avatarUrl } from '@kieksme/csp-sdk/browser';
+export { Avatar, avatarUrl, initials } from '@kieksme/csp-sdk/browser';

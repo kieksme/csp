@@ -39,6 +39,16 @@ it('normalizes real SIGNL4 v3 shapes and rejects partial team errors', () => {
     ])[0],
   ).toMatchObject({ status: 'Bestätigt', description: 'Details' });
 });
+it('never yields an empty team member name', () => {
+  const names = normalizeTeam({
+    data: [
+      { id: 'a', name: '  ', mail: 'support@example.invalid' },
+      { id: 'b', name: '', mail: null },
+      { id: 'c', name: ' Ada ', mail: 'ada@example.invalid' },
+    ],
+  }).map((p) => p.name);
+  expect(names).toEqual(['support', 'Teammitglied', 'Ada']);
+});
 it('merges touching shifts and drops invalid durations and unknown members', () => {
   const shifts = [
     { userId: 'a', start: '2026-10-06T08:00:00Z', end: '2026-10-06T10:00:00Z' },
