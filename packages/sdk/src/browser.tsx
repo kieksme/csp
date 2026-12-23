@@ -84,4 +84,4 @@ export function DataState({
 }
 
 export { DutyHero } from './duty-hero.js';
-export { Avatar, avatarUrl } from './avatar.js';
+export { Avatar, avatarUrl, initials } from './avatar.js';

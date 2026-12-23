@@ -76,7 +76,7 @@ export function normalizeTeam(raw: unknown): Person[] {
     .filter((u) => !u.isDeactivated && u.isEnabled !== false)
     .map((u) => ({
       id: u.id,
-      name: u.name ?? 'Teammitglied',
+      name: u.name?.trim() || u.mail?.split('@')[0]?.trim() || 'Teammitglied',
       email: u.mail ?? undefined,
       phones: [
         ...new Set(
