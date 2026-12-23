@@ -469,3 +469,18 @@ Diese Optionen gelten nur zur Runtime im API-Prozess, nicht für Frontend-Builds
 Vorhandene Origin-Header werden gegen `CSP_ALLOWED_ORIGINS` geprüft. Ohne Origin sind Server-Clients zugelassen.
 
 Die Suchmaschinenregeln sind ein fester Build-Default ohne Env-/Profiloption: `noindex, nofollow`, Root-`robots.txt` mit `Disallow: /` und eine statische Header-Vorlage. Runtime-API und Dev-/Preview-Server setzen `X-Robots-Tag`. Hosting unter `CSP_BASE_PATH` benötigt zusätzlich die Root-Datei; siehe [Deployment](deployment.md#suchmaschinensteuerung).
+
+## Lokale FAQ-CMS-Referenz
+
+Die [FAQ-CMS-Referenz](content.md#optionale-lokale-faq-redaktion-mit-payload) verwendet folgende Einstellungen für die lokale CMS-Runtime einschließlich Export. CSP liest weiterhin nur die exportierte Inhaltsdatei.
+
+| Einstellung                          | Zweck                                                                                  | Pflicht und Standard               | Zulässige Werte                                                                                                                                                                  |
+| ------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PAYLOAD_SECRET`                     | Signiert die CMS-Anmeldesitzungen                                                      | Pflicht, kein Standard             | Geheimer Wert mit mindestens 32 Zeichen                                                                                                                                          |
+| `FAQ_CMS_DATABASE_URL`               | PostgreSQL-Verbindung für CMS und Export, bei expliziter Migration mit separater Rolle | Pflicht, kein Standard             | Geheime `postgres:`- oder `postgresql:`-URL mit Host, expliziter Rolle und Datenbank `csp_faq_<portal>`. Das Suffix enthält 1 bis 55 Kleinbuchstaben, Ziffern oder Unterstriche. |
+| `FAQ_CMS_ORIGIN`                     | Exakte CMS-Origin für Browseranfragen                                                  | Pflicht, kein Standard             | Kanonische HTTP(S)-Origin ohne Pfad mit CMS-exklusivem Host `faq-<portal>.localhost`, etwa `http://faq-demo.localhost:5350`.                                                     |
+| Argument für `npm run export:faq --` | Inhaltsdatei für den lokalen Export                                                    | Pflicht beim Export, kein Standard | Absoluter oder zum CMS-Arbeitsverzeichnis relativer Pfad zu einer bestehenden regulären CSP-JSON-Datei                                                                           |
+
+Der Datenbankname steht im URL-Pfad von `FAQ_CMS_DATABASE_URL`, etwa `/csp_faq_demo`. Die Query-Parameter `dbname` und `database` sind unzulässig. `PAYLOAD_DROP_DATABASE` bleibt ungesetzt. Der Wert `true` bricht das Laden der CMS-Konfiguration ab. Das gilt für den CMS-Start, den Export und die Migration.
+
+Verwende einen eigenen CMS-Host je Portal, der auf allen Ports für das CMS reserviert ist. Datenbank, Sitzungen, Konten, Entwürfe und Versionsdaten bleiben im CMS. Der Export enthält die öffentlichen FAQ-Felder und erhält die übrigen Daten der Inhaltsdatei.

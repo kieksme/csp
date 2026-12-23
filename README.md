@@ -58,7 +58,7 @@ Nach einer Änderung Frontend und API neu bauen und deployen. Die CLI hält Pake
 
 ## Deklaratives Kundenprofil und Deployment
 
-Das Template enthält acht Basisdateien plus das nach der Installation erzeugte Lockfile. Name, Theme, Hotline, Plugin-Auswahl sowie Logo-, Icon- und Avatar-Verweise liegen in `portal.config.json`; Prozesse, Tickets und FAQ liegen in `content.json`. Die Anwendungseinstiege und Build-Konfiguration werden von Core/CLI bereitgestellt.
+Das Template enthält acht Basisdateien plus das nach der Installation erzeugte Lockfile. Name, Theme, Hotline, Plugin-Auswahl sowie Logo-, Icon- und Avatar-Verweise liegen in `portal.config.json`; Prozesse, Tickets und FAQ liegen in `content.json`. Die Anwendungseinstiege und Build-Konfiguration werden von Core/CLI bereitgestellt. Die [lokale FAQ-CMS-Referenz](docs/content.md#optionale-lokale-faq-redaktion-mit-payload) bietet einen optionalen Redaktionsworkflow mit einer eigenen PostgreSQL-Datenbank pro Portal und Export in diese Inhaltsdatei.
 
 ```sh
 pnpm exec csp validate --config portal.config.json

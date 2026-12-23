@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -8,6 +11,7 @@ import content from '../packages/plugin-content/src/server.js';
 import signl4 from '../packages/plugin-signl4/src/server.js';
 import kuma from '../packages/plugin-kuma/src/server.js';
 import datadog from '../packages/plugin-datadog/src/server.js';
+import type { Source } from '../packages/sdk/src/index.js';
 const env = {
   CSP_MCP_ENABLED: 'true',
   CSP_DEMO: 'true',
@@ -20,6 +24,31 @@ const headers = {
   accept: 'application/json, text/event-stream',
 };
 
+async function connectClient(
+  client: Client,
+  app: Awaited<ReturnType<typeof createServer>>,
+) {
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+      fetch: async (url, init) => {
+        const response = await app.inject({
+          method: (init?.method ?? 'GET') as 'GET' | 'POST' | 'DELETE',
+          url: new URL(String(url)).pathname,
+          headers: Object.fromEntries(new Headers(init?.headers).entries()),
+          payload: init?.body as string | undefined,
+        });
+        return new Response(
+          [202, 204].includes(response.statusCode) ? null : response.body,
+          {
+            status: response.statusCode,
+            headers: response.headers as Record<string, string>,
+          },
+        );
+      },
+    }),
+  );
+}
+
 it('supports an official MCP client with installed public plugin tools', async () => {
   const app = await createServer({
     env,
@@ -28,25 +57,7 @@ it('supports an official MCP client with installed public plugin tools', async (
   });
   const client = new Client({ name: 'test-agent', version: '1.0.0' });
   try {
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
-        fetch: async (url, init) => {
-          const response = await app.inject({
-            method: (init?.method ?? 'GET') as 'GET' | 'POST' | 'DELETE',
-            url: new URL(String(url)).pathname,
-            headers: Object.fromEntries(new Headers(init?.headers).entries()),
-            payload: init?.body as string | undefined,
-          });
-          return new Response(
-            [202, 204].includes(response.statusCode) ? null : response.body,
-            {
-              status: response.statusCode,
-              headers: response.headers as Record<string, string>,
-            },
-          );
-        },
-      }),
-    );
+    await connectClient(client, app);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toContain('datadog_get_cases');
     expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
@@ -173,5 +184,71 @@ it('rejects invalid MCP runtime settings and preserves sanitized provider fallba
     });
   } finally {
     await app.close();
+  }
+});
+
+it('uses exported FAQ in editorial order for chat knowledge and the MCP client', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'csp-faq-consumers-'));
+  const client = new Client({ name: 'test-agent', version: '1.0.0' });
+  const faq = [
+    {
+      id: 'cms-2',
+      category: 'Test',
+      question: 'Testfrage A',
+      answer: '**Beispielantwort**',
+    },
+    {
+      id: 'cms-1',
+      category: 'Test',
+      question: 'Testfrage B',
+      answer: '**Beispielantwort**',
+    },
+  ];
+  try {
+    const path = join(dir, 'content.json');
+    await writeFile(path, JSON.stringify({ faq }));
+    const exportEnv = {
+      ...env,
+      CSP_CONTENT_PATH: process.env.CSP_TEST_FAQ_EXPORT ?? path,
+    };
+    let loadKnowledge: (() => Promise<Source[]>) | undefined;
+    const app = await createServer({
+      env: exportEnv,
+      config: publicConfig(exportEnv),
+      plugins: [
+        {
+          ...content,
+          async setup(ctx) {
+            await content.setup(ctx);
+            loadKnowledge = ctx.knowledge.get('content');
+          },
+        },
+      ],
+    });
+    try {
+      expect(
+        (await loadKnowledge?.())?.filter(({ id }) => id.startsWith('faq:')),
+      ).toEqual(
+        faq.map(({ id, question, answer }) => ({
+          id: 'faq:' + id,
+          title: question,
+          text: answer,
+          href: '#faq',
+        })),
+      );
+      await connectClient(client, app);
+      const result = await client.callTool({
+        name: 'content_get_faq',
+        arguments: {},
+      });
+      expect(
+        JSON.parse((result.content as { text: string }[])[0].text),
+      ).toEqual(faq);
+    } finally {
+      await client.close();
+      await app.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
