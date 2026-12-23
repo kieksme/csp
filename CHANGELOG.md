@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.0](https://github.com/kieksme/csp/compare/v1.6.1...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **faq:** FAQ-Pflege mit Payload CMS einrichten ([#163](https://github.com/kieksme/csp/issues/163)) ([521307c](https://github.com/kieksme/csp/commit/521307c38796c98028d227b4966615795322b8a6))
+
+
+### Bug Fixes
+
+* **plugin-signl4:** leere Teamnamen abfangen und Avatar-Fallback ergänzen ([#170](https://github.com/kieksme/csp/issues/170)) ([642a9bf](https://github.com/kieksme/csp/commit/642a9bfbacaaba827f41edd4b809e426119ffb23))
+
 ## [1.6.1](https://github.com/kieksme/csp/compare/v1.6.0...v1.6.1) (2026-12-23)
 
 
