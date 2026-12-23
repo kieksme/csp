@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   createTranslator,
   DEFAULT_LOCALE,
-  jsonRequest,
   safeTimezone,
   vCard,
   type Person,
@@ -52,6 +51,7 @@ export const configSchema = z
     CSP_SIGNL4_TEAM_ID: z.string().optional(),
     CSP_SIGNL4_BASE_URL: z.string().url().optional(),
     CSP_SIGNL4_TIMEZONE: z.string().default('Europe/Berlin'),
+    CSP_SIGNL4_USER_ID: z.string().min(1).optional(),
     CSP_SIGNL4_HORIZON_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   })
   .superRefine((e, ctx) => {
@@ -190,15 +190,52 @@ export default {
     const base = (
       c.CSP_SIGNL4_BASE_URL ?? 'https://connect.signl4.com/api/v3'
     ).replace(/\/$/, '');
-    const request = (route: string, body?: unknown) =>
-      jsonRequest<unknown>(ctx.fetch, base + route, {
-        method: body ? 'POST' : 'GET',
-        headers: {
-          'X-S4-Api-Key': c.CSP_SIGNL4_API_KEY ?? '',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-        },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
+    const request = async (route: string, body?: unknown): Promise<unknown> => {
+      // Log the route without its query: it may carry user IDs.
+      const path = route.split('?')[0];
+      let response: Response;
+      try {
+        response = await ctx.fetch(base + route, {
+          method: body ? 'POST' : 'GET',
+          headers: {
+            'X-S4-Api-Key': c.CSP_SIGNL4_API_KEY ?? '',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch (error) {
+        ctx.app.log.warn(
+          {
+            route: path,
+            error: error instanceof Error ? error.name : 'unknown',
+          },
+          'SIGNL4 request failed',
+        );
+        throw error;
+      }
+      if (!response.ok) {
+        // SIGNL4 errors look like { message, details, code }; never log key or query.
+        const detail = (await response.json().catch(() => ({}))) as {
+          code?: unknown;
+          details?: unknown;
+        };
+        ctx.app.log.warn(
+          {
+            route: path,
+            status: response.status,
+            code: typeof detail?.code === 'number' ? detail.code : undefined,
+            details:
+              typeof detail?.details === 'string'
+                ? detail.details.slice(0, 200)
+                : undefined,
+          },
+          'SIGNL4 request rejected',
+        );
+        throw new Error(`Provider HTTP ${response.status}`);
+      }
+      return response.json();
+    };
     const team = () =>
       ctx.cache.get<Person[]>('signl4-team', async () =>
         ctx.demo
@@ -257,6 +294,9 @@ export default {
               severity: 2,
             },
           ];
+        // User-scoped alert queries need a user ID even with an API key (error 4100).
+        const userId = c.CSP_SIGNL4_USER_ID ?? (await team()).data?.[0]?.id;
+        if (!userId) throw new Error('No SIGNL4 user for the alert query');
         const items: unknown[] = [];
         let continuationToken: string | undefined;
         for (let page = 0; page < 100; page++) {
@@ -267,11 +307,15 @@ export default {
               hasMore: z.boolean().optional(),
             })
             .parse(
-              await request('/signls/paged?maxResults=100', {
-                teamIds: [c.CSP_SIGNL4_TEAM_ID],
-                signlStatusCodes: 3,
-                ...(continuationToken ? { continuationToken } : {}),
-              }),
+              await request(
+                '/signls/paged?maxResults=100&userId=' +
+                  encodeURIComponent(userId),
+                {
+                  teamIds: [c.CSP_SIGNL4_TEAM_ID],
+                  signlStatusCodes: 3,
+                  ...(continuationToken ? { continuationToken } : {}),
+                },
+              ),
             );
           items.push(...result.results);
           if (!result.hasMore && !result.continuationToken)

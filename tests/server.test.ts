@@ -152,6 +152,7 @@ it('uses only SIGNL4 read endpoints, scopes every request to the configured team
       if (url.pathname.endsWith('/signls/paged')) {
         const body = JSON.parse(init!.body as string);
         expect(body.teamIds).toEqual(['customer-team']);
+        expect(url.searchParams.get('userId')).toBe('ada');
         return Response.json({
           results: [
             {
@@ -186,6 +187,50 @@ it('uses only SIGNL4 read endpoints, scopes every request to the configured team
       (await app.inject({ url: '/api/v1/alerts' })).json().data,
     ).toHaveLength(2);
     expect(calls).not.toContain('/api/v3/signls');
+  } finally {
+    await app.close();
+  }
+});
+
+it('uses the configured SIGNL4 user ID for alerts and logs provider errors without secrets', async () => {
+  const seen: (string | null)[] = [];
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/teams/users'))
+      return Response.json({
+        data: [{ id: 'ada', name: 'Ada', isEnabled: true }],
+      });
+    seen.push(url.searchParams.get('userId'));
+    return Response.json(
+      { message: 'Error', details: 'No user ID', code: 4100 },
+      { status: 400 },
+    );
+  });
+  const app = await createServer({
+    env: {
+      CSP_SIGNL4_API_KEY: 'sentinel-secret',
+      CSP_SIGNL4_TEAM_ID: 'customer-team',
+      CSP_SIGNL4_USER_ID: 'configured-user',
+    },
+    config,
+    plugins: [signl4],
+    fetch: fetcher,
+  });
+  const warn = vi.spyOn(app.log, 'warn');
+  try {
+    const response = await app.inject({ url: '/api/v1/alerts' });
+    expect(response.json()).toMatchObject({ stale: true, data: null });
+    expect(seen).toEqual(['configured-user']);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        route: '/signls/paged',
+        status: 400,
+        code: 4100,
+      }),
+      'SIGNL4 request rejected',
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('sentinel-secret');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('configured-user');
   } finally {
     await app.close();
   }

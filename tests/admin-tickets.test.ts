@@ -1717,6 +1717,7 @@ describe('SIGNL4 as a ticket source', () => {
   const REAL = {
     CSP_SIGNL4_API_KEY: 'test-key',
     CSP_SIGNL4_TEAM_ID: 'customer-team',
+    CSP_SIGNL4_USER_ID: 'customer-user',
   };
   const alert = (
     id: string,
