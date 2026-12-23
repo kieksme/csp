@@ -95,9 +95,15 @@ async function runNpmPublishStep(
   }
 }
 
+const packageDirectories = (
+  await readdir(new URL('packages/', root), { withFileTypes: true })
+)
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
 const packageNames = (
   await Promise.all(
-    (await readdir(new URL('packages/', root))).map(async (directory) =>
+    packageDirectories.map(async (directory) =>
       JSON.parse(
         await readFile(
           new URL(`packages/${directory}/package.json`, root),
@@ -151,7 +157,7 @@ it.each(['https://registry.npmjs.org', 'https://npm.pkg.github.com'])(
     const temp = await mkdtemp(join(tmpdir(), 'csp-registry-test-'));
     try {
       const originals = new Map();
-      for (const directory of await readdir(new URL('packages/', root))) {
+      for (const directory of packageDirectories) {
         const relative = `packages/${directory}/package.json`;
         const contents = await readFile(new URL(relative, root), 'utf8');
         originals.set(directory, JSON.parse(contents));

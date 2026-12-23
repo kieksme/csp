@@ -919,19 +919,22 @@ describe('logs', () => {
     const down = await start({ ...OIDC, CSP_DEMO: 'false' }, undefined, {
       fetch: idp(true),
     });
-    const calls: unknown[] = [];
+    const calls: string[] = [];
     const capture = (log: typeof down.app.log) => {
-      for (const level of [
-        'trace',
-        'debug',
-        'info',
-        'warn',
-        'error',
-        'fatal',
-      ] as const)
-        vi.spyOn(log, level).mockImplementation(((...args: unknown[]) => {
-          calls.push(args.map((a) => (a instanceof Error ? a.message : a)));
-        }) as never);
+      // Capture Pino's serialized output, including its request/error serializers.
+      // Raw logger arguments may contain circular HTTP request/socket objects.
+      log.level = 'trace';
+      const streamSymbol = Object.getOwnPropertySymbols(log).find(
+        (symbol) => symbol.description === 'pino.stream',
+      );
+      expect(streamSymbol).toBeDefined();
+      const stream = (
+        log as unknown as Record<symbol, { write: (line: string) => boolean }>
+      )[streamSymbol!];
+      vi.spyOn(stream, 'write').mockImplementation((line) => {
+        calls.push(line);
+        return true;
+      });
     };
     capture(down.app.log);
     const signed = await sign();
@@ -958,7 +961,7 @@ describe('logs', () => {
     demo.admin.publish('test.items', SECRET_PAYLOAD.repeat(20000));
     client.send({ type: 'subscribe', topic: SECRET_PAYLOAD });
 
-    const output = JSON.stringify(calls);
+    const output = calls.join('');
     expect(output).toContain('Admin realtime event dropped');
     expect(output).toContain('Admin IdP unavailable');
     for (const secret of [SECRET_TOKEN, SECRET_PAYLOAD, signed])

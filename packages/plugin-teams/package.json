@@ -26,11 +26,11 @@
     "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk --external react --external react-dom"
   },
   "dependencies": {
+    "@kieksme/csp-core": "workspace:^",
     "@kieksme/csp-sdk": "workspace:^",
-    "zod": "^3.25.76",
-    "@microsoft/teams.apps": "^2.0.0",
-    "@microsoft/teams.api": "^2.0.0",
-    "@kieksme/csp-core": "workspace:^"
+    "@microsoft/teams.api": "^2.3.0",
+    "@microsoft/teams.apps": "^2.3.0",
+    "zod": "^3.25.76"
   },
   "engines": {
     "node": ">=22.12"
