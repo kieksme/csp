@@ -172,9 +172,11 @@ Bei URL-Overrides lokale Logos und Avatar-Bilder unter `public/` der Kundeninsta
 - `CSP_SIGNL4_TIMEZONE`: IANA-Zeitzone, Standard `Europe/Berlin`; einige Windows-Bezeichnungen werden normalisiert.
 - `CSP_SIGNL4_HORIZON_DAYS`: 1–90, Standard 7.
 - `CSP_SIGNL4_BASE_URL`: optional, Standard `https://connect.signl4.com/api/v3`.
+- `CSP_SIGNL4_USER_ID`: optional, ID eines Teammitglieds. SIGNL4 verlangt für die Alert-Abfrage (`/signls/paged`) auch mit API-Key eine `userId` (sonst Fehler 4100). Ohne Wert wird das erste aktive Teammitglied verwendet. Runtime-Wert, kein Build-Wert.
+- Fehler von SIGNL4 (Statuscode, SIGNL4-Fehlercode und Kurzmeldung) werden als Warnung geloggt, ohne API-Key und ohne Query-Parameter.
 - `CSP_KUMA_URL`, `CSP_KUMA_SLUG`: Basisadresse und veröffentlichter Statusseiten-Slug.
 
-Verwendete SIGNL4-v3-Routen: `GET /teams/users?teamId=…`, lesendes `POST /schedules`, lesendes `POST /signls/paged?maxResults=100`, `GET /users/{id}/image`. Der Portal-Service legt keine Signls an, bestätigt keine Alerts und verändert keine Schichten. Alerts werden über Fortsetzungstokens geladen; unvollständige Provider-Antworten werden als Fehler angezeigt.
+Verwendete SIGNL4-v3-Routen: `GET /teams/users?teamId=…`, lesendes `POST /schedules`, lesendes `POST /signls/paged?maxResults=100&userId=…`, `GET /users/{id}/image`. Der Portal-Service legt keine Signls an, bestätigt keine Alerts und verändert keine Schichten. Alerts werden über Fortsetzungstokens geladen; unvollständige Provider-Antworten werden als Fehler angezeigt.
 
 Quellen: [SIGNL4 OpenAPI](https://connect.signl4.com/api/docs/v3/swagger.json), [Uptime-Kuma-Statusendpunkte](https://github.com/louislam/uptime-kuma/wiki/Internal-API).
 
