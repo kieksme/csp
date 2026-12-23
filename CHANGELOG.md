@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.1](https://github.com/kieksme/csp/compare/v1.6.0...v1.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **plugin-signl4:** userId bei Alert-Abfrage mitsenden und SIGNL4-Fehler loggen ([#169](https://github.com/kieksme/csp/issues/169)) ([cb00af1](https://github.com/kieksme/csp/commit/cb00af14b22c3e747f937c50a366f02de1ac5d32))
+* **plugin-teams:** supportsChannelFeatures tier1 in Manifest-Vorlage ([#167](https://github.com/kieksme/csp/issues/167)) ([e2186a1](https://github.com/kieksme/csp/commit/e2186a1b74511750b546d698e6ee1e22de914cc0))
+
 ## [1.6.0](https://github.com/kieksme/csp/compare/v1.5.0...v1.6.0) (2026-12-17)
 
 
