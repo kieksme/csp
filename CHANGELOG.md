@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.0.0](https://github.com/kieksme/csp/compare/v1.7.0...v2.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **admin:** CSP_ADMIN_REQUIRED_ROLE und CSP_ADMIN_ALLOWED_SUBJECTS entfallen ersatzlos; CSP_ADMIN_ROLE_MAP ist Pflicht außerhalb des Demo-Modus.
+* **mcp:** /mcp gibt es nur noch mit installiertem Plugin @kieksme/csp-plugin-mcp; CSP_MCP_ENABLED wird nicht mehr gelesen.
+* **support:** @kieksme/csp-core/support wurde entfernt; Importe wechseln auf @kieksme/csp-support.
+* **sdk:** ctx.onDuty, ctx.tickets und ctx.authenticateChat wurden entfernt; Plugins verwenden ctx.capabilities.
+* **sdk:** Externe Plugins müssen kind, provides und egress in cspPlugin ergänzen, sonst lehnt die CLI sie ab.
+
+### Features
+
+* **admin:** Rollen viewer, configurator und operator aus Gruppen abbilden ([#178](https://github.com/kieksme/csp/issues/178)) ([5a132d1](https://github.com/kieksme/csp/commit/5a132d1cfd41ac5a16650bf914576d106030a531))
+* **docs:** README-Paketliste aus package.json erzeugen ([#172](https://github.com/kieksme/csp/issues/172)) ([0cb37d8](https://github.com/kieksme/csp/commit/0cb37d894756f6079e55fa072e48b90b8925e320))
+* **mcp:** /mcp als Plugin @kieksme/csp-plugin-mcp, Werkzeuge deklarieren die Plugins ([#177](https://github.com/kieksme/csp/issues/177)) ([be8c870](https://github.com/kieksme/csp/commit/be8c8701f87d538930c3f552fcaee7538eae453d))
+* **sdk:** Fähigkeiten-Registry ctx.capabilities statt Sonderfeldern ([#175](https://github.com/kieksme/csp/issues/175)) ([6ed0340](https://github.com/kieksme/csp/commit/6ed034066a8473af5ca786a1a59c75bc3ac7ee46))
+* **sdk:** verbindliche Plugin-Manifestfelder kind, provides und egress ([#174](https://github.com/kieksme/csp/issues/174)) ([dfa3ef6](https://github.com/kieksme/csp/commit/dfa3ef6ec8491efc0dd4239998d686173a91e4e0))
+* **support:** Support-Laufzeit als eigenes Paket @kieksme/csp-support ([#176](https://github.com/kieksme/csp/issues/176)) ([3e52797](https://github.com/kieksme/csp/commit/3e52797e66db9b07cc2eeae33178144197a4d959))
+
 ## [1.7.0](https://github.com/kieksme/csp/compare/v1.6.1...v1.7.0) (2026-12-23)
 
 

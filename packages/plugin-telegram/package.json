@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-telegram",
-  "version": "1.7.0",
+  "version": "2.0.0",
   "description": "Support-Chat mit menschlicher Übernahme in Telegram-Themen",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -36,7 +36,7 @@
   },
   "cspPlugin": {
     "id": "telegram",
-    "sdkVersion": "^1.7.0",
+    "sdkVersion": "^2.0.0",
     "browser": "./browser",
     "server": "./server",
     "requires": [
