@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-admin-topics",
   "version": "1.7.0",
+  "description": "Optional: trendende Themen der KI-Chats per Modellklassifikation",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

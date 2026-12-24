@@ -4,18 +4,19 @@
 
 Node.js 22.12+ und pnpm 12.8.1 verwenden. Nach `pnpm install --frozen-lockfile` zunächst `pnpm build`, damit Workspace-Exporte verfügbar sind. Die Demo dient zur lokalen Produktentwicklung; Kundenanpassungen gehören in eigenständige Kundenrepos.
 
-| Befehl                | Prüfung / Zweck                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm check:versions` | Gemeinsame Version, Release-Konfiguration, Plugin-Kompatibilität und Paketnamen      |
-| `pnpm lint`           | Prettier für Quellcode, Workflows und Dokumentation                                  |
-| `pnpm typecheck`      | TypeScript ohne Ausgabe                                                              |
-| `pnpm test`           | Vitest-Unit-/Integrationstests für SDK, Server, Provider, CLI und Releases           |
-| `pnpm test:docs`      | Wiki-Abgleich einschließlich Links, Header, Löschungen und Wiederholung              |
-| `pnpm build`          | Alle Pakete, Demo (einschließlich Admin-SPA in `dist-api/admin`), Northstar, Vorlage |
-| `pnpm test:bundle`    | Prüft nach `pnpm build`, dass kein Admin-Code im öffentlichen Bundle liegt           |
-| `pnpm check`          | Versionsprüfung, Formatierung, Typen, Tests, Dokumentationsprüfung und Builds        |
-| `pnpm test:packages`  | Gepackte npm-Pakete in frischer Kundeninstanz und externes Plugin add/remove         |
-| `pnpm test:browser`   | Playwright für Desktop/Mobile, zwei Instanzen, Offline, Fehlerfälle und Admin-SPA    |
+| Befehl                | Prüfung / Zweck                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm check:versions` | Gemeinsame Version, Release-Konfiguration, Plugin-Kompatibilität und Paketnamen                             |
+| `pnpm check:readme`   | Paketliste der README stimmt mit den `package.json`-Beschreibungen überein (`pnpm sync:readme` erzeugt sie) |
+| `pnpm lint`           | Prettier für Quellcode, Workflows und Dokumentation                                                         |
+| `pnpm typecheck`      | TypeScript ohne Ausgabe                                                                                     |
+| `pnpm test`           | Vitest-Unit-/Integrationstests für SDK, Server, Provider, CLI und Releases                                  |
+| `pnpm test:docs`      | Wiki-Abgleich einschließlich Links, Header, Löschungen und Wiederholung                                     |
+| `pnpm build`          | Alle Pakete, Demo (einschließlich Admin-SPA in `dist-api/admin`), Northstar, Vorlage                        |
+| `pnpm test:bundle`    | Prüft nach `pnpm build`, dass kein Admin-Code im öffentlichen Bundle liegt                                  |
+| `pnpm check`          | Versionsprüfung, Formatierung, Typen, Tests, Dokumentationsprüfung und Builds                               |
+| `pnpm test:packages`  | Gepackte npm-Pakete in frischer Kundeninstanz und externes Plugin add/remove                                |
+| `pnpm test:browser`   | Playwright für Desktop/Mobile, zwei Instanzen, Offline, Fehlerfälle und Admin-SPA                           |
 
 Vor Browsertests `pnpm exec playwright install chromium` ausführen. In CI installiert Playwright zusätzlich die Systemabhängigkeiten. `pnpm format` formatiert die Dateien; generiertes `CHANGELOG.md` ist von der allgemeinen Prüfung ausgenommen.
 

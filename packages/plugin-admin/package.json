@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-admin",
   "version": "1.7.0",
+  "description": "Geschützte Admin-API mit OIDC-Anmeldung, Modulvertrag und Admin-Oberfläche",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

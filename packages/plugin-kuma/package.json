@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-kuma",
   "version": "1.7.0",
+  "description": "Öffentlicher Systemstatus aus Uptime Kuma, mit Admin-Teil",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [
