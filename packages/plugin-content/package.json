@@ -40,7 +40,14 @@
     "id": "content",
     "sdkVersion": "^1.7.0",
     "browser": "./browser",
-    "server": "./server"
+    "server": "./server",
+    "kind": "content",
+    "provides": [
+      "faq",
+      "processes",
+      "ticket-links"
+    ],
+    "egress": "none"
   },
   "repository": {
     "type": "git",

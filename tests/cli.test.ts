@@ -11,6 +11,7 @@ import {
 import {
   generateRegistry,
   managePlugin,
+  offlineReport,
   writeRegistry,
 } from '../packages/cli/src/index.js';
 it('installs, registers and removes an external plugin, updating package and lock', async () => {
@@ -33,6 +34,9 @@ it('installs, registers and removes an external plugin, updating package and loc
             sdkVersion: `^${SDK_VERSION}`,
             browser: './browser',
             server: './server',
+            kind: 'connector',
+            provides: [],
+            egress: 'none',
           },
         }),
       );
@@ -79,6 +83,9 @@ it('rolls back package, lock and registry when compatibility validation fails', 
             sdkVersion: '^99.0.0',
             browser: './browser',
             server: './server',
+            kind: 'connector',
+            provides: [],
+            egress: 'none',
           },
         }),
       );
@@ -132,6 +139,9 @@ it('updates a profile without generating customer entrypoints and rolls it back 
           sdkVersion: bad ? '^99.0.0' : `^${SDK_VERSION}`,
           browser: './browser',
           server: './server',
+          kind: 'connector',
+          provides: [],
+          egress: 'none',
         },
       }),
     );
@@ -176,6 +186,9 @@ it('accepts cspPlugin.admin "./admin" with a matching export and keeps it out of
           sdkVersion: `^${SDK_VERSION}`,
           browser: './browser',
           server: './server',
+          kind: 'connector',
+          provides: [],
+          egress: 'none',
           ...cspPlugin,
         },
       }),
@@ -220,6 +233,9 @@ it('passes optionalRequires from the manifest to plugin validation', async () =>
             sdkVersion: `^${SDK_VERSION}`,
             browser: './browser',
             server: './server',
+            kind: 'connector',
+            provides: [],
+            egress: 'none',
             optionalRequires,
           },
         }),
@@ -263,6 +279,9 @@ async function install(name: string, id: string, extra: object = {}) {
         sdkVersion: `^${SDK_VERSION}`,
         browser: './browser',
         server: './server',
+        kind: 'connector',
+        provides: [],
+        egress: 'none',
         ...extra,
       },
     }),
@@ -359,5 +378,35 @@ describe('registries', () => {
     expect(await readFile(join(cwd, 'portal.server.ts'), 'utf8')).toContain(
       `${EXAMPLE}/server`,
     );
+  });
+});
+
+describe('offlineReport', () => {
+  it('trennt externe Dienste von Betreiberzielen anhand der Manifeste', async () => {
+    await installAll();
+    for (const [name, egress] of [
+      ['cloud-plugin', 'external'],
+      ['own-plugin', 'operator'],
+    ] as const) {
+      await mkdir(join(cwd, 'node_modules', name), { recursive: true });
+      await writeFile(
+        join(cwd, 'node_modules', name, 'package.json'),
+        JSON.stringify({
+          exports: {},
+          cspPlugin: {
+            id: name,
+            sdkVersion: `^${SDK_VERSION}`,
+            browser: './browser',
+            server: './server',
+            kind: 'connector',
+            provides: [],
+            egress,
+          },
+        }),
+      );
+    }
+    expect(
+      await offlineReport(cwd, [PLAIN, 'cloud-plugin', 'own-plugin']),
+    ).toEqual({ blocked: ['cloud-plugin'], review: ['own-plugin'] });
   });
 });

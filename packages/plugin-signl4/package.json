@@ -42,7 +42,15 @@
     "server": "./server",
     "optionalRequires": [
       "admin-tickets"
-    ]
+    ],
+    "kind": "connector",
+    "provides": [
+      "duty",
+      "team",
+      "alerts",
+      "ticket-source"
+    ],
+    "egress": "external"
   },
   "repository": {
     "type": "git",

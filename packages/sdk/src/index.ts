@@ -12,6 +12,7 @@ export * from './webmcp.js';
 export * from './mcp-servers.js';
 export * from './mcp-sandbox.js';
 export * from './i18n.js';
+export * from './manifest.js';
 export { sdkMessages } from './messages.js';
 
 export const SDK_VERSION = version;
