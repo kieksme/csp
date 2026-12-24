@@ -53,6 +53,9 @@ describe('OpenTelemetry tracing helpers', () => {
     expect(rootDocker).toContain('--import');
     expect(rootDocker).toContain('@kieksme/csp-core/tracing-register');
     expect(cliDocker).toContain('@kieksme/csp-core/tracing-register');
+    // curl stays the default for hosting-platform healthchecks but can be skipped at build time.
+    expect(cliDocker).toContain('ARG INSTALL_CURL=true');
+    expect(cliDocker).toMatch(/if \[ "\$INSTALL_CURL" = "true" \]/);
     expect(
       readFileSync(join(process.cwd(), 'apps/demo/server.ts'), 'utf8'),
     ).toMatch(/^import '@kieksme\/csp-core\/tracing';/m);

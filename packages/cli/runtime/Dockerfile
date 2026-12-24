@@ -4,9 +4,14 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 FROM node:22-bookworm-slim
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+# curl serves HTTP healthchecks of hosting platforms (for example Coolify). Platforms that probe
+# from outside (Kubernetes httpGet) or with node do not need it: --build-arg INSTALL_CURL=false.
+ARG INSTALL_CURL=true
+RUN if [ "$INSTALL_CURL" = "true" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends curl \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 WORKDIR /app
 ARG PORTAL_CONFIG=portal.config.json
 ENV CSP_CONFIG_PATH=$PORTAL_CONFIG
