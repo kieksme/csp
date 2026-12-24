@@ -331,7 +331,7 @@ export default {
       });
     ctx.app.get('/api/v1/team', team);
     if (!ctx.demo)
-      ctx.onDuty = async () => {
+      ctx.capabilities.provide('duty', async () => {
         const plan = await schedule();
         if (!plan.data || plan.stale) return [];
         const now = Date.now();
@@ -344,11 +344,11 @@ export default {
               .map((s) => s.userId),
           ),
         ];
-      };
+      });
     ctx.app.get('/api/v1/schedule', schedule);
     ctx.app.get('/api/v1/alerts', alerts);
     // Counts alerts as tickets for `admin-tickets`; read-only, through the same `alerts()` and cache.
-    ctx.tickets?.registerProvider({
+    ctx.capabilities.get('ticket-registry')?.registerProvider({
       id: 'signl4',
       name: 'SIGNL4',
       async fetchSince(since) {

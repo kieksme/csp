@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createServer } from '../packages/core/src/server.js';
 import {
   LiveCache,
+  createCapabilityRegistry,
   createPortalTranslator,
   sdkMessages,
   type ServerContext,
@@ -249,6 +250,7 @@ it('registers demo routes and chat sources without any provider traffic', async 
     demo: true,
     cache: new LiveCache(),
     knowledge: new Map(),
+    capabilities: createCapabilityRegistry(),
   };
   await plugin.setup(ctx);
   for (const path of ['cases', 'monitors', 'slos', 'schedule', 'team']) {
@@ -300,6 +302,7 @@ it('isolates failing providers and preserves last successful data as stale', asy
     demo: false,
     cache: new LiveCache(30, () => now),
     knowledge: new Map(),
+    capabilities: createCapabilityRegistry(),
   });
   expect((await server.inject('/api/v1/datadog/monitors')).json().stale).toBe(
     false,

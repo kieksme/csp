@@ -86,7 +86,7 @@ export function createAdminTicketsPlugin(
         : undefined;
       poller = current;
       if (current) {
-        ctx.tickets = current.registry;
+        ctx.capabilities.provide('ticket-registry', current.registry);
         if (admin.demo)
           current.registry.registerProvider(demoProvider(ctx.t, now()));
       }

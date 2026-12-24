@@ -685,7 +685,7 @@ async function harness(make: Make, options: HarnessOptions = {}) {
         warn,
         onIngested: (count, at) => ingested.push({ count, at }),
       });
-      ctx.tickets = poller.registry;
+      ctx.capabilities.provide('ticket-registry', poller.registry);
       ctx.app.addHook('onReady', async () => poller.markStarted());
       await ctx.admin!.registerModule({
         id: 'tickets',
@@ -703,7 +703,8 @@ async function harness(make: Make, options: HarnessOptions = {}) {
     id: 'test-providers',
     optionalRequires: ['admin-tickets'],
     setup(ctx) {
-      for (const p of options.providers ?? []) ctx.tickets?.registerProvider(p);
+      for (const p of options.providers ?? [])
+        ctx.capabilities.get('ticket-registry')?.registerProvider(p);
     },
   };
   const app = await start({ CSP_DEMO: 'true' }, [admin, standIn, providers]);
@@ -907,7 +908,7 @@ describe('provider registry', () => {
       id: 'probe',
       optionalRequires: ['admin-tickets'],
       setup(ctx) {
-        const reg = ctx.tickets!;
+        const reg = ctx.capabilities.get('ticket-registry')!;
         const attempt = (p: Partial<TicketProvider>) => {
           try {
             reg.registerProvider(p as TicketProvider);
@@ -1414,7 +1415,7 @@ describe('real plugin', () => {
         id: 'spy',
         optionalRequires: ['admin-tickets'],
         setup(ctx) {
-          tickets = ctx.tickets;
+          tickets = ctx.capabilities.get('ticket-registry');
         },
       };
       const app = await start({ ...OIDC }, [admin, adminTickets, spy], {
@@ -1685,9 +1686,15 @@ describe.skipIf(!TEST_DB)('real plugin with PostgreSQL', () => {
       id: 'test-source',
       optionalRequires: ['admin-tickets'],
       setup(ctx) {
-        ctx.tickets?.registerProvider(
-          provider('t', async () => [event({ externalId: 'pg-1' })], 'Quelle'),
-        );
+        ctx.capabilities
+          .get('ticket-registry')
+          ?.registerProvider(
+            provider(
+              't',
+              async () => [event({ externalId: 'pg-1' })],
+              'Quelle',
+            ),
+          );
       },
     };
     const app = await start(
@@ -1780,7 +1787,7 @@ describe('SIGNL4 as a ticket source', () => {
           warn: () => {},
           onIngested: () => {},
         });
-        ctx.tickets = poller.registry;
+        ctx.capabilities.provide('ticket-registry', poller.registry);
         ctx.app.addHook('onReady', async () => poller.markStarted());
         await ctx.admin!.registerModule({
           id: 'tickets',
@@ -1798,7 +1805,8 @@ describe('SIGNL4 as a ticket source', () => {
       id: 'others',
       optionalRequires: ['admin-tickets'],
       setup(ctx) {
-        for (const p of extra) ctx.tickets?.registerProvider(p);
+        for (const p of extra)
+          ctx.capabilities.get('ticket-registry')?.registerProvider(p);
       },
     };
     const app = await start(

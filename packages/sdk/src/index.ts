@@ -559,20 +559,42 @@ export interface TicketRegistry {
   /** Only possible during plugin `setup`. Throws on an invalid or duplicate id and after the server has started. */
   registerProvider(provider: TicketProvider): void;
 }
+/** The contracts plugins offer each other. A plugin lists the ids it provides in `cspPlugin.provides`. */
+export interface Capabilities {
+  /** Fresh, real duty identities; never supplied by demo schedules. */
+  duty: () => Promise<string[]>;
+  /** Authentication supplied by the active support transport. */
+  'chat-auth': (
+    authorization?: string,
+  ) => Promise<{ tenantId: string; userId: string }>;
+  /** Provided by the plugin `admin-tickets`; sources register their tickets here. */
+  'ticket-registry': TicketRegistry;
+}
+export interface CapabilityRegistry {
+  /** Only possible during plugin `setup`. Throws if `id` is already provided. */
+  provide<K extends keyof Capabilities>(id: K, impl: Capabilities[K]): void;
+  /** The implementation, `undefined` if no plugin provides it (yet). */
+  get<K extends keyof Capabilities>(id: K): Capabilities[K] | undefined;
+}
+/** A registry for the server context; tests build their own contexts with it. */
+export function createCapabilityRegistry(): CapabilityRegistry {
+  const map = new Map<string, unknown>();
+  return {
+    provide(id, impl) {
+      if (map.has(id)) throw new Error(`Capability already provided: ${id}`);
+      map.set(id, impl);
+    },
+    get: (id) => map.get(id) as never,
+  };
+}
 export interface ServerContext {
   locale: Locale;
   t: Translate;
   chat?: ChatEngine;
   /** Set by the admin plugin during its `setup`; `undefined` without it. */
   admin?: AdminContext;
-  /** Set by the plugin `admin-tickets` during its `setup`; `undefined` without it. */
-  tickets?: TicketRegistry;
-  /** Authentication supplied by the active support transport. */
-  authenticateChat?: (
-    authorization?: string,
-  ) => Promise<{ tenantId: string; userId: string }>;
-  /** Fresh, real duty identities; never supplied by demo schedules. */
-  onDuty?: () => Promise<string[]>;
+  /** Contracts that plugins offer each other; see `Capabilities`. */
+  capabilities: CapabilityRegistry;
   app: FastifyInstance;
   env: Env;
   config: PublicConfig;

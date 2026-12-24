@@ -13,6 +13,7 @@ import {
   type ServerPlugin,
   type Source,
   type ServerContext,
+  createCapabilityRegistry,
 } from '@kieksme/csp-sdk';
 
 /** Active span IDs for log–trace correlation (OpenTelemetry / OTLP). */
@@ -89,6 +90,7 @@ export async function createServer(options: {
     demo: env.CSP_DEMO === 'true',
     cache,
     knowledge,
+    capabilities: createCapabilityRegistry(),
   };
   const pending = [...options.plugins];
   const listed = new Set(pending.map((p) => p.id));

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   createTranslator,
+  type Capabilities,
   type ServerContext,
   type ChatEvent,
 } from '@kieksme/csp-sdk';
@@ -62,7 +63,7 @@ export async function setupConversations(
 ) {
   if (!ctx.chat) throw new Error('Support requires the chat engine');
   const { t } = createTranslator(ctx.locale, [supportMessages]);
-  ctx.authenticateChat = authenticate;
+  ctx.capabilities.provide('chat-auth', authenticate);
   await store.init();
   const retentionDays = z.coerce
     .number()
@@ -414,7 +415,11 @@ export async function setupConversations(
               job.kind === 'request'
                 ? {
                     ...job,
-                    targets: await dutyTargets(ctx.onDuty, dutyMap, fallback),
+                    targets: await dutyTargets(
+                      ctx.capabilities.get('duty'),
+                      dutyMap,
+                      fallback,
+                    ),
                   }
                 : job,
               c,
@@ -477,7 +482,7 @@ export function parseDutyMap(raw?: string): Record<string, string> {
     .parse(value);
 }
 export async function dutyTargets(
-  resolver: ServerContext['onDuty'],
+  resolver: Capabilities['duty'] | undefined,
   map: Record<string, string>,
   fallback: string[],
 ) {
