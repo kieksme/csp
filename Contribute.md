@@ -35,7 +35,7 @@ Der Publish-Job fordert `id-token: write` an. pnpm tauscht das GitHub-OIDC-Token
 Hinweise:
 
 - Eine neue Konfiguration steht auf **Pending validation**. npm bestätigt sie erst beim ersten erfolgreichen Publish per OIDC; innerhalb der angezeigten Frist muss ein Publish stattfinden, sonst läuft sie ab.
-- Die Einstellung liegt in den Paket-Settings und ist deshalb erst erreichbar, wenn das Paket auf npmjs existiert. Ein neues Paket (zum Beispiel ein neues Plugin) muss daher einmalig mit derselben Version des Release-Tags manuell veröffentlicht werden (`npm publish --access public` aus einem Checkout des Tags mit eigener Anmeldung und 2FA). Danach den Trusted Publisher eintragen; `pnpm -r publish` überspringt bereits veröffentlichte Versionen.
+- Die Einstellung liegt in den Paket-Settings und ist deshalb erst erreichbar, wenn das Paket auf npmjs existiert. Ein neues Paket (zum Beispiel ein neues Plugin) muss daher einmalig mit derselben Version des Release-Tags manuell veröffentlicht werden (`pnpm publish --access public --no-git-checks` aus einem Checkout des Tags nach `pnpm -r build`, mit eigener Anmeldung und 2FA; **nicht** `npm publish`, das lässt `workspace:`-Abhängigkeiten unaufgelöst und das Paket ist dann nicht installierbar). Danach den Trusted Publisher eintragen; `pnpm -r publish` überspringt bereits veröffentlichte Versionen.
 - Der Workflow-Dateiname gehört zur Vertrauensbeziehung. Wird `release.yml` umbenannt oder das Repository verschoben, jeden Trusted Publisher anpassen.
 - Der Zugriff über Token lässt sich in den Paket-Settings zusätzlich auf Trusted Publishing beschränken; das nach einem erfolgreichen OIDC-Lauf empfehlen.
 

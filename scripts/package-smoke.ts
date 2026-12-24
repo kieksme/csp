@@ -65,6 +65,17 @@ try {
             '.tgz',
       );
       assert(archive, `Missing tarball: ${pkg.name}`);
+      // A tarball that still contains `workspace:` ranges cannot be installed from npm
+      // (happens when it is published with `npm publish` instead of `pnpm publish`).
+      const packed = await run(
+        'tar',
+        ['-xzOf', join(archives, archive), 'package/package.json'],
+        cwd,
+      );
+      assert(
+        !packed.includes('workspace:'),
+        `Packed manifest of ${pkg.name} contains a workspace: range`,
+      );
       overrides[pkg.name] = 'file:' + join(archives, archive);
     }
   }
