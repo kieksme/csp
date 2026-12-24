@@ -536,7 +536,7 @@ Gezählt wird ein Ticket zum Zeitpunkt seiner **Entstehung in der Quelle** (`cre
 
 ### Quellen sind optional
 
-Jede Quelle ist ein `TicketProvider`, den ein anderes Plugin während `setup` über `ctx.tickets?.registerProvider(…)` anmeldet. Eine Quelle, die nicht installiert oder nicht konfiguriert ist, taucht weder in `sources` noch in Summen, Serie oder Liste auf. Ohne jede Quelle antwortet `summary` mit `configured: false`. Bereits gespeicherte Zeilen einer Quelle, die in dieser Instanz nicht (mehr) angemeldet ist, werden bei allen Lesezugriffen ausgeblendet und mit der Aufbewahrung gelöscht.
+Jede Quelle ist ein `TicketProvider`, den ein anderes Plugin während `setup` über `ctx.capabilities.get('ticket-registry')?.registerProvider(…)` anmeldet. Eine Quelle, die nicht installiert oder nicht konfiguriert ist, taucht weder in `sources` noch in Summen, Serie oder Liste auf. Ohne jede Quelle antwortet `summary` mit `configured: false`. Bereits gespeicherte Zeilen einer Quelle, die in dieser Instanz nicht (mehr) angemeldet ist, werden bei allen Lesezugriffen ausgeblendet und mit der Aufbewahrung gelöscht.
 
 ### Poller
 
@@ -581,7 +581,7 @@ Ein Ausfall betrifft nur diese Quelle, die übrigen laufen weiter. Die Zahl eine
 
 ### SIGNL4 als Quelle
 
-`@kieksme/csp-plugin-signl4` meldet einen Provider `signl4` (Anzeigename „SIGNL4“) an, **nur wenn** `ctx.tickets` vorhanden ist. Dafür steht `optionalRequires: ['admin-tickets']` in Manifest und Plugin-Objekt (nur Ladereihenfolge, keine Pflicht); es gibt keinen `./admin`-Export und keinen Browser-Code. Der Provider liest ausschließlich über die vorhandene `alerts()`-Funktion (gleicher Cache von 30 Sekunden, gleicher Zugang, nur lesend, keine Bestätigung von Alerts) und bildet jeden Alert ab: `externalId` = Alert-ID, `createdAt` = `createdAt` des Alerts, dazu Titel, Severity und (bereits lokalisierter) Status; kein Link, keine Beschreibung. Alerts mit nicht lesbarem `createdAt` oder `createdAt < since` werden nicht geliefert. Liefert `alerts()` keine oder nur veraltete Daten, wirft der Provider: die Quelle ist `failed`, nie eine stille 0. Ohne `admin-tickets` ändert sich im SIGNL4-Plugin nichts.
+`@kieksme/csp-plugin-signl4` meldet einen Provider `signl4` (Anzeigename „SIGNL4“) an, **nur wenn** die Fähigkeit `ticket-registry` vorhanden ist. Dafür steht `optionalRequires: ['admin-tickets']` in Manifest und Plugin-Objekt (nur Ladereihenfolge, keine Pflicht); es gibt keinen `./admin`-Export und keinen Browser-Code. Der Provider liest ausschließlich über die vorhandene `alerts()`-Funktion (gleicher Cache von 30 Sekunden, gleicher Zugang, nur lesend, keine Bestätigung von Alerts) und bildet jeden Alert ab: `externalId` = Alert-ID, `createdAt` = `createdAt` des Alerts, dazu Titel, Severity und (bereits lokalisierter) Status; kein Link, keine Beschreibung. Alerts mit nicht lesbarem `createdAt` oder `createdAt < since` werden nicht geliefert. Liefert `alerts()` keine oder nur veraltete Daten, wirft der Provider: die Quelle ist `failed`, nie eine stille 0. Ohne `admin-tickets` ändert sich im SIGNL4-Plugin nichts.
 
 ### Konfiguration
 
@@ -644,7 +644,7 @@ Mit `CSP_DEMO=true` nutzt das Modul einen begrenzten Speicher im Arbeitsspeicher
 
 ## Eigenen Ticket-Provider anbinden
 
-Ein Plugin, das Tickets aus einem weiteren System liefern soll (zum Beispiel Jira oder Zammad), meldet während `setup` einen `TicketProvider` bei `ctx.tickets` an. Es braucht keine Änderung am Kern oder an `admin-tickets`. Mit `optionalRequires: ['admin-tickets']` lädt es nach `admin-tickets`, ohne dass dieses installiert sein muss: fehlt es, ist `ctx.tickets` `undefined` und das Plugin tut nichts.
+Ein Plugin, das Tickets aus einem weiteren System liefern soll (zum Beispiel Jira oder Zammad), meldet während `setup` einen `TicketProvider` bei der Fähigkeit `ticket-registry` an. Es braucht keine Änderung am Kern oder an `admin-tickets`. Mit `optionalRequires: ['admin-tickets']` lädt es nach `admin-tickets`, ohne dass dieses installiert sein muss: fehlt es, liefert `ctx.capabilities.get('ticket-registry')` `undefined` und das Plugin tut nichts.
 
 ```ts
 import type { ServerContext, ServerPlugin } from '@kieksme/csp-sdk';
@@ -652,11 +652,11 @@ import type { ServerContext, ServerPlugin } from '@kieksme/csp-sdk';
 export default {
   id: 'example-tickets',
   sdkVersion: cspPlugin.sdkVersion,
-  // Nur Ladereihenfolge, keine Pflicht: ohne `admin-tickets` bleibt `ctx.tickets` leer.
+  // Nur Ladereihenfolge, keine Pflicht: ohne `admin-tickets` bleibt die Fähigkeit leer.
   optionalRequires: ['admin-tickets'],
   configSchema,
   setup(ctx: ServerContext) {
-    ctx.tickets?.registerProvider({
+    ctx.capabilities.get('ticket-registry')?.registerProvider({
       // ^[a-z][a-z0-9-]*$, eindeutig; erscheint als `source` jedes Ereignisses.
       id: 'example',
       name: 'Beispiel-Ticketsystem',

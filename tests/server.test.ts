@@ -243,10 +243,10 @@ it('registers a ticket provider only when admin-tickets supplies a registry', as
     sdkVersion: signl4.sdkVersion,
     configSchema: { parse: () => {} } as never,
     setup(ctx) {
-      ctx.tickets = {
+      ctx.capabilities.provide('ticket-registry', {
         registerProvider: (p) =>
           void providers.push({ id: p.id, name: p.name }),
-      };
+      });
     },
   };
   // Listed after signl4, but `optionalRequires` loads it first.

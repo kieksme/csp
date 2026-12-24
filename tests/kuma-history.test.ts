@@ -4,6 +4,7 @@ import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/config.js';
 import {
   LiveCache,
+  createCapabilityRegistry,
   createPortalTranslator,
   sdkMessages,
   type MonitorDay,
@@ -212,6 +213,7 @@ describe('chat knowledge', () => {
         ? { CSP_DEMO: 'true' }
         : { CSP_KUMA_URL: 'https://kuma.example.invalid', CSP_KUMA_SLUG: 'm' },
       config,
+      capabilities: createCapabilityRegistry(),
       fetch: (async (input: string | URL | Request) =>
         String(input).includes('/heartbeat/')
           ? Response.json({

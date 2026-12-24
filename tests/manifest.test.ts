@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   assessOffline,
+  createCapabilityRegistry,
   parsePluginManifest,
 } from '../packages/sdk/src/index.js';
 
@@ -64,5 +65,22 @@ describe('Offline-Bewertung', () => {
       { name: 'c', manifest: { egress: 'external' } },
     ]);
     expect(report).toEqual({ blocked: ['c'], review: ['b'] });
+  });
+});
+
+describe('createCapabilityRegistry', () => {
+  it('returns what was provided and undefined otherwise', async () => {
+    const registry = createCapabilityRegistry();
+    expect(registry.get('duty')).toBeUndefined();
+    registry.provide('duty', async () => ['a']);
+    expect(await registry.get('duty')!()).toEqual(['a']);
+  });
+
+  it('rejects a second provider of the same capability', () => {
+    const registry = createCapabilityRegistry();
+    registry.provide('duty', async () => []);
+    expect(() => registry.provide('duty', async () => [])).toThrow(
+      'Capability already provided: duty',
+    );
   });
 });

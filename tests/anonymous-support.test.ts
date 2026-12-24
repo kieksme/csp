@@ -6,6 +6,7 @@ import {
   setupConversations,
   MemoryStore,
 } from '../packages/core/src/support.js';
+import { createCapabilityRegistry } from '@kieksme/csp-sdk';
 import chat from '../packages/plugin-chat/src/server.js';
 import { configSchema } from '../packages/plugin-slack/src/config.js';
 
@@ -29,6 +30,7 @@ async function setup() {
     {
       app,
       env: {},
+      capabilities: createCapabilityRegistry(),
       chat: {
         async *stream() {
           yield { type: 'done', data: {} } as const;

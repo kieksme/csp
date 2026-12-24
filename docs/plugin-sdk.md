@@ -152,9 +152,21 @@ export default {
 
 Es gibt zwei Wege: Ein Paket `csp-plugin-admin-<name>` exportiert den Admin-Teil als `./browser` (die CLI lässt es in `portal.browser.ts` weg), ein bestehendes Plugin mit `cspPlugin.admin` exportiert ihn als `./admin`. Abschnitte erscheinen unter `/admin/<id>`; fehlt das Server-Modul, zeigt die Shell „Modul nicht konfiguriert“. Der Client erlaubt nur `GET` und `POST` unter `/admin/api/v1/`. Modulcode läuft im selben Dokument wie die Shell und ist vertrauenswürdiger Code. Alle Einzelheiten (Prüfung, Zustände, Sicherheit, Build): [Browser-Modulvertrag](admin.md#browser-modulvertrag).
 
-### Ticket-Quellen: `TicketProvider` und `ServerContext.tickets`
+### Fähigkeiten: `ServerContext.capabilities`
 
-Das Plugin `admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) setzt während `setup` das optionale Feld `ServerContext.tickets` (`TicketRegistry`); ohne das Plugin ist es `undefined`. Andere Plugins melden darüber Ticketquellen an, ohne den Kern zu ändern; `optionalRequires: ['admin-tickets']` sichert die Ladereihenfolge.
+Plugins bieten sich Verträge über `ctx.capabilities` an, ohne den Kern zu ändern. Die Ids stehen im Manifest unter `cspPlugin.provides`. `capabilities.provide(id, impl)` ist nur während `setup` möglich und wirft, wenn die Id schon vergeben ist; `capabilities.get(id)` liefert die Umsetzung oder `undefined`. `optionalRequires` sichert die Ladereihenfolge.
+
+| Id                | Vertrag                                                                                       | Anbieter         |
+| ----------------- | --------------------------------------------------------------------------------------------- | ---------------- |
+| `duty`            | `() => Promise<string[]>`: echte, frische Dienstidentitäten, nie aus Demo-Plänen              | `signl4`         |
+| `chat-auth`       | `(authorization?) => Promise<{ tenantId, userId }>`: Authentifizierung des Support-Transports | Support-Laufzeit |
+| `ticket-registry` | `TicketRegistry`: Quellen melden hier Tickets an                                              | `admin-tickets`  |
+
+`createCapabilityRegistry()` baut eine Registry für Tests mit eigenem Kontext.
+
+### Ticket-Quellen: `TicketProvider` und die Fähigkeit `ticket-registry`
+
+Das Plugin `admin-tickets` ([Modul Tickets](admin.md#modul-tickets)) bietet während `setup` die Fähigkeit `ticket-registry` (`TicketRegistry`) an; ohne das Plugin liefert `ctx.capabilities.get('ticket-registry')` `undefined`. Andere Plugins melden darüber Ticketquellen an, ohne den Kern zu ändern; `optionalRequires: ['admin-tickets']` sichert die Ladereihenfolge.
 
 - `TicketRegistry.registerProvider(provider)` meldet einen `TicketProvider` an. Es wirft bei ungültiger (`^[a-z][a-z0-9-]*$`) oder doppelter ID und nach dem Start des Servers (nach `onReady`); die Anmeldung ist nur während `setup` möglich.
 - `TicketProvider`: `id`, `name` (Anzeigename) und `fetchSince(since, { signal })`. `since` ist eine Epoche in Millisekunden; die Funktion liefert neue oder geänderte Tickets seit dann (mehr zu liefern ist erlaubt) und wirft bei einem Fehler, statt ein leeres Array zu liefern.
@@ -260,7 +272,7 @@ Der Typ `AdminChatsReaderV1` beschreibt den Dienst `chats` von `admin-chats`: `{
 
 ### Chat-Verlauf, Diktieren und Übergabe
 
-KI- und Support-Chat verwenden denselben Tastatur- und Scrollvertrag. Das Eingabefeld bleibt außerhalb des begrenzten Verlaufs; beim Lesen älterer Nachrichten folgt der Verlauf nicht ungefragt neuen Antworten. OpenAI-Spracheingabe ergänzt einen bearbeitbaren Entwurf. Support-Transport und SIGNL4 können über die optionalen serverseitigen `ServerContext.authenticateChat` und `ServerContext.onDuty` die vorhandene Authentifizierung sowie ausschließlich echte, frische Dienstidentitäten bereitstellen. `onDuty` liefert Dienstplan-IDs, keine Plattform-Accounts oder öffentliche Tokens. [Chat-Vertrag und API](chat.md).
+KI- und Support-Chat verwenden denselben Tastatur- und Scrollvertrag. Das Eingabefeld bleibt außerhalb des begrenzten Verlaufs; beim Lesen älterer Nachrichten folgt der Verlauf nicht ungefragt neuen Antworten. OpenAI-Spracheingabe ergänzt einen bearbeitbaren Entwurf. Support-Transport und SIGNL4 stellen über die Fähigkeiten `chat-auth` und `duty` (siehe [Fähigkeiten](#fähigkeiten-servercontextcapabilities)) die vorhandene Authentifizierung sowie ausschließlich echte, frische Dienstidentitäten bereit. `duty` liefert Dienstplan-IDs, keine Plattform-Accounts oder öffentliche Tokens. [Chat-Vertrag und API](chat.md).
 
 ## Angemeldetes Konto im Portal-Header
 

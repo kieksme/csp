@@ -85,7 +85,9 @@ export function setupTranscription(
               .code(404)
               .send({ error: ctx.t('chat.transcription.unavailable') });
           const identity = ctx.config.chatSupport
-            ? await ctx.authenticateChat?.(req.headers.authorization)
+            ? await ctx.capabilities.get('chat-auth')?.(
+                req.headers.authorization,
+              )
             : undefined;
           if (ctx.config.chatSupport && !identity)
             return reply

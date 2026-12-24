@@ -45,9 +45,9 @@ async function fixture(
               requires: ['chat'],
               configSchema: chat.configSchema,
               setup(ctx: Parameters<typeof chat.setup>[0]) {
-                ctx.authenticateChat = setupAnonymousSessions(
-                  ctx,
-                  '1'.repeat(64),
+                ctx.capabilities.provide(
+                  'chat-auth',
+                  setupAnonymousSessions(ctx, '1'.repeat(64)),
                 );
               },
             },
