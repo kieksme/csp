@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/kieksme/csp/compare/v2.0.0...v2.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **release:** Tarball-Check gegen workspace-Bereiche, Erstpublish per pnpm dokumentieren ([#179](https://github.com/kieksme/csp/issues/179)) ([acfe4d9](https://github.com/kieksme/csp/commit/acfe4d9fa0cb2773bf7b55714be6366037bca853))
+
 ## [2.0.0](https://github.com/kieksme/csp/compare/v1.7.0...v2.0.0) (2026-12-24)
 
 

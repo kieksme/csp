@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-teams",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Support-Chat mit Entra-Anmeldung und menschlicher Übernahme in Microsoft Teams",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -38,7 +38,7 @@
   },
   "cspPlugin": {
     "id": "teams",
-    "sdkVersion": "^2.0.0",
+    "sdkVersion": "^2.0.1",
     "browser": "./browser",
     "server": "./server",
     "requires": [
