@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-content",
   "version": "1.7.0",
+  "description": "Prozesse, Ticketlinks und -vorlagen sowie FAQ",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

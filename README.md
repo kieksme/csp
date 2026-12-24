@@ -76,22 +76,32 @@ Details: [Template](templates/customer/README.md), [Konfiguration](docs/configur
 
 ## Pakete
 
-Alle acht Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identischen Versionen bei npmjs und GitHub Packages veröffentlicht. Standardmäßig installieren die gezeigten Befehle von npmjs. Für GitHub Packages sind eine Scope-Zuordnung und Authentifizierung nötig; siehe [Contribute.md](Contribute.md#github-packages-zugriff-und-installation).
+Alle Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identischen Versionen bei npmjs und GitHub Packages veröffentlicht. Standardmäßig installieren die gezeigten Befehle von npmjs. Für GitHub Packages sind eine Scope-Zuordnung und Authentifizierung nötig; siehe [Contribute.md](Contribute.md#github-packages-zugriff-und-installation). Die Tabelle wird mit `pnpm sync:readme` aus den `package.json` der Pakete erzeugt.
 
-| Paket                               | Aufgabe                                                                            |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `@kieksme/csp-sdk`                  | Verträge, Schemas, Live-Cache, UI-Hooks, vCard                                     |
-| `@kieksme/csp-core`                 | Portal-Shell, öffentliche Konfiguration, PWA-Build, API-Host                       |
-| `@kieksme/csp-cli`                  | Kundeninstanz erstellen, Plugins verwalten                                         |
-| `@kieksme/csp-plugin-contact`       | Öffentlicher Notfallkontakt                                                        |
-| `@kieksme/csp-plugin-signl4`        | Teamprofile, Avatare, Schichten, vCards, aktuelle Alerts                           |
-| `@kieksme/csp-plugin-kuma`          | Öffentlicher Systemstatus aus Uptime Kuma                                          |
-| `@kieksme/csp-plugin-content`       | Prozesse, Ticketlinks/-vorlagen und FAQ                                            |
-| `@kieksme/csp-plugin-chat`          | Öffentlicher Chat: OpenAI, Azure OpenAI, Ollama                                    |
-| `@kieksme/csp-plugin-admin`         | Geschützte Admin-API mit OIDC-Anmeldung und Modulvertrag                           |
-| `@kieksme/csp-plugin-admin-chats`   | Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht                     |
-| `@kieksme/csp-plugin-admin-tickets` | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“ |
-| `@kieksme/csp-plugin-admin-topics`  | Optional: trendende Themen der KI-Chats per Modellklassifikation                   |
+<!-- packages:start -->
+
+| Paket                                | Plugin-ID        | Aufgabe                                                                               |
+| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------- |
+| `@kieksme/csp-sdk`                   |                  | Verträge, Schemas, Live-Cache, UI-Hooks und vCard für CSP-Plugins und Kundeninstanzen |
+| `@kieksme/csp-core`                  |                  | Portal-Shell, öffentliche Konfiguration, PWA-Build und API-Host                       |
+| `@kieksme/csp-cli`                   |                  | Kundeninstanz erstellen, bauen und Plugins verwalten                                  |
+| `@kieksme/csp-plugin-admin`          | `admin`          | Geschützte Admin-API mit OIDC-Anmeldung, Modulvertrag und Admin-Oberfläche            |
+| `@kieksme/csp-plugin-admin-chats`    | `admin-chats`    | Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht                        |
+| `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | Optional: WebSocket-Hub für Live-Updates im Admin-Portal                              |
+| `@kieksme/csp-plugin-admin-tickets`  | `admin-tickets`  | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“    |
+| `@kieksme/csp-plugin-admin-topics`   | `admin-topics`   | Optional: trendende Themen der KI-Chats per Modellklassifikation                      |
+| `@kieksme/csp-plugin-chat`           | `chat`           | Öffentlicher KI-Chat mit OpenAI, Azure OpenAI oder Ollama                             |
+| `@kieksme/csp-plugin-contact`        | `contact`        | Öffentlicher Notfallkontakt (Hotline)                                                 |
+| `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks und -vorlagen sowie FAQ                                         |
+| `@kieksme/csp-plugin-datadog`        | `datadog`        | Cases, Monitorstatus, SLOs und Bereitschaften aus Datadog                             |
+| `@kieksme/csp-plugin-kuma`           | `kuma`           | Öffentlicher Systemstatus aus Uptime Kuma, mit Admin-Teil                             |
+| `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts aus SIGNL4                |
+| `@kieksme/csp-plugin-slack`          | `slack`          | Support-Chat mit menschlicher Übernahme in Slack-Threads                              |
+| `@kieksme/csp-plugin-swetrix`        | `swetrix`        | Anonyme Nutzungsanalyse mit Swetrix                                                   |
+| `@kieksme/csp-plugin-teams`          | `teams`          | Support-Chat mit Entra-Anmeldung und menschlicher Übernahme in Microsoft Teams        |
+| `@kieksme/csp-plugin-telegram`       | `telegram`       | Support-Chat mit menschlicher Übernahme in Telegram-Themen                            |
+
+<!-- packages:end -->
 
 Vollständige Kontaktinformationen und Alert-Beschreibungen sind öffentlich. Provider-Schlüssel bleiben im API-Service. Der Chat liest statische Inhalte und die Live-Daten **seiner eigenen Instanz**, führt aber keine Aktionen aus. Die Plugins contact, signl4, kuma, content, chat und datadog stellen zusätzlich lesende [WebMCP](docs/webmcp.md)-Tools für Browser-Agenten bereit (Dienst und Schichten, Team, Alerts, Status, Hotline, FAQ, Ticketvorlagen, Datadog, Chat); standardmäßig an, mit `public.webmcp: false` abschaltbar. Gesprächsverläufe werden standardmäßig weder in einer Datenbank noch im Browser-Storage gespeichert; nur das optionale Modul `admin-chats` zeichnet KI-Chats auf (Aufbewahrung, Datenschutz: [Sicherheit und Daten](docs/security.md#datenschutz-der-chat-aufzeichnung)).
 

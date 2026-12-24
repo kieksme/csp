@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-telegram",
   "version": "1.7.0",
+  "description": "Support-Chat mit menschlicher Übernahme in Telegram-Themen",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

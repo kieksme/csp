@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-chat",
   "version": "1.7.0",
+  "description": "Öffentlicher KI-Chat mit OpenAI, Azure OpenAI oder Ollama",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

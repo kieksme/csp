@@ -1,6 +1,7 @@
 {
   "name": "@kieksme/csp-plugin-contact",
   "version": "1.7.0",
+  "description": "Öffentlicher Notfallkontakt (Hotline)",
   "type": "module",
   "license": "GPL-3.0-only",
   "files": [

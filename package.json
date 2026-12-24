@@ -17,11 +17,14 @@
     "test:bundle": "node --test tests/admin-bundle.test.mjs",
     "test:browser": "playwright test",
     "test:packages": "tsx scripts/package-smoke.ts",
-    "check": "pnpm check:versions && pnpm lint && pnpm typecheck && pnpm test && pnpm test:docs && pnpm test:release && pnpm build && pnpm test:bundle",
+    "check": "pnpm check:versions && pnpm check:readme && pnpm lint && pnpm typecheck && pnpm test && pnpm test:docs && pnpm test:release && pnpm test:readme && pnpm build && pnpm test:bundle",
     "release": "pnpm check:versions && pnpm -r --filter \"./packages/**\" build && pnpm -r --filter \"./packages/**\" publish --access public --no-git-checks",
     "lint": "prettier --check .",
     "format": "prettier --write .",
-    "check:versions": "node scripts/check-versions.mjs"
+    "check:versions": "node scripts/check-versions.mjs",
+    "sync:readme": "node scripts/sync-readme-packages.mjs",
+    "check:readme": "node scripts/sync-readme-packages.mjs --check",
+    "test:readme": "node --test tests/readme-packages.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
