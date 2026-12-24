@@ -385,10 +385,18 @@ export interface AdminBrowserPlugin extends PluginMeta {
   messages?: Catalogs;
 }
 /** Signed-in admin user, attached to the request by the admin plugin. */
+/** Roles of the admin portal, lowest first; a higher role includes the lower ones. */
+export const ADMIN_ROLES = ['viewer', 'configurator', 'operator'] as const;
+export type AdminRole = (typeof ADMIN_ROLES)[number];
+/** `true` if `role` is at least `minimum`. */
+export const hasAdminRole = (role: AdminRole, minimum: AdminRole) =>
+  ADMIN_ROLES.indexOf(role) >= ADMIN_ROLES.indexOf(minimum);
 export interface AdminIdentity {
   id: string;
   name: string;
   provider: 'entra' | 'keycloak' | 'oidc' | 'demo';
+  /** Highest role the identity's groups or roles map to; modules check roles, never group names. */
+  role: AdminRole;
   /** Entra object id; only for provider `entra`. */
   oid?: string;
   /** Only `true` for the synthetic demo identity. */
@@ -398,6 +406,8 @@ export interface AdminIdentity {
 export interface AdminModule {
   /** Lowercase id (`^[a-z][a-z0-9-]*$`), unique, not `me`. */
   id: string;
+  /** Lowest role for requests other than `GET` and `HEAD`; default `operator`. Reading always needs `viewer`. */
+  writeRole?: AdminRole;
   /** Receives an encapsulated instance prefixed with `/admin/api/v1/<id>`. */
   routes: (scope: FastifyInstance) => void | Promise<void>;
 }

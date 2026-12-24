@@ -27,7 +27,7 @@ const OIDC = {
   CSP_ADMIN_OIDC_PRESET: 'keycloak',
   CSP_ADMIN_OIDC_ISSUER: ISSUER,
   CSP_ADMIN_OIDC_CLIENT_ID: CLIENT,
-  CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+  CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
 };
 const { privateKey, publicKey } = await generateKeyPair('RS256', {
   extractable: true,

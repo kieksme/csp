@@ -275,7 +275,12 @@ describe('with the admin plugin', () => {
     expect(topic).toBeDefined();
     expect(topic.authorize).toBeUndefined();
     expect(
-      await topic.snapshot!({ id: 'x', name: 'x', provider: 'demo' }),
+      await topic.snapshot!({
+        id: 'x',
+        name: 'x',
+        provider: 'demo',
+        role: 'operator',
+      }),
     ).toEqual(body);
   });
 
@@ -292,8 +297,18 @@ describe('with the admin plugin', () => {
         get(app, '/admin/api/v1/kuma/status'),
         get(app, '/admin/api/v1/kuma/status'),
         get(app, '/admin/api/v1/kuma/status'),
-        topic.snapshot!({ id: 'a', name: 'a', provider: 'demo' }),
-        topic.snapshot!({ id: 'b', name: 'b', provider: 'demo' }),
+        topic.snapshot!({
+          id: 'a',
+          name: 'a',
+          provider: 'demo',
+          role: 'operator',
+        }),
+        topic.snapshot!({
+          id: 'b',
+          name: 'b',
+          provider: 'demo',
+          role: 'operator',
+        }),
       ]);
       await tick(10_000);
       expect(mock.calls).toHaveLength(2 + 2 * k);
@@ -413,6 +428,7 @@ describe('with the admin plugin', () => {
           id: 'x',
           name: 'x',
           provider: 'demo',
+          role: 'operator',
         }),
       ).toEqual(bad);
     },

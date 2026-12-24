@@ -24,7 +24,7 @@ const OIDC = {
   CSP_ADMIN_OIDC_PRESET: 'keycloak',
   CSP_ADMIN_OIDC_ISSUER: 'https://sso.example.invalid/realms/test',
   CSP_ADMIN_OIDC_CLIENT_ID: 'test-client',
-  CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+  CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
 };
 const DEAD_URL = 'postgres://user:secret-pass@127.0.0.1:1/db';
 const base = {

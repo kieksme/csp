@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import type { Env, PublicConfig } from '@kieksme/csp-sdk';
+import {
+  ADMIN_ROLES,
+  type AdminRole,
+  type Env,
+  type PublicConfig,
+} from '@kieksme/csp-sdk';
 
 export type Preset = 'entra' | 'keycloak' | 'generic';
 export const GUID = /^[a-f0-9-]{36}$/i;
@@ -18,6 +23,32 @@ const text = z.preprocess(
   (v) => (v === '' ? undefined : v),
   z.string().optional(),
 );
+/** Parses `CSP_ADMIN_ROLE_MAP`; `undefined` if it is not a valid map. Never echoes the input. */
+export function parseRoleMap(
+  value: string,
+): Map<string, AdminRole> | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    return undefined;
+  const entries = Object.entries(parsed);
+  if (
+    entries.length === 0 ||
+    entries.length > 100 ||
+    entries.some(
+      ([key, role]) =>
+        key.length === 0 ||
+        key.length > 200 ||
+        !ADMIN_ROLES.includes(role as AdminRole),
+    )
+  )
+    return undefined;
+  return new Map(entries as [string, AdminRole][]);
+}
 export const configSchema = z
   .object({
     CSP_DEMO: text,
@@ -31,8 +62,7 @@ export const configSchema = z
     CSP_ADMIN_OIDC_AUDIENCE: text,
     CSP_ADMIN_OIDC_SCOPE: text,
     CSP_ADMIN_OIDC_ROLES_CLAIM: text,
-    CSP_ADMIN_REQUIRED_ROLE: text,
-    CSP_ADMIN_ALLOWED_SUBJECTS: text,
+    CSP_ADMIN_ROLE_MAP: text,
     CSP_ADMIN_RATE_LIMIT_PER_MINUTE: text,
     CSP_ADMIN_DATABASE_URL: text,
   })
@@ -75,15 +105,14 @@ export const configSchema = z
           'Must be a dot-separated path without empty or forbidden segments',
         );
     }
-    if (e.CSP_ADMIN_ALLOWED_SUBJECTS !== undefined) {
-      const subjects = e.CSP_ADMIN_ALLOWED_SUBJECTS.split(',').map((s) =>
-        s.trim(),
+    if (
+      e.CSP_ADMIN_ROLE_MAP !== undefined &&
+      !parseRoleMap(e.CSP_ADMIN_ROLE_MAP)
+    )
+      issue(
+        'CSP_ADMIN_ROLE_MAP',
+        `Must be a JSON object of at most 100 group or role values mapped to ${ADMIN_ROLES.join(', ')}`,
       );
-      if (subjects.some((s) => !s))
-        issue('CSP_ADMIN_ALLOWED_SUBJECTS', 'Entries must not be empty');
-      else if (preset === 'entra' && subjects.some((s) => !GUID.test(s)))
-        issue('CSP_ADMIN_ALLOWED_SUBJECTS', 'Entra entries must be GUIDs');
-    }
     const limit = e.CSP_ADMIN_RATE_LIMIT_PER_MINUTE;
     if (
       limit !== undefined &&
@@ -127,10 +156,10 @@ export const configSchema = z
     }
     if (!e.CSP_ADMIN_OIDC_CLIENT_ID)
       issue('CSP_ADMIN_OIDC_CLIENT_ID', 'Required');
-    if (!e.CSP_ADMIN_REQUIRED_ROLE && !e.CSP_ADMIN_ALLOWED_SUBJECTS)
+    if (!e.CSP_ADMIN_ROLE_MAP)
       issue(
-        'CSP_ADMIN_REQUIRED_ROLE',
-        'Set CSP_ADMIN_REQUIRED_ROLE and/or CSP_ADMIN_ALLOWED_SUBJECTS',
+        'CSP_ADMIN_ROLE_MAP',
+        'Required: maps groups or roles of the identity provider to viewer, configurator or operator',
       );
   });
 
@@ -142,8 +171,8 @@ export interface OidcSettings {
   audience: string;
   scope?: string;
   rolesClaim: string[];
-  requiredRole?: string;
-  allowedSubjects: Set<string>;
+  /** Group or role value from the token claim to admin role. */
+  roleMap: Map<string, AdminRole>;
 }
 export interface AdminSettings {
   /** `undefined` means demo mode: no IdP, no authorization rule. */
@@ -181,14 +210,7 @@ export function adminSettings(env: Env): AdminSettings {
       rolesClaim: (
         e.CSP_ADMIN_OIDC_ROLES_CLAIM ?? DEFAULT_ROLES_CLAIM[preset]
       ).split('.'),
-      requiredRole: e.CSP_ADMIN_REQUIRED_ROLE,
-      allowedSubjects: new Set(
-        (e.CSP_ADMIN_ALLOWED_SUBJECTS ?? '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((s) => (preset === 'entra' ? s.toLowerCase() : s)),
-      ),
+      roleMap: parseRoleMap(e.CSP_ADMIN_ROLE_MAP!)!,
     },
   };
 }

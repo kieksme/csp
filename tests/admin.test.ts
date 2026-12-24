@@ -103,7 +103,7 @@ const presets = {
       CSP_ADMIN_OIDC_PRESET: 'keycloak',
       CSP_ADMIN_OIDC_ISSUER: KEYCLOAK,
       CSP_ADMIN_OIDC_CLIENT_ID: CLIENT,
-      CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+      CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
     },
     issuer: KEYCLOAK,
     claims: (roles: string[]) => ({ realm_access: { roles }, name: 'Ada' }),
@@ -115,7 +115,7 @@ const presets = {
       CSP_ADMIN_OIDC_ISSUER: GENERIC + '/',
       CSP_ADMIN_OIDC_CLIENT_ID: CLIENT,
       CSP_ADMIN_OIDC_ROLES_CLAIM: 'resource.groups',
-      CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+      CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
     },
     issuer: GENERIC + '/',
     claims: (roles: string[]) => ({
@@ -129,7 +129,7 @@ const presets = {
       CSP_ADMIN_OIDC_PRESET: 'entra',
       CSP_ADMIN_OIDC_TENANT_ID: TENANT,
       CSP_ADMIN_OIDC_CLIENT_ID: CLIENT,
-      CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+      CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
     },
     issuer: ENTRA,
     claims: (roles: string[]) => ({
@@ -192,8 +192,8 @@ describe('admin API with an OIDC provider', () => {
         const body = ok.json();
         expect(Object.keys(body).sort()).toEqual(
           name === 'entra'
-            ? ['id', 'name', 'oid', 'provider']
-            : ['id', 'name', 'provider'],
+            ? ['id', 'name', 'oid', 'provider', 'role']
+            : ['id', 'name', 'provider', 'role'],
         );
         expect(body.provider).toBe(p.provider);
         expect(body.id).toBe(name === 'entra' ? OID : 'user-1');
@@ -204,22 +204,95 @@ describe('admin API with an OIDC provider', () => {
     });
   }
 
-  it('admits an allowlisted subject without a role', async () => {
-    const app = await start({
-      ...presets.entra.env,
-      CSP_ADMIN_REQUIRED_ROLE: '',
-      CSP_ADMIN_ALLOWED_SUBJECTS: ` ${OID.toUpperCase()}, ${OTHER_OID}`,
+  describe('roles', () => {
+    const map = JSON.stringify({
+      'ops-view': 'viewer',
+      'ops-config': 'configurator',
+      'ops-admin': 'operator',
     });
-    const token = await sign(presets.entra.claims([]), { issuer: ENTRA });
-    expect((await me(app, token)).statusCode).toBe(200);
-    const stranger = await sign(
-      {
-        ...presets.entra.claims([]),
-        oid: '00000000-0000-4000-8000-000000000000',
+    const probe: ServerPlugin = {
+      id: 'probe',
+      sdkVersion: SDK_VERSION,
+      requires: ['admin'],
+      configSchema: { parse: () => ({}) } as never,
+      async setup(ctx) {
+        for (const [id, writeRole] of [
+          ['ops', undefined],
+          ['cfg', 'configurator'],
+        ] as const)
+          await ctx.admin!.registerModule({
+            id,
+            writeRole,
+            routes(scope) {
+              scope.get('/x', async () => ({ ok: true }));
+              scope.post('/x', async () => ({ ok: true }));
+            },
+          });
       },
-      { issuer: ENTRA },
-    );
-    expect((await me(app, stranger)).statusCode).toBe(403);
+    };
+    const env = { ...presets.keycloak.env, CSP_ADMIN_ROLE_MAP: map };
+    const call = async (
+      app: Awaited<ReturnType<typeof start>>,
+      groups: string[],
+      method: 'GET' | 'POST',
+      url: string,
+    ) =>
+      (
+        await app.inject({
+          method,
+          url,
+          headers: bearer(
+            await sign({ realm_access: { roles: groups }, name: 'Ada' }),
+          ),
+        })
+      ).statusCode;
+    it('reports the highest mapped role and ignores unmapped groups', async () => {
+      const app = await start(env);
+      const role = async (groups: string[]) =>
+        (
+          await me(
+            app,
+            await sign({ realm_access: { roles: groups }, name: 'Ada' }),
+          )
+        ).json().role;
+      expect(await role(['ops-view'])).toBe('viewer');
+      expect(await role(['other', 'ops-config', 'ops-view'])).toBe(
+        'configurator',
+      );
+      expect(await role(['ops-view', 'ops-admin'])).toBe('operator');
+      expect(
+        (
+          await me(
+            app,
+            await sign({ realm_access: { roles: ['other'] }, name: 'Ada' }),
+          )
+        ).statusCode,
+      ).toBe(403);
+    });
+    it('lets viewers read only and enforces the write role per module', async () => {
+      const app = await start(env, undefined, [admin, probe]);
+      expect(await call(app, ['ops-view'], 'GET', '/admin/api/v1/ops/x')).toBe(
+        200,
+      );
+      expect(await call(app, ['ops-view'], 'POST', '/admin/api/v1/ops/x')).toBe(
+        403,
+      );
+      expect(
+        await call(app, ['ops-config'], 'POST', '/admin/api/v1/ops/x'),
+      ).toBe(403);
+      expect(
+        await call(app, ['ops-admin'], 'POST', '/admin/api/v1/ops/x'),
+      ).toBe(200);
+      expect(await call(app, ['ops-view'], 'POST', '/admin/api/v1/cfg/x')).toBe(
+        403,
+      );
+      expect(
+        await call(app, ['ops-config'], 'POST', '/admin/api/v1/cfg/x'),
+      ).toBe(200);
+      expect(
+        await call(app, ['ops-admin'], 'POST', '/admin/api/v1/cfg/x'),
+      ).toBe(200);
+    });
   });
 
   it('uses a default name when the token has none, and slices long names', async () => {
@@ -394,12 +467,19 @@ describe('startup validation', () => {
   it('fails closed without an IdP or an authorization rule', async () => {
     await rejects({}, 'CSP_ADMIN_OIDC_PRESET');
     await rejects({ CSP_DEMO: 'false' }, 'CSP_ADMIN_OIDC_PRESET');
-    const { CSP_ADMIN_REQUIRED_ROLE: _, ...noRule } = presets.keycloak.env;
-    await rejects(noRule, 'CSP_ADMIN_REQUIRED_ROLE');
-    await rejects(
-      { ...noRule, CSP_ADMIN_ALLOWED_SUBJECTS: ' , ' },
-      'CSP_ADMIN_ALLOWED_SUBJECTS',
-    );
+    const { CSP_ADMIN_ROLE_MAP: _, ...noRule } = presets.keycloak.env;
+    await rejects(noRule, 'CSP_ADMIN_ROLE_MAP');
+    for (const invalid of [
+      'not json',
+      '[]',
+      '{}',
+      '{"a":"root"}',
+      '{"":"viewer"}',
+    ])
+      await rejects(
+        { ...noRule, CSP_ADMIN_ROLE_MAP: invalid },
+        'CSP_ADMIN_ROLE_MAP',
+      );
   });
   it('validates the preset-specific values', async () => {
     const { CSP_ADMIN_OIDC_TENANT_ID: _, ...noTenant } = presets.entra.env;
@@ -421,10 +501,6 @@ describe('startup validation', () => {
     await rejects(
       { ...presets.entra.env, CSP_ADMIN_OIDC_TENANT_ID: 'tenant' },
       'CSP_ADMIN_OIDC_TENANT_ID',
-    );
-    await rejects(
-      { ...presets.entra.env, CSP_ADMIN_ALLOWED_SUBJECTS: 'alice' },
-      'CSP_ADMIN_ALLOWED_SUBJECTS',
     );
     await rejects(
       { ...presets.keycloak.env, CSP_ADMIN_OIDC_PRESET: 'okta' },
@@ -474,9 +550,9 @@ describe('startup validation', () => {
       {
         CSP_DEMO: 'true',
         ...presets.keycloak.env,
-        CSP_ADMIN_REQUIRED_ROLE: '',
+        CSP_ADMIN_ROLE_MAP: '',
       },
-      'CSP_ADMIN_REQUIRED_ROLE',
+      'CSP_ADMIN_ROLE_MAP',
     );
     // Empty strings count as unset.
     await start({ CSP_DEMO: 'true', CSP_ADMIN_OIDC_PRESET: '' });
@@ -500,6 +576,7 @@ describe('demo login', () => {
       id: 'demo-admin',
       name: 'Demo-Administrator (synthetisch)',
       provider: 'demo',
+      role: 'operator',
       demo: true,
     });
     expect((await me(app, 'other')).statusCode).toBe(401);
