@@ -10,8 +10,8 @@ import {
   portalAuthenticator,
   type Store,
   type Identity,
-} from '@kieksme/csp-core/support';
-import { supportMessages } from '@kieksme/csp-core/support';
+} from '@kieksme/csp-support';
+import { supportMessages } from '@kieksme/csp-support';
 import { cspPlugin } from '../package.json';
 import { configSchema } from './config.js';
 import { createTeamsBridge } from './teams.js';

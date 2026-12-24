@@ -27,7 +27,7 @@
     "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk --external react --external react-dom"
   },
   "dependencies": {
-    "@kieksme/csp-core": "workspace:^",
+    "@kieksme/csp-support": "workspace:^",
     "@kieksme/csp-sdk": "workspace:^",
     "@microsoft/teams.api": "^2.3.0",
     "@microsoft/teams.apps": "^2.3.0",

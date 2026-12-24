@@ -1,0 +1,42 @@
+{
+  "name": "@kieksme/csp-support",
+  "version": "1.7.0",
+  "description": "Support-Chat-Laufzeit: Anmeldung, Konversationen, Speicher und menschliche Übernahme für Teams, Slack und Telegram",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean --external @kieksme/csp-sdk"
+  },
+  "dependencies": {
+    "@kieksme/csp-sdk": "workspace:^",
+    "@types/pg": "^8.23.1",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "zod": "^3.25.76"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieksme/customer-service-portal.git",
+    "directory": "packages/support"
+  },
+  "bugs": {
+    "url": "https://github.com/kieksme/customer-service-portal/issues"
+  }
+}

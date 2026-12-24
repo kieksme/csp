@@ -423,21 +423,12 @@ importers:
       '@opentelemetry/sdk-node':
         specifier: ^0.300.0
         version: 0.300.0(@opentelemetry/api@1.10.0)
-      '@types/pg':
-        specifier: ^8.23.1
-        version: 8.23.1
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
       fastify:
         specifier: ^5.12.9
         version: 5.12.9
-      jose:
-        specifier: ^6.3.1
-        version: 6.3.1
-      pg:
-        specifier: ^8.23.1
-        version: 8.23.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -639,12 +630,12 @@ importers:
 
   packages/plugin-slack:
     dependencies:
-      '@kieksme/csp-core':
-        specifier: workspace:^
-        version: link:../core
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../sdk
+      '@kieksme/csp-support':
+        specifier: workspace:^
+        version: link:../support
       fastify:
         specifier: ^5.12.9
         version: 5.12.9
@@ -666,12 +657,12 @@ importers:
 
   packages/plugin-teams:
     dependencies:
-      '@kieksme/csp-core':
-        specifier: workspace:^
-        version: link:../core
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../sdk
+      '@kieksme/csp-support':
+        specifier: workspace:^
+        version: link:../support
       '@microsoft/teams.api':
         specifier: ^2.3.0
         version: 2.3.0(debug@4.4.3)
@@ -684,12 +675,12 @@ importers:
 
   packages/plugin-telegram:
     dependencies:
-      '@kieksme/csp-core':
-        specifier: workspace:^
-        version: link:../core
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../sdk
+      '@kieksme/csp-support':
+        specifier: workspace:^
+        version: link:../support
       fastify:
         specifier: ^5.12.9
         version: 5.12.9
@@ -708,6 +699,24 @@ importers:
       semver:
         specifier: ^7.8.6
         version: 7.8.6
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+
+  packages/support:
+    dependencies:
+      '@kieksme/csp-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       zod:
         specifier: ^3.25.76
         version: 3.25.76

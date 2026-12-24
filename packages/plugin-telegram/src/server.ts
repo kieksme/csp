@@ -6,7 +6,7 @@ import {
   supportMessages,
   setupAnonymousSessions,
   setupConversations,
-} from '@kieksme/csp-core/support';
+} from '@kieksme/csp-support';
 import { cspPlugin } from '../package.json';
 import { configSchema } from './config.js';
 import { createTelegramBridge } from './telegram.js';

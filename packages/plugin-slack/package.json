@@ -27,7 +27,7 @@
     "build": "tsup src/browser.tsx src/server.ts --format esm --dts --clean --external @kieksme/csp-sdk --external react --external react-dom"
   },
   "dependencies": {
-    "@kieksme/csp-core": "workspace:^",
+    "@kieksme/csp-support": "workspace:^",
     "@kieksme/csp-sdk": "workspace:^",
     "fastify": "^5.12.9",
     "zod": "^3.25.76"

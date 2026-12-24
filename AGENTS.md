@@ -65,7 +65,7 @@ This project is the shared product base for many customer portals: a React/PWA f
 
 ### Factory: Rolle reviewer-security
 
-- **This repo's hot spots**: login and identity in `packages/core/src/support/auth.ts` and `packages/plugin-teams/src/auth.ts` (Entra JWT via `jose`, tenant/scope/Graph group checks), the bearer token and `Origin` allowlist in `packages/core/src/mcp.ts`, webhook signature checks in `packages/plugin-slack/src/slack.ts` and `packages/plugin-telegram/src/telegram.ts`, conversation ownership and tenant isolation in `packages/core/src/support/store.ts` (`PostgresStore` and `MemoryStore`), the public/secret split between `publicConfig` and provider keys in API runtime secrets, and the deliberately public data described in `docs/security.md`.
+- **This repo's hot spots**: login and identity in `packages/support/src/auth.ts` and `packages/plugin-teams/src/auth.ts` (Entra JWT via `jose`, tenant/scope/Graph group checks), the bearer token and `Origin` allowlist in `packages/core/src/mcp.ts`, webhook signature checks in `packages/plugin-slack/src/slack.ts` and `packages/plugin-telegram/src/telegram.ts`, conversation ownership and tenant isolation in `packages/core/src/support/store.ts` (`PostgresStore` and `MemoryStore`), the public/secret split between `publicConfig` and provider keys in API runtime secrets, and the deliberately public data described in `docs/security.md`.
 
 ### Factory: Rolle reviewer-ui
 
@@ -77,4 +77,4 @@ The portal serves employees and customers who look for emergency contacts, on-ca
 
 ### Factory: Rolle approver
 
-In this repo a human must always see: changes to login or identity (`packages/core/src/support/auth.ts`, `packages/plugin-teams/src/auth.ts`), webhook signature verification (Slack, Teams, Telegram), the public/secret configuration boundary in `packages/core/src/config.ts` and the provider keys or env schema, PostgreSQL schema or retention code in `packages/core/src/support/store.ts`, `.github/workflows/*`, the `Dockerfile` and deployment docs, release files (`package.json`, `release-please-config.json`, `.release-please-manifest.json`), the public data surface described in `docs/security.md` (employee contacts, alerts, vCards, the `noindex` policy), and new dependencies.
+In this repo a human must always see: changes to login or identity (`packages/support/src/auth.ts`, `packages/plugin-teams/src/auth.ts`), webhook signature verification (Slack, Teams, Telegram), the public/secret configuration boundary in `packages/core/src/config.ts` and the provider keys or env schema, PostgreSQL schema or retention code in `packages/core/src/support/store.ts`, `.github/workflows/*`, the `Dockerfile` and deployment docs, release files (`package.json`, `release-please-config.json`, `.release-please-manifest.json`), the public data surface described in `docs/security.md` (employee contacts, alerts, vCards, the `noindex` policy), and new dependencies.

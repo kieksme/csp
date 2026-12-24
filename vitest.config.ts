@@ -11,8 +11,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@kieksme/csp-core/support': new URL(
-        './packages/core/src/support.ts',
+      '@kieksme/csp-support': new URL(
+        './packages/support/src/index.ts',
         import.meta.url,
       ).pathname,
       '@kieksme/csp-sdk/browser': new URL(

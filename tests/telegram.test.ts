@@ -10,7 +10,7 @@ import {
   delivery,
   requestSupport,
   setupConversations,
-} from '../packages/core/src/support.js';
+} from '../packages/support/src/index.js';
 import chat from '../packages/plugin-chat/src/server.js';
 import telegram from '../packages/plugin-telegram/src/server.js';
 import { configSchema } from '../packages/plugin-telegram/src/config.js';

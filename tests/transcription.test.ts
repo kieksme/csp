@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/config.js';
-import { setupAnonymousSessions } from '../packages/core/src/support.js';
+import { setupAnonymousSessions } from '../packages/support/src/index.js';
 import chat from '../packages/plugin-chat/src/server.js';
 const apps: Awaited<ReturnType<typeof createServer>>[] = [];
 afterEach(async () => {

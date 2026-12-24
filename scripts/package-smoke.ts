@@ -50,6 +50,7 @@ try {
       directory === 'cli' ||
       directory === 'core' ||
       directory === 'sdk' ||
+      directory === 'support' ||
       directory.startsWith('plugin-')
     ) {
       const cwd = join(root, 'packages', directory);

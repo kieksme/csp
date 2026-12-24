@@ -18,7 +18,7 @@ Set `--hero-background-image` in the customer stylesheet to add a decorative ima
 
 Core registers the WebMCP tools of the portal (`portal_get_info`) and of all installed plugins when the browser offers `document.modelContext` or `navigator.modelContext`. It is a no-op otherwise. Set `public.webmcp: false` (or `CSP_WEBMCP=false`) to opt out. See [WebMCP](../../docs/webmcp.md).
 
-The server-only `@kieksme/csp-core/support` export shares authenticated conversation ownership, persistence, streaming and human takeover between Teams, Slack and Telegram. It is not a browser entry point. See [Slack support](../../docs/slack-support.md) , [Teams support](../../docs/teams-support.md) and [Telegram support](../../docs/telegram-support.md).
+Support chat runtime (authenticated conversations, persistence, streaming, human takeover) lives in `@kieksme/csp-support`; the support transports Teams, Slack and Telegram depend on it. See [Slack support](../../docs/slack-support.md) , [Teams support](../../docs/teams-support.md) and [Telegram support](../../docs/telegram-support.md).
 
 API processes import `@kieksme/csp-core/tracing` before other application modules and start Node with `--import @kieksme/csp-core/tracing-register`. Tracing uses the OpenTelemetry Node SDK and exports via OTLP HTTP to an OpenTelemetry Collector (`OTEL_*` env vars); it stays off or harmless when `OTEL_SDK_DISABLED=true` or when no collector is reachable. API logs include `trace_id` and `span_id` for correlation. See [OpenTelemetry APM](../../docs/datadog.md#apm-opentelemetry).
 

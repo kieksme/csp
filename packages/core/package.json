@@ -31,10 +31,6 @@
       "types": "./dist/profile.d.ts",
       "import": "./dist/profile.js"
     },
-    "./support": {
-      "types": "./dist/support.d.ts",
-      "import": "./dist/support.js"
-    },
     "./tracing": {
       "types": "./dist/tracing.d.ts",
       "import": "./dist/tracing.js"
@@ -68,11 +64,8 @@
     "@opentelemetry/exporter-trace-otlp-http": "^0.300.0",
     "@opentelemetry/sdk-metrics": "^3.1.2",
     "@opentelemetry/sdk-node": "^0.300.0",
-    "@types/pg": "^8.23.1",
     "dotenv": "^17.4.2",
     "fastify": "^5.12.9",
-    "jose": "^6.3.1",
-    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.34.5",
