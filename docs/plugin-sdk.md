@@ -114,7 +114,7 @@ Das Admin-Plugin ([Admin-Plugin](admin.md)) setzt während `setup` das optionale
 
 - `AdminContext.registerModule({ id, routes })` registriert ein `AdminModule`. `routes` erhält eine gekapselte Fastify-Instanz mit dem Präfix `/admin/api/v1/<id>`. Die ID muss `^[a-z][a-z0-9-]*$` entsprechen, darf nicht `me` oder `modules` sein und muss eindeutig sein. Nur während `setup` möglich. Das Admin-Plugin liefert die IDs der registrierten Module über `GET /admin/api/v1/modules`.
 - `AdminContext.modules.has(id)` prüft, ob ein Modul registriert ist.
-- `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen.
+- `AdminContext.identity(request)` liefert die `AdminIdentity` (`id`, `name`, `provider`, `role`, optional `oid`, `demo`) einer geschützten Anfrage und wirft außerhalb einer solchen. `AdminModule.writeRole` (Standard `operator`) legt fest, welche Rolle andere Methoden als `GET` und `HEAD` brauchen; der Server prüft das vor der Route.
 - `AdminContext.publish(topic, payload)` übergibt ein Ereignis auf einem registrierten Thema an den angehängten Echtzeit-Transport (Plugin `admin-realtime`, [Echtzeit-Updates](admin.md#echtzeit-updates-adminws)); ohne Transport ist es wirkungslos. Es wirft nie.
 - `AdminContext.registerTopic(topic, { snapshot?, authorize? })` registriert ein Echtzeit-Thema (`isAdminTopic` prüft das Format, es wirft bei ungültigem oder doppeltem Namen); `AdminContext.topic(topic)` liefert die Optionen (`AdminTopicOptions`).
 - `AdminContext.authenticate(token, { ip? })` prüft ein Bearer-Token wie der REST-Wächter und liefert `AdminAuthResult` (`{ ok: true, identity, expiresAt? }` oder `{ ok: false, reason }`).

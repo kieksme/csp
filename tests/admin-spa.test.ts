@@ -49,7 +49,7 @@ const keycloakEnv = {
   CSP_ADMIN_OIDC_PRESET: 'keycloak',
   CSP_ADMIN_OIDC_ISSUER: KEYCLOAK,
   CSP_ADMIN_OIDC_CLIENT_ID: 'test-client',
-  CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+  CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
 };
 const baseEnv = { CSP_DEMO: 'true', CSP_CONTACT_PHONE: '+49000' };
 const LEGACY_CSP =
@@ -278,7 +278,7 @@ describe('GET /admin/client-config.json', () => {
       CSP_ADMIN_OIDC_PRESET: 'entra',
       CSP_ADMIN_OIDC_TENANT_ID: TENANT,
       CSP_ADMIN_OIDC_CLIENT_ID: 'test-client',
-      CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+      CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
     };
     const body = (await get(await start(env))).json();
     expect(Object.keys(body).sort()).toEqual([
@@ -313,7 +313,8 @@ describe('GET /admin/client-config.json', () => {
     const res = await get(
       await start({
         ...keycloakEnv,
-        CSP_ADMIN_ALLOWED_SUBJECTS: 'subject-one,subject-two',
+        CSP_ADMIN_ROLE_MAP:
+          '{"subject-one":"viewer","portal-admin":"operator"}',
       }),
     );
     expect(res.body).not.toContain('portal-admin');

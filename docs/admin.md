@@ -90,7 +90,15 @@ Ist der Identitätsanbieter nicht erreichbar oder liefert er unbrauchbare Daten,
 
 ### Berechtigung
 
-Die Identitäts-ID ist bei Entra die `oid`, sonst `sub`. Zugriff erhält, wer in `CSP_ADMIN_ALLOWED_SUBJECTS` steht **oder** die in `CSP_ADMIN_REQUIRED_ROLE` genannte Rolle im Rollen-Claim trägt; sind beide Regeln gesetzt, genügt eine. Der Rollen-Claim muss ein Array aus Strings sein, jeder andere Typ zählt als „keine Rollen“. Pfadsegmente werden nur gegen eigene Eigenschaften geprüft.
+Die Identitäts-ID ist bei Entra die `oid`, sonst `sub`. Zugriff regelt eine Abbildung von Gruppen oder Rollen auf drei Rollen: `CSP_ADMIN_ROLE_MAP` ist ein JSON-Objekt, das einen Wert aus dem Rollen- oder Gruppen-Claim (`CSP_ADMIN_OIDC_ROLES_CLAIM`) einer CSP-Rolle zuordnet, zum Beispiel `{"ops-view":"viewer","ops-config":"configurator","ops-admin":"operator"}`. Ohne Treffer gibt es keinen Zugang (403). Trägt jemand mehrere zugeordnete Werte, zählt die höchste Rolle.
+
+| Rolle          | Darf                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `viewer`       | lesen (`GET`, `HEAD`)                                                                    |
+| `configurator` | zusätzlich Konfiguration ändern (Module mit `writeRole: 'configurator'`)                 |
+| `operator`     | zusätzlich Aktionen ausführen, etwa Chats übernehmen (Standard für schreibende Anfragen) |
+
+Die Rollen sind geordnet (`viewer` < `configurator` < `operator`), eine höhere schließt die niedrigeren ein. Der Server prüft die Rolle bei jeder Anfrage: Lesen verlangt `viewer`, jede andere Methode die `writeRole` des Moduls (Standard `operator`). Module sehen nur die Rolle in `AdminIdentity.role`, nie Gruppennamen. Bei Entra liefert `roles` App-Rollen, `groups` bei sehr vielen Gruppen nur einen Verweis (Overage) statt der Liste; das Plugin liest ausschließlich, was im Token steht, und ruft kein Graph auf. Bei Keycloak kommen Gruppen nur über einen Group-Membership-Mapper ins Token, sonst Realm-Rollen verwenden. Der Rollen-Claim muss ein Array aus Strings sein, jeder andere Typ zählt als „keine Rollen“. Pfadsegmente werden nur gegen eigene Eigenschaften geprüft.
 
 ### Ratenbegrenzung
 
@@ -121,33 +129,32 @@ Die Issuer-Origin steht nur im OIDC-Modus in `connect-src`. Es gibt kein `unsafe
 Antwort 200 mit genau diesen Feldern:
 
 ```json
-{ "id": "…", "name": "…", "provider": "entra", "oid": "…" }
+{ "id": "…", "name": "…", "provider": "entra", "role": "operator", "oid": "…" }
 ```
 
-`provider` ist `entra`, `keycloak`, `oidc` (Preset `generic`) oder `demo`. `oid` erscheint nur bei Entra, `demo: true` nur bei der Demo-Identität. `name` ist der Claim `name`, sonst `preferred_username`, sonst ein lokalisierter Standardname; auf 200 Zeichen gekürzt. Die Antwort enthält weder Token noch Claims, Scopes, Rollen oder Ablaufzeit.
+`role` ist `viewer`, `configurator` oder `operator` (die höchste zugeordnete Rolle). `provider` ist `entra`, `keycloak`, `oidc` (Preset `generic`) oder `demo`. `oid` erscheint nur bei Entra, `demo: true` nur bei der Demo-Identität. `name` ist der Claim `name`, sonst `preferred_username`, sonst ein lokalisierter Standardname; auf 200 Zeichen gekürzt. Die Antwort enthält weder Token noch Claims, Scopes, Gruppen oder Ablaufzeit.
 
 ## Konfiguration
 
 Alle Variablen werden zur Laufzeit am API-Host gelesen und sind rein serverseitig. Sie gehören nie zu `publicConfig` oder zum Browser-Bundle. Leere Strings zählen als nicht gesetzt. Die Werte werden beim Start in `createServer` geprüft, bevor Routen entstehen.
 
-| Variable                          | Zweck                                                                                            | Pflicht                                               | Standard                                                               | Grenzen und Regeln                                                         | Zuordnung       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------- |
-| `CSP_ADMIN_OIDC_PRESET`           | Anbieter-Preset                                                                                  | ja, sobald ein Identitätsanbieter konfiguriert wird   | keiner                                                                 | `entra`, `keycloak` oder `generic`                                         | Runtime, Server |
-| `CSP_ADMIN_OIDC_TENANT_ID`        | Entra-Tenant; Issuer wird zu `https://login.microsoftonline.com/<tenant>/v2.0`                   | ja bei `entra`                                        | keiner                                                                 | GUID; bei `keycloak` und `generic` verboten                                | Runtime, Server |
-| `CSP_ADMIN_OIDC_ISSUER`           | Issuer-URL, zum Beispiel die Keycloak-Realm-URL                                                  | ja bei `keycloak` und `generic`                       | keiner                                                                 | nur `https:`, ohne Zugangsdaten, Query und Fragment; bei `entra` verboten  | Runtime, Server |
-| `CSP_ADMIN_OIDC_CLIENT_ID`        | OIDC-Client-ID                                                                                   | ja                                                    | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_AUDIENCE`         | erwarteter `aud`-Wert                                                                            | nein                                                  | Client-ID                                                              | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_SCOPE`            | Scope, den das Token tragen muss                                                                 | nein                                                  | `entra`: `Admin.Access`; andere Presets: keiner (keine Scope-Prüfung)  | ein Scope ohne Leerzeichen                                                 | Runtime, Server |
-| `CSP_ADMIN_OIDC_ROLES_CLAIM`      | Punkt-getrennter Pfad zum Rollen- oder Gruppen-Claim                                             | nein                                                  | `entra`: `roles`; `keycloak`: `realm_access.roles`; `generic`: `roles` | keine leeren Segmente; `__proto__`, `constructor` und `prototype` verboten | Runtime, Server |
-| `CSP_ADMIN_REQUIRED_ROLE`         | Rollen- oder Gruppenwert, den der Benutzer tragen muss                                           | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
-| `CSP_ADMIN_ALLOWED_SUBJECTS`      | Kommagetrennte Liste stabiler Benutzer-IDs (Entra: `oid`, sonst `sub`)                           | Regel: mindestens eine von beiden Berechtigungsregeln | keiner                                                                 | Einträge nicht leer; bei Entra GUIDs                                       | Runtime, Server |
-| `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                                               | nein                                                  | `120`                                                                  | ganze Zahl von 1 bis 10000                                                 | Runtime, Server |
-| `CSP_ADMIN_DATABASE_URL`          | PostgreSQL-Verbindung für Admin-Module ([Datenbank und Migrationen](#datenbank-und-migrationen)) | nein                                                  | keiner (kein Datenbankzugriff)                                         | URL mit Schema `postgres://` oder `postgresql://`; Runtime-Secret          | Runtime, Server |
+| Variable                          | Zweck                                                                                            | Pflicht                                             | Standard                                                               | Grenzen und Regeln                                                         | Zuordnung       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------- |
+| `CSP_ADMIN_OIDC_PRESET`           | Anbieter-Preset                                                                                  | ja, sobald ein Identitätsanbieter konfiguriert wird | keiner                                                                 | `entra`, `keycloak` oder `generic`                                         | Runtime, Server |
+| `CSP_ADMIN_OIDC_TENANT_ID`        | Entra-Tenant; Issuer wird zu `https://login.microsoftonline.com/<tenant>/v2.0`                   | ja bei `entra`                                      | keiner                                                                 | GUID; bei `keycloak` und `generic` verboten                                | Runtime, Server |
+| `CSP_ADMIN_OIDC_ISSUER`           | Issuer-URL, zum Beispiel die Keycloak-Realm-URL                                                  | ja bei `keycloak` und `generic`                     | keiner                                                                 | nur `https:`, ohne Zugangsdaten, Query und Fragment; bei `entra` verboten  | Runtime, Server |
+| `CSP_ADMIN_OIDC_CLIENT_ID`        | OIDC-Client-ID                                                                                   | ja                                                  | keiner                                                                 | nicht leer                                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_AUDIENCE`         | erwarteter `aud`-Wert                                                                            | nein                                                | Client-ID                                                              | nicht leer                                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_SCOPE`            | Scope, den das Token tragen muss                                                                 | nein                                                | `entra`: `Admin.Access`; andere Presets: keiner (keine Scope-Prüfung)  | ein Scope ohne Leerzeichen                                                 | Runtime, Server |
+| `CSP_ADMIN_OIDC_ROLES_CLAIM`      | Punkt-getrennter Pfad zum Rollen- oder Gruppen-Claim                                             | nein                                                | `entra`: `roles`; `keycloak`: `realm_access.roles`; `generic`: `roles` | keine leeren Segmente; `__proto__`, `constructor` und `prototype` verboten | Runtime, Server |
+| `CSP_ADMIN_ROLE_MAP`              | JSON-Objekt: Rollen- oder Gruppenwert zu `viewer`, `configurator` oder `operator`                | ja (außer Demo)                                     | keiner                                                                 | gültiges JSON, 1 bis 100 Einträge, Schlüssel 1 bis 200 Zeichen             | Runtime, Server |
+| `CSP_ADMIN_RATE_LIMIT_PER_MINUTE` | Anfragen je Client und Minute unter `/admin/api/*`                                               | nein                                                | `120`                                                                  | ganze Zahl von 1 bis 10000                                                 | Runtime, Server |
+| `CSP_ADMIN_DATABASE_URL`          | PostgreSQL-Verbindung für Admin-Module ([Datenbank und Migrationen](#datenbank-und-migrationen)) | nein                                                | keiner (kein Datenbankzugriff)                                         | URL mit Schema `postgres://` oder `postgresql://`; Runtime-Secret          | Runtime, Server |
 
 ### Startregeln
 
 - Der Demo-Modus ist nur aktiv, wenn `CSP_DEMO=true` gilt **und** keine Variable `CSP_ADMIN_OIDC_*` gesetzt ist. Er braucht keine weitere Admin-Variable.
-- In jedem anderen Fall ist die vollständige Konfiguration Pflicht: Preset, das passende Tenant oder Issuer, Client-ID und mindestens eine der Variablen `CSP_ADMIN_REQUIRED_ROLE` und `CSP_ADMIN_ALLOWED_SUBJECTS`. Fehlt der Identitätsanbieter oder die Berechtigungsregel, bricht der Start des API-Hosts mit einer Fehlermeldung ab, die die Variable nennt (fail closed).
+- In jedem anderen Fall ist die vollständige Konfiguration Pflicht: Preset, das passende Tenant oder Issuer, Client-ID und `CSP_ADMIN_ROLE_MAP`. Fehlt der Identitätsanbieter oder die Rollenabbildung, bricht der Start des API-Hosts mit einer Fehlermeldung ab, die die Variable nennt (fail closed).
 - Demo plus irgendein Wert in `CSP_ADMIN_OIDC_*` verlangt ebenfalls die vollständige Konfiguration.
 - `CSP_ADMIN_DATABASE_URL` ist immer optional. Ein gesetzter Wert wird auch im Demo-Modus geprüft: eine URL ohne Schema `postgres:` oder `postgresql:` (oder ein Wert, der keine URL ist) bricht den Start ab. Die Fehlermeldung nennt nur den Variablennamen und die Regel, nie den Wert.
 
@@ -157,7 +164,7 @@ Beispiel (Keycloak, synthetische Werte):
 CSP_ADMIN_OIDC_PRESET=keycloak
 CSP_ADMIN_OIDC_ISSUER=https://sso.example.invalid/realms/portal
 CSP_ADMIN_OIDC_CLIENT_ID=csp-admin
-CSP_ADMIN_REQUIRED_ROLE=portal-admin
+CSP_ADMIN_ROLE_MAP='{"portal-admin":"operator","portal-reader":"viewer"}'
 # optional
 CSP_ADMIN_RATE_LIMIT_PER_MINUTE=120
 ```
@@ -253,7 +260,7 @@ Die Registrierung beim Anbieter erfolgt manuell; das Plugin legt nichts an.
 
 1. App-Registrierung für die Admin-API anlegen (nur der eigene Tenant). Tenant-ID in `CSP_ADMIN_OIDC_TENANT_ID`, Anwendungs-ID in `CSP_ADMIN_OIDC_CLIENT_ID`.
 2. Unter „Eine API verfügbar machen“ den Anwendungs-ID-URI vergeben und den Scope `Admin.Access` anlegen. Als Access-Token-Version `2` festlegen (`requestedAccessTokenVersion: 2` im Manifest), damit der Issuer `https://login.microsoftonline.com/<tenant>/v2.0` lautet. Die Audience ist standardmäßig die Client-ID; trägt das Token den Anwendungs-ID-URI als `aud`, `CSP_ADMIN_OIDC_AUDIENCE` entsprechend setzen.
-3. Berechtigung: entweder eine App-Rolle (zum Beispiel `portal-admin`) definieren, Benutzern oder Gruppen zuweisen und in `CSP_ADMIN_REQUIRED_ROLE` eintragen, oder die `oid`s der erlaubten Benutzer in `CSP_ADMIN_ALLOWED_SUBJECTS` auflisten.
+3. Berechtigung: entweder eine App-Rolle (zum Beispiel `portal-admin`) definieren, Benutzern oder Gruppen zuweisen und in `CSP_ADMIN_ROLE_MAP` einer CSP-Rolle zuordnen (App-Rollen kommen im Claim `roles`).
 4. Redirect-URIs für die Admin-SPA: Plattform „Single-Page-Anwendung“ hinzufügen (Authorization Code Flow mit PKCE, kein Client-Geheimnis), Redirect-URI `https://<host>/admin/auth/callback` und Abmelde-URL `https://<host>/admin/` eintragen. Unter „API-Berechtigungen“ die delegierte Berechtigung `Admin.Access` für die eigene API erteilen (Admin-Zustimmung nach Bedarf). Refresh-Tokens für SPAs sind bei Entra befristet; läuft die Sitzung ab, verlangt die SPA eine neue Anmeldung.
 
 Die Entra-Werte dieses Plugins sind unabhängig von `CSP_ENTRA_*` des Support-Profils. Sovereign Clouds werden nicht unterstützt.
@@ -262,7 +269,7 @@ Die Entra-Werte dieses Plugins sind unabhängig von `CSP_ENTRA_*` des Support-Pr
 
 1. Realm anlegen oder verwenden; die Realm-URL (`https://<host>/realms/<realm>`) ist `CSP_ADMIN_OIDC_ISSUER`.
 2. Client anlegen und die Client-ID in `CSP_ADMIN_OIDC_CLIENT_ID` eintragen.
-3. Realm-Rolle (zum Beispiel `portal-admin`) anlegen, Benutzern zuweisen und in `CSP_ADMIN_REQUIRED_ROLE` eintragen. Der Standard-Rollenpfad ist `realm_access.roles`.
+3. Realm-Rolle (zum Beispiel `portal-admin`) anlegen, Benutzern zuweisen und in `CSP_ADMIN_ROLE_MAP` einer CSP-Rolle zuordnen. Der Standard-Rollenpfad ist `realm_access.roles`.
 4. Für die Admin-SPA den Client als öffentlichen Client (kein Client-Geheimnis) mit „Standard flow“ und PKCE-Methode `S256` einrichten. „Valid redirect URIs“: `https://<host>/admin/auth/callback`; „Valid post logout redirect URIs“: `https://<host>/admin/`; „Web origins“: `https://<host>`.
 5. Audience-Mapper am Client einrichten, damit `aud` die Client-ID (oder den Wert aus `CSP_ADMIN_OIDC_AUDIENCE`) enthält. Soll ein Scope geprüft werden, diesen als Client-Scope bereitstellen und `CSP_ADMIN_OIDC_SCOPE` setzen.
 
@@ -288,7 +295,7 @@ Die SPA ist ein Build-Artefakt ohne eigenen Dev-Server. Lokal zuerst `pnpm build
 
 Die Beispiel-Instanz `apps/demo` enthält das Plugin (Paket `@kieksme/csp-plugin-admin`, `portal.plugins.json`, `portal.server.ts` und `portal.browser.ts`). Die Startwege im Einzelnen: `pnpm dev:api` lädt `.env.development` mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` (Demo-Login unter `http://localhost:3001/admin/` nach `pnpm build`); die Playwright-Server (Ports 3001 und 3017) laufen mit `CSP_DEMO=true` im Demo-Modus; `start:api` und jede Produktions-Demo brauchen entweder `CSP_DEMO=true` oder die vollständige `CSP_ADMIN_OIDC_*`-Konfiguration samt Berechtigungsregel. Mit `CSP_DEMO=false` ohne Identitätsanbieter bricht der Start wegen der Fail-closed-Regel mit einer Fehlermeldung ab, die `CSP_ADMIN_OIDC_PRESET` nennt (das ist gewollt). Der Ausweg ist Demo-Modus, ein Identitätsanbieter oder `csp plugin remove @kieksme/csp-plugin-admin`. `apps/demo/.env.example` enthält einen auskommentierten OIDC-Beispielblock mit synthetischen Werten.
 
-Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` startet das Plugin ohne Identitätsanbieter. Das einzige akzeptierte Token ist das feste Literal `csp-demo-admin` (Konstante `ADMIN_DEMO_TOKEN` im Server-Export). Es ergibt die gekennzeichnete synthetische Identität `{ id: "demo-admin", name, provider: "demo", demo: true }` (`name` ist lokalisiert, englisch „Demo admin (synthetic)“). Beim Start schreibt das Plugin eine `warn`-Meldung. Echte JWTs und alle anderen Werte ergeben 401. Ist ein `CSP_ADMIN_OIDC_*`-Wert gesetzt, ist das Literal ein ungültiges Token. Die SPA zeigt im Demo-Modus einen dauerhaft sichtbaren Demo-Hinweis und statt der OIDC-Anmeldung einen als „Demo-Anmeldung (synthetisch)“ beschrifteten Button und in der Kopfzeile „Demo, synthetische Daten“; das Literal liegt dafür in der gemeinsamen Datei `src/demo-token.ts` und ist damit im SPA-Bundle enthalten (es ist ohnehin öffentlich bekannt und wird nur im Demo-Modus akzeptiert).
+Mit `CSP_DEMO=true` und ohne `CSP_ADMIN_OIDC_*` startet das Plugin ohne Identitätsanbieter. Das einzige akzeptierte Token ist das feste Literal `csp-demo-admin` (Konstante `ADMIN_DEMO_TOKEN` im Server-Export). Es ergibt die gekennzeichnete synthetische Identität `{ id: "demo-admin", name, provider: "demo", role: "operator", demo: true }` (`name` ist lokalisiert, englisch „Demo admin (synthetic)“). Beim Start schreibt das Plugin eine `warn`-Meldung. Echte JWTs und alle anderen Werte ergeben 401. Ist ein `CSP_ADMIN_OIDC_*`-Wert gesetzt, ist das Literal ein ungültiges Token. Die SPA zeigt im Demo-Modus einen dauerhaft sichtbaren Demo-Hinweis und statt der OIDC-Anmeldung einen als „Demo-Anmeldung (synthetisch)“ beschrifteten Button und in der Kopfzeile „Demo, synthetische Daten“; das Literal liegt dafür in der gemeinsamen Datei `src/demo-token.ts` und ist damit im SPA-Bundle enthalten (es ist ohnehin öffentlich bekannt und wird nur im Demo-Modus akzeptiert).
 
 **`CSP_DEMO` niemals in Produktion setzen.** Das Demo-Token ist öffentlich bekannt und gewährt vollen Admin-Zugriff auf die API.
 

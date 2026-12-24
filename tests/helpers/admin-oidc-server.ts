@@ -24,7 +24,7 @@ const app = await createServer({
     CSP_ADMIN_OIDC_PRESET: 'keycloak',
     CSP_ADMIN_OIDC_ISSUER: `${IDP_PUBLIC}/realms/test`,
     CSP_ADMIN_OIDC_CLIENT_ID: 'admin-spa',
-    CSP_ADMIN_REQUIRED_ROLE: 'portal-admin',
+    CSP_ADMIN_ROLE_MAP: '{"portal-admin":"operator"}',
   },
   fetch: rewrite as typeof fetch,
   plugins: [

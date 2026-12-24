@@ -14,7 +14,10 @@ import {
   type AdminAuthResult,
   type AdminContext,
   type AdminDatabase,
+  ADMIN_ROLES,
+  hasAdminRole,
   type AdminIdentity,
+  type AdminRole,
   type AdminTopicOptions,
   type AdminTransport,
   type ServerContext,
@@ -71,6 +74,7 @@ export function createAdminPlugin(
       const { oidc } = settings;
       const keys = oidc && createKeyResolver(oidc, ctx.fetch);
       const identities = new WeakMap<object, AdminIdentity>();
+      const writeRoles = new Map<string, AdminRole>();
       const limited = createRateLimiter(settings.rateLimitPerMinute);
       if (!oidc)
         ctx.app.log.warn(
@@ -94,6 +98,7 @@ export function createAdminPlugin(
               id: 'demo-admin',
               name: ctx.t('admin.user.demo'),
               provider: 'demo',
+              role: 'operator',
               demo: true,
             },
           };
@@ -108,13 +113,12 @@ export function createAdminPlugin(
           log.warn({ reason: err.message }, 'Admin IdP unavailable');
           return { ok: false, reason: 'unavailable' };
         }
-        const allowed =
-          oidc.allowedSubjects.has(
-            oidc.preset === 'entra' ? verified.id.toLowerCase() : verified.id,
-          ) ||
-          (oidc.requiredRole !== undefined &&
-            verified.roles.includes(oidc.requiredRole));
-        if (!allowed) return { ok: false, reason: 'forbidden' };
+        // The highest mapped role counts; no match means no access.
+        const role = verified.roles
+          .map((value) => oidc.roleMap.get(value))
+          .filter((r): r is AdminRole => r !== undefined)
+          .sort((a, b) => ADMIN_ROLES.indexOf(b) - ADMIN_ROLES.indexOf(a))[0];
+        if (!role) return { ok: false, reason: 'forbidden' };
         return {
           ok: true,
           identity: {
@@ -122,6 +126,7 @@ export function createAdminPlugin(
             name: (verified.name ?? ctx.t('admin.user.default')).slice(0, 200),
             provider:
               oidc.preset === 'generic' ? 'oidc' : (oidc.preset as 'entra'),
+            role,
             ...(verified.oid ? { oid: verified.oid } : {}),
           },
           expiresAt: verified.exp * 1000,
@@ -156,6 +161,18 @@ export function createAdminPlugin(
               .send({ error: ctx.t('admin.error.forbidden') });
           return unauthorized();
         }
+        // Reading needs `viewer`; other methods need the write role of the module.
+        const segments = pathOf(request.url).split('/');
+        const module = segments[4];
+        const writes = !['GET', 'HEAD'].includes(request.method);
+        const minimum: AdminRole =
+          writes && module && !RESERVED_MODULES.has(module)
+            ? (writeRoles.get(module) ?? 'operator')
+            : 'viewer';
+        if (!hasAdminRole(result.identity.role, minimum))
+          return reply
+            .code(403)
+            .send({ error: ctx.t('admin.error.forbidden') });
         identities.set(request, result.identity);
       });
       // Replies served by the SPA routes; only successful ones get the SPA CSP.
@@ -194,6 +211,7 @@ export function createAdminPlugin(
           )
             throw new Error(`Invalid or duplicate admin module: ${module.id}`);
           claimed.add(module.id);
+          if (module.writeRole) writeRoles.set(module.id, module.writeRole);
           await ctx.app.register(
             (scope) => {
               // Scoped to this module; every other error reaches the parent handler.
@@ -297,11 +315,13 @@ export function createAdminPlugin(
         async (scope) => {
           scope.get('/modules', async () => ({ modules: [...registered] }));
           scope.get('/me', async (request) => {
-            const { id, name, provider, oid, demo } = admin.identity(request);
+            const { id, name, provider, role, oid, demo } =
+              admin.identity(request);
             return {
               id,
               name,
               provider,
+              role,
               ...(oid ? { oid } : {}),
               ...(demo ? { demo } : {}),
             };
