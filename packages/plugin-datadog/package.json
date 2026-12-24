@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-datadog",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Cases, Monitorstatus, SLOs und Bereitschaften aus Datadog",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -37,7 +37,7 @@
   },
   "cspPlugin": {
     "id": "datadog",
-    "sdkVersion": "^2.0.1",
+    "sdkVersion": "^2.0.2",
     "browser": "./browser",
     "server": "./server",
     "optionalRequires": [

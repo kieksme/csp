@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-chat",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Öffentlicher KI-Chat mit OpenAI, Azure OpenAI oder Ollama",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -41,7 +41,7 @@
   },
   "cspPlugin": {
     "id": "chat",
-    "sdkVersion": "^2.0.1",
+    "sdkVersion": "^2.0.2",
     "browser": "./browser",
     "server": "./server",
     "kind": "assistant",
