@@ -3,12 +3,16 @@ import { z } from 'zod';
 import type { ServerPlugin } from '@kieksme/csp-sdk';
 import { contentMessages } from './messages.js';
 import { resolveContent } from './resolve.js';
+import { mcpTools } from './mcp.js';
 export default {
   id: 'content',
   sdkVersion: cspPlugin.sdkVersion,
+  optionalRequires: ['mcp'],
   messages: contentMessages,
   configSchema: z.object({ CSP_CONTENT_PATH: z.string().min(1) }),
   setup(ctx) {
+    for (const tool of mcpTools(ctx))
+      ctx.capabilities.get('mcp-tools')?.register(tool);
     // Resolve once at startup: an unknown id without explicit text fails here.
     resolveContent(ctx.config.content, ctx.config, ctx.t);
     ctx.knowledge.set('content', async () => {

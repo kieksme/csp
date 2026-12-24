@@ -251,6 +251,8 @@ it('registers demo routes and chat sources without any provider traffic', async 
     cache: new LiveCache(),
     knowledge: new Map(),
     capabilities: createCapabilityRegistry(),
+    plugins: new Set(),
+    origins: [],
   };
   await plugin.setup(ctx);
   for (const path of ['cases', 'monitors', 'slos', 'schedule', 'team']) {
@@ -303,6 +305,8 @@ it('isolates failing providers and preserves last successful data as stale', asy
     cache: new LiveCache(30, () => now),
     knowledge: new Map(),
     capabilities: createCapabilityRegistry(),
+    plugins: new Set(),
+    origins: [],
   });
   expect((await server.inject('/api/v1/datadog/monitors')).json().stale).toBe(
     false,

@@ -1,5 +1,6 @@
 import { cspPlugin } from '../package.json';
 import { kumaMessages } from './messages.js';
+import { mcpTools } from './mcp.js';
 import { setupAdmin } from './admin-server.js';
 import { demoMonitors } from './demo.js';
 import { HISTORY_DAYS } from './history.js';
@@ -144,10 +145,12 @@ function statusSource(ctx: ServerContext, c: z.infer<typeof configSchema>) {
 export default {
   id: 'kuma',
   sdkVersion: cspPlugin.sdkVersion,
-  optionalRequires: ['admin'],
+  optionalRequires: ['admin', 'mcp'],
   messages: kumaMessages,
   configSchema,
   async setup(ctx) {
+    for (const tool of mcpTools(ctx))
+      ctx.capabilities.get('mcp-tools')?.register(tool);
     const c = configSchema.parse(ctx.env);
     const source = statusSource(ctx, c);
     const load = () => ctx.cache.get<Status>('kuma', source.load);

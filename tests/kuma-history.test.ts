@@ -214,6 +214,8 @@ describe('chat knowledge', () => {
         : { CSP_KUMA_URL: 'https://kuma.example.invalid', CSP_KUMA_SLUG: 'm' },
       config,
       capabilities: createCapabilityRegistry(),
+      plugins: new Set(),
+      origins: [],
       fetch: (async (input: string | URL | Request) =>
         String(input).includes('/heartbeat/')
           ? Response.json({

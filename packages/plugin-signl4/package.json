@@ -41,7 +41,8 @@
     "browser": "./browser",
     "server": "./server",
     "optionalRequires": [
-      "admin-tickets"
+      "admin-tickets",
+      "mcp"
     ],
     "kind": "connector",
     "provides": [

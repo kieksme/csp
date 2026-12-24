@@ -13,6 +13,7 @@
     "@kieksme/csp-plugin-chat": "workspace:^",
     "@kieksme/csp-plugin-contact": "workspace:^",
     "@kieksme/csp-plugin-content": "workspace:^",
+    "@kieksme/csp-plugin-mcp": "workspace:^",
     "@kieksme/csp-sdk": "workspace:^",
     "dotenv": "^17.4.2",
     "react": "^19.3.1",
