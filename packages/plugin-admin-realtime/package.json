@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-admin-realtime",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Optional: WebSocket-Hub für Live-Updates im Admin-Portal",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -35,7 +35,7 @@
   },
   "cspPlugin": {
     "id": "admin-realtime",
-    "sdkVersion": "^2.0.0",
+    "sdkVersion": "^2.0.1",
     "browser": "./browser",
     "server": "./server",
     "optionalRequires": [

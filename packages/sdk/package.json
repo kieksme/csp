@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-sdk",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Verträge, Schemas, Live-Cache, UI-Hooks und vCard für CSP-Plugins und Kundeninstanzen",
   "type": "module",
   "license": "GPL-3.0-only",

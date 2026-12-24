@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-signl4",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts aus SIGNL4",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -37,7 +37,7 @@
   },
   "cspPlugin": {
     "id": "signl4",
-    "sdkVersion": "^2.0.0",
+    "sdkVersion": "^2.0.1",
     "browser": "./browser",
     "server": "./server",
     "optionalRequires": [

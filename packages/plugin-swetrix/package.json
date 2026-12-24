@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-swetrix",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Anonyme Nutzungsanalyse mit Swetrix",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -37,7 +37,7 @@
   },
   "cspPlugin": {
     "id": "swetrix",
-    "sdkVersion": "^2.0.0",
+    "sdkVersion": "^2.0.1",
     "browser": "./browser",
     "server": "./server",
     "kind": "analytics",
