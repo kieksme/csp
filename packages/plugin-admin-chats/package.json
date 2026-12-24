@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-plugin-admin-chats",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -37,7 +37,7 @@
   },
   "cspPlugin": {
     "id": "admin-chats",
-    "sdkVersion": "^2.0.1",
+    "sdkVersion": "^2.0.2",
     "browser": "./browser",
     "server": "./server",
     "requires": [

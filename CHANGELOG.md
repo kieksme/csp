@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/kieksme/csp/compare/v2.0.1...v2.0.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **cli:** curl im API-Image optional (INSTALL_CURL=false) ([#181](https://github.com/kieksme/csp/issues/181)) ([17d22ab](https://github.com/kieksme/csp/commit/17d22ab3652da5674bb6538daabbc1ca5fc4e63d))
+
 ## [2.0.1](https://github.com/kieksme/csp/compare/v2.0.0...v2.0.1) (2026-12-24)
 
 
