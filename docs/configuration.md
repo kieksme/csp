@@ -461,12 +461,11 @@ Localhost, `.localhost`, IPv4 loopback, IPv6 loopback and `0.0.0.0` never send a
 
 ## Serverseitiges MCP
 
-Diese Optionen gelten nur zur Runtime im API-Prozess, nicht für Frontend-Builds. Sie sind unabhängig von `public.webmcp`. Nach Änderungen den API-Host neu starten. [Verbindung und Tools](mcp.md).
+`/mcp` gibt es nur, wenn das Plugin `@kieksme/csp-plugin-mcp` installiert ist. Diese Optionen gelten nur zur Runtime im API-Prozess, nicht für Frontend-Builds. Sie sind unabhängig von `public.webmcp`. Nach Änderungen den API-Host neu starten. [Verbindung und Tools](mcp.md).
 
-| Variable          | Zweck                           | Pflicht | Standard      | Zulässige Werte und Grenzen                                                                    |
-| ----------------- | ------------------------------- | ------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| `CSP_MCP_ENABLED` | Registriert `/mcp`              | Nein    | `false`       | `true` oder `false`; andere Werte verhindern den Start                                         |
-| `CSP_MCP_TOKEN`   | Separates Bearer-Secret für MCP | Nein    | Nicht gesetzt | Bei aktiviertem MCP mindestens 32 Zeichen nach Entfernen äußerer Leerzeichen; exakt übertragen |
+| Variable        | Zweck                           | Pflicht | Standard      | Zulässige Werte und Grenzen                                                |
+| --------------- | ------------------------------- | ------- | ------------- | -------------------------------------------------------------------------- |
+| `CSP_MCP_TOKEN` | Separates Bearer-Secret für MCP | Nein    | Nicht gesetzt | Mindestens 32 Zeichen nach Entfernen äußerer Leerzeichen; exakt übertragen |
 
 Vorhandene Origin-Header werden gegen `CSP_ALLOWED_ORIGINS` geprüft. Ohne Origin sind Server-Clients zugelassen.
 

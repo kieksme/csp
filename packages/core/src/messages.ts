@@ -12,7 +12,6 @@ export const coreMessages = defineMessages({
     'core.session.demoUser': 'Demo-Nutzer (lokal, nicht angemeldet)',
     'core.error.badRequest': 'Ungültige Anfrage',
     'core.error.unavailable': 'Service derzeit nicht verfügbar',
-    'core.mcp.unavailable': 'Daten derzeit nicht verfügbar.',
     'core.default.tagline': 'Ihr direkter Draht zum {brand} Service-Team.',
     'core.default.description':
       'Das Kundenportal für {brand}: Support, Bereitschaften, Systemstatus und Serviceinformationen.',
@@ -52,7 +51,6 @@ export const coreMessages = defineMessages({
     'core.session.demoUser': 'Demo-Nutzer (lokal, nicht angemeldet)',
     'core.error.badRequest': 'Ungültige Anfrage',
     'core.error.unavailable': 'Service derzeit nicht verfügbar',
-    'core.mcp.unavailable': 'Daten derzeit nicht verfügbar.',
     'core.default.tagline': 'Dein direkter Draht zum {brand} Service-Team.',
     'core.default.description':
       'Das Kundenportal für {brand}: Support, Bereitschaften, Systemstatus und Serviceinformationen.',
@@ -92,7 +90,6 @@ export const coreMessages = defineMessages({
     'core.session.demoUser': 'Demo user (local, not signed in)',
     'core.error.badRequest': 'Invalid request',
     'core.error.unavailable': 'Service currently unavailable',
-    'core.mcp.unavailable': 'Data currently unavailable.',
     'core.default.tagline': 'Your direct line to the {brand} service team.',
     'core.default.description':
       'The customer portal for {brand}: support, on-call duty, system status and service information.',

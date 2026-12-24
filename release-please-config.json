@@ -72,6 +72,16 @@
         },
         {
           "type": "json",
+          "path": "packages/plugin-mcp/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/plugin-mcp/package.json",
+          "jsonpath": "$.cspPlugin.sdkVersion"
+        },
+        {
+          "type": "json",
           "path": "packages/plugin-chat/package.json",
           "jsonpath": "$.version"
         },

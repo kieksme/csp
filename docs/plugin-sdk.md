@@ -162,6 +162,8 @@ Plugins bieten sich Verträge über `ctx.capabilities` an, ohne den Kern zu änd
 | `chat-auth`       | `(authorization?) => Promise<{ tenantId, userId }>`: Authentifizierung des Support-Transports | Support-Laufzeit |
 | `ticket-registry` | `TicketRegistry`: Quellen melden hier Tickets an                                              | `admin-tickets`  |
 
+Plugins, die Werkzeuge beisteuern, tragen `optionalRequires: ['mcp']` ein (Ladereihenfolge) und rufen `ctx.capabilities.get('mcp-tools')?.register(tool)` in `setup` auf; `localJson(ctx, url)` liest dafür eine eigene API-Route in-process. `ctx.plugins` (installierte Plugin-IDs) und `ctx.origins` (`CSP_ALLOWED_ORIGINS`) stehen im Server-Kontext.
+
 `createCapabilityRegistry()` baut eine Registry für Tests mit eigenem Kontext.
 
 ### Ticket-Quellen: `TicketProvider` und die Fähigkeit `ticket-registry`

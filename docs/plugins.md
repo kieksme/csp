@@ -46,6 +46,7 @@ Jedes Plugin deklariert im Manifest (`cspPlugin` der package.json) drei Pflichtf
 | `content`        | `content`      | `faq`, `processes`, `ticket-links`        | keine              |
 | `datadog`        | `connector`    | `duty`, `team`, `status`, `cases`         | externer Dienst    |
 | `kuma`           | `connector`    | `status`                                  | Ziel vom Betreiber |
+| `mcp`            | `assistant`    | `mcp-server`, `mcp-tools`                 | keine              |
 | `signl4`         | `connector`    | `duty`, `team`, `alerts`, `ticket-source` | externer Dienst    |
 | `slack`          | `channel`      | `support-transport`                       | externer Dienst    |
 | `swetrix`        | `analytics`    | `analytics`                               | externer Dienst    |

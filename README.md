@@ -95,6 +95,7 @@ Alle Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identischen Ver
 | `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks und -vorlagen sowie FAQ                                                                      |
 | `@kieksme/csp-plugin-datadog`        | `datadog`        | Cases, Monitorstatus, SLOs und Bereitschaften aus Datadog                                                          |
 | `@kieksme/csp-plugin-kuma`           | `kuma`           | Öffentlicher Systemstatus aus Uptime Kuma, mit Admin-Teil                                                          |
+| `@kieksme/csp-plugin-mcp`            | `mcp`            | MCP-Endpunkt /mcp für externe Agents, Werkzeuge kommen von den Plugins                                             |
 | `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts aus SIGNL4                                             |
 | `@kieksme/csp-plugin-slack`          | `slack`          | Support-Chat mit menschlicher Übernahme in Slack-Threads                                                           |
 | `@kieksme/csp-plugin-swetrix`        | `swetrix`        | Anonyme Nutzungsanalyse mit Swetrix                                                                                |

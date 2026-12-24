@@ -2,4 +2,5 @@
 import plugin0 from '@kieksme/csp-plugin-contact/browser';
 import plugin1 from '@kieksme/csp-plugin-content/browser';
 import plugin2 from '@kieksme/csp-plugin-chat/browser';
-export default [plugin0, plugin1, plugin2];
+import plugin3 from '@kieksme/csp-plugin-mcp/browser';
+export default [plugin0, plugin1, plugin2, plugin3];

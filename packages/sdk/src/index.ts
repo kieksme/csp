@@ -13,6 +13,7 @@ export * from './mcp-servers.js';
 export * from './mcp-sandbox.js';
 export * from './i18n.js';
 export * from './manifest.js';
+export * from './local.js';
 export { sdkMessages } from './messages.js';
 
 export const SDK_VERSION = version;
@@ -559,6 +560,20 @@ export interface TicketRegistry {
   /** Only possible during plugin `setup`. Throws on an invalid or duplicate id and after the server has started. */
   registerProvider(provider: TicketProvider): void;
 }
+/** A read-only tool for external agents, offered through the capability `mcp-tools`. */
+export interface McpTool {
+  /** `^[a-z][a-z0-9_]*$`, at most 64 characters, unique; start with the plugin id. */
+  name: string;
+  description: string;
+  /** Arguments as a zod shape; omit for a tool without arguments. */
+  inputSchema?: z.ZodRawShape;
+  /** Returns JSON-serializable data. Throwing yields a generic error without details. */
+  handler(args: Record<string, unknown>): Promise<unknown> | unknown;
+}
+export interface McpToolRegistry {
+  /** Throws on an invalid or duplicate name. */
+  register(tool: McpTool): void;
+}
 /** The contracts plugins offer each other. A plugin lists the ids it provides in `cspPlugin.provides`. */
 export interface Capabilities {
   /** Fresh, real duty identities; never supplied by demo schedules. */
@@ -569,6 +584,8 @@ export interface Capabilities {
   ) => Promise<{ tenantId: string; userId: string }>;
   /** Provided by the plugin `admin-tickets`; sources register their tickets here. */
   'ticket-registry': TicketRegistry;
+  /** Provided by the plugin `mcp`; plugins declare their read-only tools here. */
+  'mcp-tools': McpToolRegistry;
 }
 export interface CapabilityRegistry {
   /** Only possible during plugin `setup`. Throws if `id` is already provided. */
@@ -595,6 +612,10 @@ export interface ServerContext {
   admin?: AdminContext;
   /** Contracts that plugins offer each other; see `Capabilities`. */
   capabilities: CapabilityRegistry;
+  /** Ids of the installed server plugins; complete once all `setup` calls are done. */
+  plugins: ReadonlySet<string>;
+  /** Parsed `CSP_ALLOWED_ORIGINS`. */
+  origins: readonly string[];
   app: FastifyInstance;
   env: Env;
   config: PublicConfig;

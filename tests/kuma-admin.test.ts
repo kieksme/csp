@@ -161,7 +161,7 @@ const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 describe('package metadata', () => {
   it('declares the admin part in manifest and exports', () => {
     expect(manifest.cspPlugin.admin).toBe('./admin');
-    expect(manifest.cspPlugin.optionalRequires).toEqual(['admin']);
+    expect(manifest.cspPlugin.optionalRequires).toEqual(['admin', 'mcp']);
     expect(manifest.exports['./admin']).toEqual({
       types: './dist/admin.d.ts',
       import: './dist/admin.js',

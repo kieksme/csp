@@ -259,6 +259,9 @@ importers:
       '@kieksme/csp-plugin-kuma':
         specifier: workspace:^
         version: link:../../packages/plugin-kuma
+      '@kieksme/csp-plugin-mcp':
+        specifier: workspace:^
+        version: link:../../packages/plugin-mcp
       '@kieksme/csp-plugin-signl4':
         specifier: workspace:^
         version: link:../../packages/plugin-signl4
@@ -317,6 +320,9 @@ importers:
       '@kieksme/csp-plugin-content':
         specifier: workspace:^
         version: link:../../packages/plugin-content
+      '@kieksme/csp-plugin-mcp':
+        specifier: workspace:^
+        version: link:../../packages/plugin-mcp
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../../packages/sdk
@@ -402,9 +408,6 @@ importers:
       '@kieksme/csp-sdk':
         specifier: workspace:^
         version: link:../sdk
-      '@modelcontextprotocol/sdk':
-        specifier: 1.32.1
-        version: 1.32.1(zod@3.25.76)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -612,6 +615,18 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.3.1
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+
+  packages/plugin-mcp:
+    dependencies:
+      '@kieksme/csp-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.1
+        version: 1.32.1(zod@3.25.76)
       zod:
         specifier: ^3.25.76
         version: 3.25.76

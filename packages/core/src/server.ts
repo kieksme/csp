@@ -1,7 +1,6 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { trace } from '@opentelemetry/api';
-import { registerMcp } from './mcp.js';
 import { coreMessages } from './messages.js';
 import {
   LiveCache,
@@ -80,6 +79,7 @@ export async function createServer(options: {
   for (const plugin of options.plugins) plugin.configSchema.parse(env);
   const knowledge = new Map<string, () => Promise<Source[]>>();
   const cache = new LiveCache(30000);
+  const installed = new Set<string>();
   const ctx: ServerContext = {
     locale: options.config.locale,
     t: i18n.t,
@@ -91,10 +91,11 @@ export async function createServer(options: {
     cache,
     knowledge,
     capabilities: createCapabilityRegistry(),
+    plugins: installed,
+    origins: allowed,
   };
   const pending = [...options.plugins];
   const listed = new Set(pending.map((p) => p.id));
-  const installed = new Set<string>();
   while (pending.length) {
     const index = pending.findIndex(
       (p) =>
@@ -108,7 +109,6 @@ export async function createServer(options: {
     await plugin.setup(ctx);
     installed.add(plugin.id);
   }
-  registerMcp(ctx, installed, allowed);
   app.get('/robots.txt', async (_req, reply) =>
     reply
       .type('text/plain; charset=utf-8')

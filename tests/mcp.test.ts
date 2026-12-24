@@ -11,9 +11,9 @@ import content from '../packages/plugin-content/src/server.js';
 import signl4 from '../packages/plugin-signl4/src/server.js';
 import kuma from '../packages/plugin-kuma/src/server.js';
 import datadog from '../packages/plugin-datadog/src/server.js';
+import mcp from '../packages/plugin-mcp/src/server.js';
 import type { Source } from '../packages/sdk/src/index.js';
 const env = {
-  CSP_MCP_ENABLED: 'true',
   CSP_DEMO: 'true',
   CSP_CONTACT_PHONE: '+49000',
   CSP_CONTENT_PATH: 'content.json',
@@ -53,7 +53,7 @@ it('supports an official MCP client with installed public plugin tools', async (
   const app = await createServer({
     env,
     config,
-    plugins: [contact, content, signl4, kuma, datadog],
+    plugins: [mcp, contact, content, signl4, kuma, datadog],
   });
   const client = new Client({ name: 'test-agent', version: '1.0.0' });
   try {
@@ -82,11 +82,11 @@ it('supports an official MCP client with installed public plugin tools', async (
   }
 });
 
-it('is opt-in and checks bearer tokens and origins', async () => {
+it('is opt-in through the plugin and checks bearer tokens and origins', async () => {
   const off = await createServer({
-    env: { ...env, CSP_MCP_ENABLED: 'false' },
+    env,
     config,
-    plugins: [],
+    plugins: [contact],
   });
   const token = 'test-token-012345678901234567890123456789';
   const app = await createServer({
@@ -96,7 +96,7 @@ it('is opt-in and checks bearer tokens and origins', async () => {
       CSP_ALLOWED_ORIGINS: 'https://portal.example.com',
     },
     config,
-    plugins: [contact],
+    plugins: [mcp, contact],
   });
   try {
     expect(
@@ -144,23 +144,19 @@ it('is opt-in and checks bearer tokens and origins', async () => {
 
 it('rejects invalid MCP runtime settings and preserves sanitized provider fallbacks', async () => {
   await expect(
-    createServer({ env: { CSP_MCP_ENABLED: 'yes' }, config, plugins: [] }),
-  ).rejects.toThrow('CSP_MCP_ENABLED');
-  await expect(
     createServer({
       env: { ...env, CSP_MCP_TOKEN: 'short' },
       config,
-      plugins: [],
+      plugins: [mcp],
     }),
   ).rejects.toThrow('CSP_MCP_TOKEN');
   const app = await createServer({
     env: {
-      CSP_MCP_ENABLED: 'true',
       CSP_SIGNL4_TEAM_ID: 'team',
       CSP_SIGNL4_API_KEY: 'private-key',
     },
     config,
-    plugins: [signl4],
+    plugins: [mcp, signl4],
     fetch: async () => {
       throw new Error('private-key');
     },
@@ -216,6 +212,7 @@ it('uses exported FAQ in editorial order for chat knowledge and the MCP client',
       env: exportEnv,
       config: publicConfig(exportEnv),
       plugins: [
+        mcp,
         {
           ...content,
           async setup(ctx) {

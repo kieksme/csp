@@ -195,8 +195,11 @@ describe('configuration', () => {
     ).default;
     expect(signl4Manifest.cspPlugin.optionalRequires).toEqual([
       'admin-tickets',
+      'mcp',
     ]);
-    expect(signl4).toMatchObject({ optionalRequires: ['admin-tickets'] });
+    expect(signl4).toMatchObject({
+      optionalRequires: ['admin-tickets', 'mcp'],
+    });
     expect((signl4 as { requires?: string[] }).requires ?? []).not.toContain(
       'admin-tickets',
     );

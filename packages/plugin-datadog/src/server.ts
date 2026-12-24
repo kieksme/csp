@@ -3,6 +3,7 @@ import { cspPlugin } from '../package.json';
 import type { ServerPlugin, Source } from '@kieksme/csp-sdk';
 import { demoData } from './demo.js';
 import { datadogMessages } from './messages.js';
+import { mcpTools } from './mcp.js';
 import {
   loadSchedule,
   normalizeCases,
@@ -103,9 +104,12 @@ export function datadogClient(
 export default {
   id: 'datadog',
   sdkVersion: cspPlugin.sdkVersion,
+  optionalRequires: ['mcp'],
   messages: datadogMessages,
   configSchema,
   setup(ctx) {
+    for (const tool of mcpTools(ctx))
+      ctx.capabilities.get('mcp-tools')?.register(tool);
     const c = configSchema.parse(ctx.env);
     const app =
       'https://' +

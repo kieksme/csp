@@ -1,5 +1,6 @@
 import { cspPlugin } from '../package.json';
 import { signl4Messages } from './messages.js';
+import { mcpTools } from './mcp.js';
 import { z } from 'zod';
 import {
   createTranslator,
@@ -182,10 +183,12 @@ export default {
   id: 'signl4',
   sdkVersion: cspPlugin.sdkVersion,
   // Load-order hint only: `admin-tickets` is set up first when it is installed.
-  optionalRequires: ['admin-tickets'],
+  optionalRequires: ['admin-tickets', 'mcp'],
   messages: signl4Messages,
   configSchema,
   setup(ctx: ServerContext) {
+    for (const tool of mcpTools(ctx))
+      ctx.capabilities.get('mcp-tools')?.register(tool);
     const c = configSchema.parse(ctx.env);
     const base = (
       c.CSP_SIGNL4_BASE_URL ?? 'https://connect.signl4.com/api/v3'

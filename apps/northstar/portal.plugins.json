@@ -1,5 +1,6 @@
 [
   "@kieksme/csp-plugin-contact",
   "@kieksme/csp-plugin-content",
-  "@kieksme/csp-plugin-chat"
+  "@kieksme/csp-plugin-chat",
+  "@kieksme/csp-plugin-mcp"
 ]

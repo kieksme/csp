@@ -46,7 +46,8 @@
     "server": "./server",
     "admin": "./admin",
     "optionalRequires": [
-      "admin"
+      "admin",
+      "mcp"
     ],
     "kind": "connector",
     "provides": [

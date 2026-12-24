@@ -23,6 +23,7 @@
     "@kieksme/csp-plugin-content": "workspace:^",
     "@kieksme/csp-plugin-datadog": "workspace:^",
     "@kieksme/csp-plugin-kuma": "workspace:^",
+    "@kieksme/csp-plugin-mcp": "workspace:^",
     "@kieksme/csp-plugin-signl4": "workspace:^",
     "@kieksme/csp-plugin-teams": "workspace:^",
     "@kieksme/csp-sdk": "workspace:^",
