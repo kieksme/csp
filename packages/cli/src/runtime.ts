@@ -11,7 +11,7 @@ import react from '@vitejs/plugin-react';
 import { build as bundle } from 'esbuild';
 import { htmlLang, type Env } from '@kieksme/csp-sdk';
 import { buildAdminSpa } from './admin.js';
-import { generateRegistry } from './index.js';
+import { generateRegistry, offlineReport } from './index.js';
 import * as ui from './ui.js';
 import { resolveWebPort } from './web-port.js';
 export async function runtimeEnv(
@@ -35,6 +35,7 @@ export async function runPortal(
   mode = 'production',
   production = false,
   json = true,
+  offline = false,
 ) {
   const started = performance.now();
   file = resolve(file);
@@ -49,10 +50,21 @@ export async function runPortal(
   );
   if (command === 'validate' || command === 'inspect') {
     await generateRegistry(directory, loaded.profile.plugins);
+    const offlineResult = offline
+      ? await offlineReport(directory, loaded.profile.plugins)
+      : undefined;
+    if (offlineResult?.blocked.length)
+      throw new Error(
+        `--offline: Plugins mit externen Diensten: ${offlineResult.blocked.join(', ')}`,
+      );
     if (command === 'validate' && !json) {
       console.log(
         ui.validated(
-          { id: loaded.profile.id, plugins: loaded.profile.plugins },
+          {
+            id: loaded.profile.id,
+            plugins: loaded.profile.plugins,
+            offline: offlineResult,
+          },
           production,
         ),
       );
@@ -66,6 +78,7 @@ export async function runPortal(
               valid: true,
               id: loaded.profile.id,
               plugins: loaded.profile.plugins,
+              ...(offlineResult ? { offline: offlineResult } : {}),
             },
         null,
         2,

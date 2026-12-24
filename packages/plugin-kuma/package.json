@@ -47,7 +47,12 @@
     "admin": "./admin",
     "optionalRequires": [
       "admin"
-    ]
+    ],
+    "kind": "connector",
+    "provides": [
+      "status"
+    ],
+    "egress": "operator"
   },
   "repository": {
     "type": "git",

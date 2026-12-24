@@ -42,7 +42,12 @@
     "server": "./server",
     "requires": [
       "chat"
-    ]
+    ],
+    "kind": "channel",
+    "provides": [
+      "support-transport"
+    ],
+    "egress": "external"
   },
   "repository": {
     "type": "git",

@@ -41,7 +41,12 @@
       "admin",
       "admin-chats",
       "chat"
-    ]
+    ],
+    "kind": "admin-module",
+    "provides": [
+      "admin-module"
+    ],
+    "egress": "operator"
   },
   "repository": {
     "type": "git",

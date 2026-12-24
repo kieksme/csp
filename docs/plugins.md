@@ -24,6 +24,38 @@ Die Plugins `contact`, `signl4`, `kuma`, `content`, `chat` und `datadog` stellen
 
 `apps/demo` registriert alle Plugins einschließlich `admin` (Admin-Oberfläche unter `/admin`, nur im Demo-Modus mit `CSP_DEMO=true`) `admin-chats`, `admin-tickets` und `admin-topics`. `apps/northstar` und `templates/customer` registrieren Kontakt, Inhalte und Chat. Teams, Slack und Telegram benötigen `chat`; `admin-chats` benötigt `chat` (und lädt nach `admin`, wenn es installiert ist); `admin-tickets` benötigt `admin`; `admin-topics` hat nur weiche Abhängigkeiten (`admin`, `admin-chats`, `chat`); die übrigen mitgelieferten Plugins, auch `admin`, haben keine verpflichtenden Plugin-Abhängigkeiten; der Chat verwendet die Wissensquellen der tatsächlich installierten Plugins.
 
+## Art, Fähigkeiten und Außenkommunikation
+
+Jedes Plugin deklariert im Manifest (`cspPlugin` der package.json) drei Pflichtfelder. Die CLI lehnt Plugins ohne gültige Angaben ab ([Plugin-SDK](plugin-sdk.md#manifest)).
+
+- `kind`: Rolle im Produkt. `connector` liest Daten aus einem Fremdsystem, `content` liefert Inhalte der Instanz, `channel` ist ein Support-Transport mit menschlicher Übernahme, `assistant` beantwortet Fragen per KI, `admin` ist der Rahmen des Operations-Portals, `admin-module` erweitert ihn, `analytics` misst Nutzung.
+- `provides`: Fähigkeiten, die das Plugin der Instanz bereitstellt.
+- `egress`: ausgehender Verkehr. `none` spricht mit keinem Fremdsystem, `operator` nur mit Zielen, die der Betreiber konfiguriert (diese können intern sein, das Ziel ist zu prüfen), `external` spricht konstruktionsbedingt mit einem Drittanbieter-Dienst.
+
+<!-- plugins:start -->
+
+| Plugin           | Art            | Fähigkeiten                               | Außenkommunikation |
+| ---------------- | -------------- | ----------------------------------------- | ------------------ |
+| `admin`          | `admin`        | `admin-host`                              | Ziel vom Betreiber |
+| `admin-chats`    | `admin-module` | `admin-module`                            | keine              |
+| `admin-realtime` | `admin-module` | `admin-module`, `admin-transport`         | keine              |
+| `admin-tickets`  | `admin-module` | `admin-module`, `ticket-registry`         | keine              |
+| `admin-topics`   | `admin-module` | `admin-module`                            | Ziel vom Betreiber |
+| `chat`           | `assistant`    | `chat-engine`                             | Ziel vom Betreiber |
+| `contact`        | `content`      | `hotline`                                 | keine              |
+| `content`        | `content`      | `faq`, `processes`, `ticket-links`        | keine              |
+| `datadog`        | `connector`    | `duty`, `team`, `status`, `cases`         | externer Dienst    |
+| `kuma`           | `connector`    | `status`                                  | Ziel vom Betreiber |
+| `signl4`         | `connector`    | `duty`, `team`, `alerts`, `ticket-source` | externer Dienst    |
+| `slack`          | `channel`      | `support-transport`                       | externer Dienst    |
+| `swetrix`        | `analytics`    | `analytics`                               | externer Dienst    |
+| `teams`          | `channel`      | `support-transport`                       | externer Dienst    |
+| `telegram`       | `channel`      | `support-transport`                       | externer Dienst    |
+
+<!-- plugins:end -->
+
+`csp validate --offline` prüft die Plugin-Auswahl eines Profils gegen `egress`: Ein Plugin mit `external` lässt die Prüfung scheitern, Plugins mit `operator` erscheinen als „Prüfen“ (das konfigurierte Ziel muss intern sein). Die Prüfung bewertet nur die Manifeste, nicht die tatsächlich konfigurierten Adressen. Sie ersetzt keine Netzwerkrichtlinie am Betriebsort.
+
 ## CLI verwenden
 
 Im eigenständigen Kundenrepo:

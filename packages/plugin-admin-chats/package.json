@@ -45,7 +45,12 @@
     ],
     "optionalRequires": [
       "admin"
-    ]
+    ],
+    "kind": "admin-module",
+    "provides": [
+      "admin-module"
+    ],
+    "egress": "none"
   },
   "repository": {
     "type": "git",

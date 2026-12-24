@@ -18,10 +18,25 @@ Ein Plugin ist ein öffentlich installierbares ESM-npm-Paket mit getrennten Expo
     "sdkVersion": "^<sdk-version>",
     "requires": [],
     "browser": "./browser",
-    "server": "./server"
+    "server": "./server",
+    "kind": "connector",
+    "provides": ["status"],
+    "egress": "operator"
   }
 }
 ```
+
+### Manifest
+
+`kind`, `provides` und `egress` sind Pflicht; unbekannte Felder werden abgelehnt (`parsePluginManifest` im SDK, Prüfung durch die CLI beim Registrieren und bei `csp validate`).
+
+| Feld       | Werte                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `kind`     | `connector`, `content`, `channel`, `assistant`, `admin`, `admin-module`, `analytics`                         |
+| `provides` | Liste von Fähigkeiten (`^[a-z][a-z0-9-]*$`, höchstens 32, ohne Doppelte); leer, wenn das Plugin keine bietet |
+| `egress`   | `none` (kein Fremdsystem), `operator` (nur vom Betreiber konfigurierte Ziele), `external` (Drittanbieter)    |
+
+`egress` beschreibt das Verhalten des Plugins, nicht die Konfiguration einer Instanz. Die Bedeutung und `csp validate --offline` stehen unter [Art, Fähigkeiten und Außenkommunikation](plugins.md#art-fähigkeiten-und-außenkommunikation).
 
 `<sdk-version>` im Manifest durch die installierte Version von `@kieksme/csp-sdk` ersetzen. Browser und Server lesen denselben Wert aus dem Plugin-Manifest; das vermeidet auseinanderlaufende Versionsangaben.
 

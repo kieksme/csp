@@ -83,6 +83,11 @@ export function help(c: Colors = colors, version = cliVersion()): string {
       'Strenge Prüfung auf Beispielwerte (validate/build)',
     ),
     row(c, '--json', 'validate: Ausgabe als JSON statt Zusammenfassung'),
+    row(
+      c,
+      '--offline',
+      'validate: scheitert bei Plugins mit externen Diensten',
+    ),
     row(c, '-v, --version', 'Version anzeigen'),
     row(c, '-h, --help', 'Diese Hilfe anzeigen'),
     section(c, 'Beispiele'),
@@ -124,7 +129,11 @@ export function pluginList(names: string[], c: Colors = colors): string {
 
 /** Zusammenfassung von `csp validate` für Terminals. */
 export function validated(
-  result: { id: string; plugins: string[] },
+  result: {
+    id: string;
+    plugins: string[];
+    offline?: { review: string[] };
+  },
   production: boolean,
   c: Colors = colors,
 ): string {
@@ -138,6 +147,16 @@ export function validated(
     ),
     `  ${label('Instanz')}${result.id}`,
     `  ${label('Plugins')}${result.plugins.length ? result.plugins.join(', ') : c.dim('keine')}`,
+    ...(result.offline
+      ? [
+          `  ${label('Offline')}${c.bold('keine externen Dienste')}`,
+          ...(result.offline.review.length
+            ? [
+                `  ${label('Prüfen')}${result.offline.review.join(', ')} ${c.dim('(Ziel muss intern sein)')}`,
+              ]
+            : []),
+        ]
+      : []),
   ].join('\n');
 }
 

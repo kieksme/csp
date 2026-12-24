@@ -42,7 +42,13 @@
     "server": "./server",
     "requires": [
       "admin"
-    ]
+    ],
+    "kind": "admin-module",
+    "provides": [
+      "admin-module",
+      "ticket-registry"
+    ],
+    "egress": "none"
   },
   "repository": {
     "type": "git",

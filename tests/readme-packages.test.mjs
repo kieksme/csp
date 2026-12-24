@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { buildTable, replaceBlock } from '../scripts/sync-readme-packages.mjs';
+import {
+  buildPluginTable,
+  buildTable,
+  replaceBlock,
+} from '../scripts/sync-readme-packages.mjs';
 
 test('jedes Paket hat eine Beschreibung', () => {
   for (const dir of readdirSync('packages')) {
@@ -31,10 +35,23 @@ test('replaceBlock ersetzt nur zwischen den Markern', () => {
   const out = replaceBlock(
     'a\n<!-- packages:start -->\nalt\n<!-- packages:end -->\nb',
     'neu',
+    'packages',
   );
   assert.equal(
     out,
     'a\n<!-- packages:start -->\n\nneu\n\n<!-- packages:end -->\nb',
   );
   assert.throws(() => replaceBlock('ohne Marker', 'x'), /Marker/);
+});
+
+test('Plugin-Tabelle nennt jedes Plugin mit Art und Außenkommunikation', async () => {
+  const table = await buildPluginTable();
+  const plugins = readdirSync('packages').filter(
+    (dir) =>
+      JSON.parse(readFileSync(`packages/${dir}/package.json`, 'utf8'))
+        .cspPlugin,
+  );
+  assert.equal(table.split('\n').length, plugins.length + 2);
+  assert.match(table, /\| `signl4` \| `connector` \|.*\| externer Dienst \|/);
+  assert.match(table, /\| `contact` \| `content` \|.*\| keine \|/);
 });

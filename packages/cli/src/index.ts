@@ -5,7 +5,13 @@ import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { parse } from 'yaml';
-import { validatePlugins, type PluginMeta } from '@kieksme/csp-sdk';
+import {
+  assessOffline,
+  parsePluginManifest,
+  validatePlugins,
+  type OfflineReport,
+  type PluginManifest,
+} from '@kieksme/csp-sdk';
 import { buildAdminSpa, isAdminPackage } from './admin.js';
 import * as ui from './ui.js';
 export type Runner = (args: string[], cwd: string) => Promise<void>;
@@ -30,7 +36,7 @@ async function readOptional(path: string) {
     throw err;
   }
 }
-async function metadata(cwd: string, name: string): Promise<PluginMeta> {
+async function metadata(cwd: string, name: string): Promise<PluginManifest> {
   if (!packageName.test(name)) throw new Error('Invalid package name');
   const pkg = await readJSON(join(cwd, 'node_modules', name, 'package.json'));
   if (
@@ -46,7 +52,21 @@ async function metadata(cwd: string, name: string): Promise<PluginMeta> {
     throw new Error(
       `${name} must declare cspPlugin.admin "./admin" and export it`,
     );
-  return pkg.cspPlugin;
+  return parsePluginManifest(pkg.cspPlugin, name);
+}
+/** Prüft, ob die Plugin-Auswahl ohne Außenkommunikation betrieben werden kann (`csp validate --offline`). */
+export async function offlineReport(
+  cwd: string,
+  names: string[],
+): Promise<OfflineReport> {
+  return assessOffline(
+    await Promise.all(
+      names.map(async (name) => ({
+        name,
+        manifest: await metadata(cwd, name),
+      })),
+    ),
+  );
 }
 /** Source of `portal.<side>.ts`; admin modules (`csp-plugin-admin-*`) stay out of the public browser registry. */
 function registrySource(names: string[], side: 'browser' | 'server') {
@@ -231,6 +251,7 @@ export async function main(args = process.argv.slice(2)) {
       option('--mode') ?? (args[0] === 'dev' ? 'development' : 'production'),
       args.includes('--production'),
       args.includes('--json') || !tty,
+      args.includes('--offline'),
     );
     return;
   }

@@ -40,7 +40,13 @@
     "server": "./server",
     "optionalRequires": [
       "admin"
-    ]
+    ],
+    "kind": "admin-module",
+    "provides": [
+      "admin-module",
+      "admin-transport"
+    ],
+    "egress": "none"
   },
   "repository": {
     "type": "git",
