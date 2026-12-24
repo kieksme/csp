@@ -129,7 +129,7 @@ Vollständige Referenz: [Konfiguration](../../docs/configuration.md).
 
 ## Betrieb
 
-Das Paket liefert unter `runtime/` ein `Dockerfile` für das API-Image sowie das Editor-Schema des Profils mit. Das Image enthält `curl` für HTTP-Healthchecks von Hosting-Plattformen. Für Coolify `GET /health` auf dem internen Port 3001 prüfen und HTTP 200 erwarten. Einstellungen: [Deployment](../../docs/deployment.md).
+Das Paket liefert unter `runtime/` ein `Dockerfile` für das API-Image sowie das Editor-Schema des Profils mit. Das Image enthält standardmäßig `curl` für HTTP-Healthchecks von Hosting-Plattformen; mit `--build-arg INSTALL_CURL=false` entfällt die Installation (zum Beispiel bei Kubernetes-Probes). Für Coolify `GET /health` auf dem internen Port 3001 prüfen und HTTP 200 erwarten. Einstellungen: [Deployment](../../docs/deployment.md).
 
 ## Suchmaschinen
 
