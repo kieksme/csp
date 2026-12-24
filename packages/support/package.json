@@ -1,6 +1,6 @@
 {
   "name": "@kieksme/csp-support",
-  "version": "1.7.0",
+  "version": "2.0.0",
   "description": "Support-Chat-Laufzeit: Anmeldung, Konversationen, Speicher und menschliche Übernahme für Teams, Slack und Telegram",
   "type": "module",
   "license": "GPL-3.0-only",
