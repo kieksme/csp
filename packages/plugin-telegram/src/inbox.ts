@@ -1,4 +1,4 @@
-import { PostgresStore, type Store } from '@kieksme/csp-core/support';
+import { PostgresStore, type Store } from '@kieksme/csp-support';
 export interface Incoming {
   id: string;
   conversationId: string;

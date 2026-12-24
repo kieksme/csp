@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Translate } from '@kieksme/csp-sdk';
-import { defaultSupportT } from '@kieksme/csp-core/support';
+import { defaultSupportT } from '@kieksme/csp-support';
 import {
   action,
   supportReply,
@@ -13,7 +13,7 @@ import {
   type Delivery,
   type Store,
   type SupportPerson,
-} from '@kieksme/csp-core/support';
+} from '@kieksme/csp-support';
 import type { SlackConfig } from './config.js';
 import { inboxFor, type Inbox, type Incoming } from './inbox.js';
 

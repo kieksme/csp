@@ -3,8 +3,8 @@ import { LOCALES, createTranslator, messageParams } from '@kieksme/csp-sdk';
 import {
   mergeCatalogs,
   supportMessages,
-} from '../packages/core/src/support/messages.js';
-import { ChatError, requestNotice } from '../packages/core/src/support.js';
+} from '../packages/support/src/messages.js';
+import { ChatError, requestNotice } from '../packages/support/src/index.js';
 
 describe('support catalogs', () => {
   const keys = Object.keys(supportMessages['de-Sie']);

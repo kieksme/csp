@@ -7,10 +7,7 @@ import chat from '../packages/plugin-chat/src/server.js';
 import teams, {
   setupConversations,
 } from '../packages/plugin-teams/src/server.js';
-import {
-  MemoryStore,
-  PostgresStore,
-} from '../packages/plugin-teams/src/store.js';
+import { MemoryStore, PostgresStore } from '@kieksme/csp-support';
 import {
   action,
   conversation,
@@ -18,11 +15,9 @@ import {
   owned,
   supportReply,
   type Identity,
-} from '../packages/plugin-teams/src/conversations.js';
-import {
-  portalAuthenticator,
-  supportAuthorizer,
-} from '../packages/plugin-teams/src/auth.js';
+} from '@kieksme/csp-support';
+import { portalAuthenticator } from '@kieksme/csp-support';
+import { supportAuthorizer } from '../packages/plugin-teams/src/auth.js';
 import { configSchema } from '../packages/plugin-teams/src/config.js';
 import { card, channelMessage } from '../packages/plugin-teams/src/teams.js';
 const owner = { tenantId: 'tenant', userId: 'owner', name: 'Ada' },

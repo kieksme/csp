@@ -5,7 +5,7 @@ import {
   setupAnonymousSessions,
   setupConversations,
   MemoryStore,
-} from '../packages/core/src/support.js';
+} from '../packages/support/src/index.js';
 import { createCapabilityRegistry } from '@kieksme/csp-sdk';
 import chat from '../packages/plugin-chat/src/server.js';
 import { configSchema } from '../packages/plugin-slack/src/config.js';

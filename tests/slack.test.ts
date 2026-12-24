@@ -11,7 +11,7 @@ import {
   requestSupport,
   setupConversations,
   type Conversation,
-} from '../packages/core/src/support.js';
+} from '../packages/support/src/index.js';
 import chat from '../packages/plugin-chat/src/server.js';
 import slack from '../packages/plugin-slack/src/server.js';
 import { configSchema } from '../packages/plugin-slack/src/config.js';

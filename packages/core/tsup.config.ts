@@ -7,7 +7,6 @@ export default defineConfig({
     'src/config.ts',
     'src/messages.ts',
     'src/profile.ts',
-    'src/support.ts',
     'src/tracing.ts',
     'src/tracing-node.ts',
   ],

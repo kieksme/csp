@@ -16,7 +16,7 @@ import {
   requestNotice,
   visitorLabel,
   type Delivery,
-} from '../packages/core/src/support.js';
+} from '../packages/support/src/index.js';
 import chat from '../packages/plugin-chat/src/server.js';
 import { card as slackCard } from '../packages/plugin-slack/src/slack.js';
 import { card as teamsCard } from '../packages/plugin-teams/src/teams.js';

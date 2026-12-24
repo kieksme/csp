@@ -6,7 +6,7 @@ import {
   append,
   resolveConversation,
   type Delivery,
-} from '../packages/core/src/support.js';
+} from '../packages/support/src/index.js';
 import { createServer } from '../packages/core/src/server.js';
 import { publicConfig } from '../packages/core/src/config.js';
 import chat from '../packages/plugin-chat/src/server.js';

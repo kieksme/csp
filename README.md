@@ -80,26 +80,27 @@ Alle Pakete verwenden das Präfix `@kieksme/csp-` und werden mit identischen Ver
 
 <!-- packages:start -->
 
-| Paket                                | Plugin-ID        | Aufgabe                                                                               |
-| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------- |
-| `@kieksme/csp-sdk`                   |                  | Verträge, Schemas, Live-Cache, UI-Hooks und vCard für CSP-Plugins und Kundeninstanzen |
-| `@kieksme/csp-core`                  |                  | Portal-Shell, öffentliche Konfiguration, PWA-Build und API-Host                       |
-| `@kieksme/csp-cli`                   |                  | Kundeninstanz erstellen, bauen und Plugins verwalten                                  |
-| `@kieksme/csp-plugin-admin`          | `admin`          | Geschützte Admin-API mit OIDC-Anmeldung, Modulvertrag und Admin-Oberfläche            |
-| `@kieksme/csp-plugin-admin-chats`    | `admin-chats`    | Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht                        |
-| `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | Optional: WebSocket-Hub für Live-Updates im Admin-Portal                              |
-| `@kieksme/csp-plugin-admin-tickets`  | `admin-tickets`  | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“    |
-| `@kieksme/csp-plugin-admin-topics`   | `admin-topics`   | Optional: trendende Themen der KI-Chats per Modellklassifikation                      |
-| `@kieksme/csp-plugin-chat`           | `chat`           | Öffentlicher KI-Chat mit OpenAI, Azure OpenAI oder Ollama                             |
-| `@kieksme/csp-plugin-contact`        | `contact`        | Öffentlicher Notfallkontakt (Hotline)                                                 |
-| `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks und -vorlagen sowie FAQ                                         |
-| `@kieksme/csp-plugin-datadog`        | `datadog`        | Cases, Monitorstatus, SLOs und Bereitschaften aus Datadog                             |
-| `@kieksme/csp-plugin-kuma`           | `kuma`           | Öffentlicher Systemstatus aus Uptime Kuma, mit Admin-Teil                             |
-| `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts aus SIGNL4                |
-| `@kieksme/csp-plugin-slack`          | `slack`          | Support-Chat mit menschlicher Übernahme in Slack-Threads                              |
-| `@kieksme/csp-plugin-swetrix`        | `swetrix`        | Anonyme Nutzungsanalyse mit Swetrix                                                   |
-| `@kieksme/csp-plugin-teams`          | `teams`          | Support-Chat mit Entra-Anmeldung und menschlicher Übernahme in Microsoft Teams        |
-| `@kieksme/csp-plugin-telegram`       | `telegram`       | Support-Chat mit menschlicher Übernahme in Telegram-Themen                            |
+| Paket                                | Plugin-ID        | Aufgabe                                                                                                            |
+| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `@kieksme/csp-sdk`                   |                  | Verträge, Schemas, Live-Cache, UI-Hooks und vCard für CSP-Plugins und Kundeninstanzen                              |
+| `@kieksme/csp-core`                  |                  | Portal-Shell, öffentliche Konfiguration, PWA-Build und API-Host                                                    |
+| `@kieksme/csp-cli`                   |                  | Kundeninstanz erstellen, bauen und Plugins verwalten                                                               |
+| `@kieksme/csp-plugin-admin`          | `admin`          | Geschützte Admin-API mit OIDC-Anmeldung, Modulvertrag und Admin-Oberfläche                                         |
+| `@kieksme/csp-plugin-admin-chats`    | `admin-chats`    | Optional: KI-Chats aufzeichnen, Admin-API und Gesprächsansicht                                                     |
+| `@kieksme/csp-plugin-admin-realtime` | `admin-realtime` | Optional: WebSocket-Hub für Live-Updates im Admin-Portal                                                           |
+| `@kieksme/csp-plugin-admin-tickets`  | `admin-tickets`  | Optional: Tickets aus Quellen wie SIGNL4 zählen, Admin-API und Abschnitt „Tickets“                                 |
+| `@kieksme/csp-plugin-admin-topics`   | `admin-topics`   | Optional: trendende Themen der KI-Chats per Modellklassifikation                                                   |
+| `@kieksme/csp-plugin-chat`           | `chat`           | Öffentlicher KI-Chat mit OpenAI, Azure OpenAI oder Ollama                                                          |
+| `@kieksme/csp-plugin-contact`        | `contact`        | Öffentlicher Notfallkontakt (Hotline)                                                                              |
+| `@kieksme/csp-plugin-content`        | `content`        | Prozesse, Ticketlinks und -vorlagen sowie FAQ                                                                      |
+| `@kieksme/csp-plugin-datadog`        | `datadog`        | Cases, Monitorstatus, SLOs und Bereitschaften aus Datadog                                                          |
+| `@kieksme/csp-plugin-kuma`           | `kuma`           | Öffentlicher Systemstatus aus Uptime Kuma, mit Admin-Teil                                                          |
+| `@kieksme/csp-plugin-signl4`         | `signl4`         | Teamprofile, Avatare, Schichten, vCards und aktuelle Alerts aus SIGNL4                                             |
+| `@kieksme/csp-plugin-slack`          | `slack`          | Support-Chat mit menschlicher Übernahme in Slack-Threads                                                           |
+| `@kieksme/csp-plugin-swetrix`        | `swetrix`        | Anonyme Nutzungsanalyse mit Swetrix                                                                                |
+| `@kieksme/csp-plugin-teams`          | `teams`          | Support-Chat mit Entra-Anmeldung und menschlicher Übernahme in Microsoft Teams                                     |
+| `@kieksme/csp-plugin-telegram`       | `telegram`       | Support-Chat mit menschlicher Übernahme in Telegram-Themen                                                         |
+| `@kieksme/csp-support`               |                  | Support-Chat-Laufzeit: Anmeldung, Konversationen, Speicher und menschliche Übernahme für Teams, Slack und Telegram |
 
 <!-- packages:end -->
 

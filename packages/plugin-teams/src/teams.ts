@@ -8,16 +8,16 @@ import { z } from 'zod';
 import {
   ChatError,
   action,
+  defaultSupportT,
   supportReply,
   requestNotice,
   visitorLabel,
   type Conversation,
   type Delivery,
-} from './conversations.js';
-import { defaultSupportT } from '@kieksme/csp-core/support';
+  type Store,
+} from '@kieksme/csp-support';
 import { supportAuthorizer } from './auth.js';
 import type { TeamsConfig } from './config.js';
-import type { Store } from './store.js';
 export function card(c: Conversation, t: Translate = defaultSupportT) {
   return {
     type: 'AdaptiveCard',

@@ -1,4 +1,3 @@
-export { portalAuthenticator } from '@kieksme/csp-core/support';
 export function supportAuthorizer(
   tenantId: string,
   clientId: string,
