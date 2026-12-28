@@ -72,7 +72,22 @@ export function portalBuild(config: PublicConfig, cwd = process.cwd()): Plugin {
       base: config.basePath,
       define: { __CSP_CONFIG__: JSON.stringify(browserConfig) },
     }),
-    configureServer: (server) => crawlerMiddleware(server, config.basePath),
+    configureServer: (server) => {
+      crawlerMiddleware(server, config.basePath);
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.split('?')[0] !== config.basePath + 'icon-192.png')
+          return next();
+        sharp(icon)
+          .resize(192, 192, { fit: 'contain', background: config.background })
+          .png()
+          .toBuffer()
+          .then((buffer) => {
+            res.setHeader('Content-Type', 'image/png');
+            res.end(buffer);
+          })
+          .catch(next);
+      });
+    },
     configurePreviewServer: (server) =>
       crawlerMiddleware(server, config.basePath),
     transformIndexHtml: (html) => ({
