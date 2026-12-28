@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: { group: homelab-public }
     timeout-minutes: 20
     services:
       postgres:
@@ -42,7 +42,7 @@ jobs:
           name: browser-evidence
           path: test-results/
   docker:
-    runs-on: ubuntu-latest
+    runs-on: { group: homelab-public }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
